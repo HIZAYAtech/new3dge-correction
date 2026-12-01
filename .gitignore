@@ -1,0 +1,14 @@
+# Secrets et données réelles
+.env
+.env.*
+supabase/seed_profs.sql
+
+# Spec interne (reste en local)
+Outil de correction New3dge*.md
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+# Système
+.DS_Store

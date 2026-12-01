@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — Correction New3dge</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="carte">
+    <h1>Correction New3dge</h1>
+    <p class="sous-titre">Saisis ton email : tu recevras un lien de connexion.</p>
+
+    <form id="form-connexion" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required autofocus>
+      <button id="btn-envoyer" type="submit">Recevoir le lien</button>
+    </form>
+
+    <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+  </main>
+
+  <script type="module">
+    import { demanderLien, sessionActive, MSG_REFUS } from './js/auth.js';
+
+    const form = document.getElementById('form-connexion');
+    const input = document.getElementById('email');
+    const btn = document.getElementById('btn-envoyer');
+    const msg = document.getElementById('message');
+
+    function afficher(texte, type) {
+      msg.textContent = texte;
+      msg.className = `message ${type}`;
+      msg.hidden = false;
+    }
+
+    const motif = new URLSearchParams(window.location.search).get('motif');
+    if (motif === 'refus') afficher(MSG_REFUS, 'erreur');
+    if (motif === 'lien') afficher('Ce lien a expiré ou a déjà servi. Demande un nouveau lien.', 'erreur');
+
+    if (await sessionActive()) window.location.replace('promo.html');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      btn.textContent = 'Envoi…';
+      const { ok, message } = await demanderLien(input.value);
+      afficher(message, ok ? 'succes' : 'erreur');
+      btn.disabled = false;
+      btn.textContent = 'Recevoir le lien';
+    });
+  </script>
+</body>
+</html>
