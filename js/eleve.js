@@ -1,10 +1,11 @@
 import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
-import { arbreEleve, heureLecture } from './drive.js';
+import { arbreEleve, heureLecture, estImage } from './drive.js';
 import { evaluer } from './checklist.js';
-import { h, vider } from './dom.js';
+import { h, vider, saisieEnCours } from './dom.js';
 import { avancement } from './vues.js';
+import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,8 +44,10 @@ async function demarrer(prof) {
 
   let selection = null; // id du fichier affiché au centre
   let resultat = null;
+  let visionneuse = null; // visionneuse d'image ouverte
 
   function selectionner(idFichier) {
+    if (idFichier === selection && visionneuse) return; // déjà ouvert
     selection = idFichier;
     for (const el of document.querySelectorAll('[data-fichier]')) {
       el.classList.toggle('selectionne', el.dataset.fichier === idFichier);
@@ -107,18 +110,39 @@ async function demarrer(prof) {
 
   function afficherVisionneuse(f) {
     const zone = $('visionneuse');
+    visionneuse?.detruire();
+    visionneuse = null;
+    zone.classList.toggle('avec-image', Boolean(f && estImage(f.name)));
     if (!f) {
-      vider(zone, h('p', { class: 'discret centre' }, 'Sélectionne un fichier. La visionneuse arrive à l’étape 3.'));
+      vider(zone, h('p', { class: 'discret centre' }, 'Sélectionne un fichier. Les images JPG et PNG s’ouvrent ici.'));
       return;
     }
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
+    const ouvrirDrive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'bouton secondaire' }, 'Ouvrir dans Drive');
+    const alertes = f.alertes.length ? h('ul', { class: 'alertes' }, f.alertes.map((a) => h('li', null, a.message))) : null;
+
+    if (estImage(f.name)) {
+      const corps = h('div', { class: 'vis-corps' });
+      vider(zone,
+        h('div', { class: 'vis-entete' },
+          h('div', null,
+            h('h2', { class: 'nom-fichier' }, f.name),
+            h('span', { class: 'discret' }, [f.chemin || 'racine du dossier', f.elements.length ? ` · ${f.elements.join(', ')}` : ''].join(''))),
+          ouvrirDrive),
+        alertes,
+        corps);
+      visionneuse = ouvrirVisionneuseImage(corps, { prof, eleve, fichier: f });
+      return;
+    }
+
+    const video = /\.(mp4|mov|m4v|webm)$/i.test(f.name);
     vider(zone,
       h('h2', { class: 'nom-fichier' }, f.name),
       h('p', { class: 'discret' }, f.chemin || 'racine du dossier'),
       f.elements.length ? h('p', null, 'Reconnu comme : ', h('strong', null, f.elements.join(', '))) : null,
-      f.alertes.length ? h('ul', { class: 'alertes' }, f.alertes.map((a) => h('li', null, a.message))) : null,
-      h('p', null, h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'bouton secondaire' }, 'Ouvrir dans Drive')),
-      h('p', { class: 'discret' }, 'La visionneuse arrive à l’étape 3.'));
+      alertes,
+      h('p', null, ouvrirDrive),
+      h('p', { class: 'discret' }, video ? 'La lecture vidéo arrive à l’étape 5 : en attendant, ouvre-la dans le Drive.' : 'Ce type de fichier s’ouvre dans le Drive.'));
   }
 
   async function charger(forcer) {
@@ -138,7 +162,11 @@ async function demarrer(prof) {
       afficherChecklist(resultat);
       afficherArbre(arbre, resultat);
       if (selection && !resultat.fichiers.some((f) => f.id === selection)) selection = null;
-      afficherVisionneuse(resultat.fichiers.find((f) => f.id === selection) ?? null);
+      if (visionneuse && visionneuse.idFichier === selection) {
+        visionneuse.recharger(); // même image : on garde zoom et outil, on relit les annotations
+      } else {
+        afficherVisionneuse(resultat.fichiers.find((f) => f.id === selection) ?? null);
+      }
       $('etat-drive').textContent = `Drive lu à ${heureLecture(lu)}`;
     } catch (err) {
       $('etat-drive').textContent = '';
@@ -174,7 +202,7 @@ function installerNavigation(eleves, eleve) {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (ev.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (saisieEnCours(ev)) return; // jamais pendant une saisie de texte
     if (ev.key === 'j' || ev.key === 'J') aller(suivant);
     if (ev.key === 'k' || ev.key === 'K') aller(precedent);
   });

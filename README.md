@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 2** — connexion, lecture du Drive, écrans Promo et Élève (checklist de livraison). Pas encore de visionneuse ni de notation.
+État : **étape 3** — connexion, lecture du Drive, écrans Promo et Élève (checklist de livraison), visionneuse d'image et annotations. Pas encore de notation ni de vidéo.
 
 ## Structure
 
@@ -13,10 +13,13 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `eleve.html`, `js/eleve.js` | Élève : checklist, fichiers à vérifier, arborescence Drive, J/K pour naviguer |
 | `js/attendus.js` | **La checklist** : éléments attendus par département et motifs de noms de fichiers |
 | `js/checklist.js` | Reconnaissance des noms de fichiers → checklist (fonctions pures, testées) |
-| `js/drive.js` | Lecture du Drive par clé API + cache de session |
+| `js/drive.js` | Lecture du Drive par clé API + cache de session + téléchargement des images |
+| `js/visionneuse-image.js` | Visionneuse JPG/PNG : zoom, déplacement, outils d'annotation, raccourcis |
+| `js/formes.js` | Géométrie et validation des annotations (fonctions pures, testées) |
+| `js/annotations.js` | Lecture et écriture de la table `annotations` |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
-| `tests/` | Tests de la checklist (`node --test tests/*.test.mjs`) |
+| `tests/` | Tests de la checklist et des formes (`node --test tests/*.test.mjs`) |
 | `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS) ; clé Google (publique, restreinte à l'API Drive et à nos domaines) et id du dossier LIVRAISON_VFX1 |
 | `js/supabase.js`, `js/auth.js` | Client Supabase, connexion, garde de page |
 | `supabase/migrations/` | Tables, règles RLS, hook de refus des emails inconnus |
@@ -93,6 +96,33 @@ Définie dans `js/attendus.js` à partir du message envoyé aux élèves. Conven
 - Signalé dans « À vérifier » (le fichier compte quand même s'il est reconnu) : mauvais dossier, préfixe différent de `NOM_Prenom_`, `.mov` (demander un MP4), `.exr` (demander un JPG), élément d'un autre département. Un nom non reconnu ne coche rien et est signalé.
 
 Modifier `js/attendus.js` puis lancer `node --test tests/*.test.mjs`.
+
+## Visionneuse et annotations
+
+Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres fichiers (vidéos comprises, jusqu'à l'étape 5) affichent leurs infos et un bouton « Ouvrir dans Drive ».
+
+| Touche | Action |
+|---|---|
+| V | Déplacer (clic-glisser) |
+| B | Pinceau |
+| A | Flèche |
+| R | Rectangle |
+| T | Texte (clic, saisie, Entrée valide, Échap annule) |
+| E | Gomme (seulement ses propres annotations) |
+| 1 à 6 | Couleur : rouge, orange, jaune, vert, bleu, blanc |
+| F | Ajuster l'image à la zone |
+| H | Masquer / afficher les annotations |
+| Molette | Zoom (centré sur le curseur) |
+| Espace maintenu | Déplacer avec n'importe quel outil |
+| Ctrl+Z / Cmd+Z | Annuler sa dernière action sur l'image |
+| J / K | Élève suivant / précédent |
+
+- Pendant la saisie d'un texte (et dans tout champ de saisie), aucun raccourci ne se déclenche.
+- L'image n'est jamais modifiée : les annotations sont un calque SVG par-dessus.
+- Une ligne de `annotations` par forme ; coordonnées relatives à l'image (0..1), épaisseur et taille du texte relatives au plus grand côté : rendu identique quels que soient le zoom et l'écran. Format : `js/formes.js`.
+- Survol d'une forme : nom du prof et date. Légende : nombre d'annotations par prof, case pour masquer celles d'un prof.
+- Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ✓ ») ; en cas d'erreur elle est retirée de l'écran.
+- Les annotations des autres profs apparaissent au chargement de l'image ou avec « Actualiser ».
 
 ## Lecture du Drive
 

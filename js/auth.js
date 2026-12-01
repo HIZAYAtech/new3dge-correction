@@ -42,7 +42,7 @@ export async function demanderLien(emailBrut) {
 
 /**
  * Garde de page : renvoie le prof connecté et actif, sinon redirige vers la connexion.
- * @returns {Promise<{ nom: string, role: string } | null>}
+ * @returns {Promise<{ id: string, nom: string, role: string } | null>}
  */
 export async function exigerProf() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -55,7 +55,7 @@ export async function exigerProf() {
   // Les RLS ne renvoient la ligne que si le prof est présent et actif.
   const { data: prof, error } = await supabase
     .from('profs')
-    .select('nom, role')
+    .select('id, nom, role')
     .eq('email', session.user.email.toLowerCase())
     .eq('actif', true)
     .maybeSingle();

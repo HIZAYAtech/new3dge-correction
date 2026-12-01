@@ -1,0 +1,592 @@
+// Visionneuse d'image et annotation.
+//
+// L'image (téléchargée depuis le Drive, jamais modifiée) et un calque SVG sont posés
+// dans un même « plan » à la taille réelle de l'image ; zoom et déplacement sont une
+// transformation CSS de ce plan. Les formes sont dessinées dans le repère de l'image
+// et enregistrées en coordonnées relatives (voir formes.js).
+
+import { h, vider, saisieEnCours } from './dom.js';
+import { urlImage } from './drive.js';
+import { chargerAnnotations, creerAnnotation, supprimerAnnotation } from './annotations.js';
+import {
+  COULEURS, TAILLE_TEXTE, TEXTE_MAX, reference, versRelatif, simplifier, pointeFleche, tropPetit, valider,
+  contenuTrait, contenuFleche, contenuRect, contenuTexte, cheminTrait,
+} from './formes.js';
+
+export const OUTILS = [
+  { cle: 'deplacer', touche: 'v', libelle: 'Déplacer', icone: '✋' },
+  { cle: 'pinceau', touche: 'b', libelle: 'Pinceau', icone: '✎' },
+  { cle: 'fleche', touche: 'a', libelle: 'Flèche', icone: '↗' },
+  { cle: 'rect', touche: 'r', libelle: 'Rectangle', icone: '▭' },
+  { cle: 'texte', touche: 't', libelle: 'Texte', icone: 'T' },
+  { cle: 'gomme', touche: 'e', libelle: 'Gomme (ses annotations)', icone: '⌫' },
+];
+
+const ZOOM_MIN = 0.02;
+const ZOOM_MAX = 32;
+const CLE_PREFS = 'visionneuse:prefs';
+const NS_SVG = 'http://www.w3.org/2000/svg';
+
+function svg(balise, attributs = {}) {
+  const el = document.createElementNS(NS_SVG, balise);
+  for (const [cle, valeur] of Object.entries(attributs)) if (valeur != null) el.setAttribute(cle, valeur);
+  return el;
+}
+
+function lirePrefs() {
+  try { return JSON.parse(localStorage.getItem(CLE_PREFS)) || {}; } catch { return {}; }
+}
+function ecrirePrefs(prefs) {
+  try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch { /* sans importance */ }
+}
+
+const dateCourte = (iso) => new Date(iso).toLocaleString('fr-FR', {
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+
+/** Couleur choisie au clavier : position de la touche (1 à 6), pour les claviers AZERTY. */
+function couleurDeTouche(ev) {
+  const m = /^(?:Digit|Numpad)([1-6])$/.exec(ev.code || '');
+  return m ? COULEURS.find((c) => c.touche === m[1]) : null;
+}
+
+/**
+ * Ouvre la visionneuse dans `zone`.
+ * @returns {{ idFichier: string, recharger: () => Promise<void>, detruire: () => void }}
+ */
+export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
+  const prefs = lirePrefs();
+  const etat = {
+    outil: OUTILS.some((o) => o.cle === prefs.outil) ? prefs.outil : 'deplacer',
+    couleur: COULEURS.some((c) => c.hex === prefs.couleur) ? prefs.couleur : COULEURS[0].hex,
+    annotations: [],
+    profsMasques: new Set(),
+    toutMasque: false,
+    l: 0, // taille réelle de l'image
+    h: 0,
+    zoom: 1,
+    tx: 0,
+    ty: 0,
+    ajuste: true, // l'image suit la taille de la zone tant que l'utilisateur n'a pas zoomé
+    espace: false,
+    geste: null,
+    positionTexte: null,
+    historique: [],
+    enCours: 0,
+    detruit: false,
+  };
+  let file = Promise.resolve(); // les écritures partent dans l'ordre
+
+  // --- Construction ---------------------------------------------------------
+  const boutonsOutils = OUTILS.map((o) => h('button', {
+    type: 'button', class: 'vi-outil', 'data-outil': o.cle,
+    title: `${o.libelle} (${o.touche.toUpperCase()})`, 'aria-label': o.libelle,
+    onclick: () => choisirOutil(o.cle),
+  }, h('span', { 'aria-hidden': 'true' }, o.icone)));
+  const boutonsCouleurs = COULEURS.map((c) => h('button', {
+    type: 'button', class: 'vi-couleur', 'data-couleur': c.hex,
+    title: `${c.nom} (${c.touche})`, 'aria-label': c.nom, style: `--c:${c.hex}`,
+    onclick: () => choisirCouleur(c.hex),
+  }));
+  const btnAnnuler = h('button', { type: 'button', class: 'secondaire', title: 'Annuler (Ctrl+Z)', onclick: () => annuler() }, 'Annuler');
+  const btnMasquer = h('button', { type: 'button', class: 'secondaire', title: 'Masquer / afficher les annotations (H)', onclick: () => basculerMasque() }, 'Masquer');
+  const btnAjuster = h('button', { type: 'button', class: 'secondaire', title: 'Ajuster à la zone (F)', onclick: () => ajuster() }, 'Ajuster');
+  const etatEnregistrement = h('span', { class: 'vi-enregistrement', 'aria-live': 'polite' });
+  const legende = h('div', { class: 'vi-legende' });
+
+  const image = h('img', { class: 'vi-image', alt: fichier.name, draggable: 'false' });
+  const calque = svg('svg', { class: 'vi-calque' });
+  const gFormes = svg('g');
+  const gApercu = svg('g', { class: 'vi-apercu' });
+  calque.append(gFormes, gApercu);
+  const plan = h('div', { class: 'vi-plan', hidden: true }, image, calque);
+  const saisie = h('input', {
+    type: 'text', class: 'vi-saisie', maxlength: TEXTE_MAX, hidden: true,
+    'aria-label': "Texte de l'annotation (Entrée pour valider, Échap pour annuler)",
+  });
+  const bulle = h('div', { class: 'vi-bulle', role: 'tooltip', hidden: true });
+  const message = h('div', { class: 'vi-message' }, "Chargement de l'image…");
+  const scene = h('div', { class: 'vi-scene', tabindex: '0', 'aria-label': `Image ${fichier.name}` },
+    plan, saisie, bulle, message);
+
+  vider(zone, h('div', { class: 'vi' },
+    h('div', { class: 'vi-barre' },
+      h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Outils' }, boutonsOutils),
+      h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Couleurs' }, boutonsCouleurs),
+      h('div', { class: 'vi-groupe' }, btnAnnuler, btnMasquer, btnAjuster),
+      etatEnregistrement),
+    legende,
+    scene));
+
+  // --- Affichage --------------------------------------------------------------
+  function majBarre() {
+    for (const b of boutonsOutils) b.setAttribute('aria-pressed', String(b.dataset.outil === etat.outil));
+    for (const b of boutonsCouleurs) b.setAttribute('aria-pressed', String(b.dataset.couleur === etat.couleur));
+    scene.dataset.outil = etat.espace ? 'deplacer' : etat.outil;
+    btnMasquer.textContent = etat.toutMasque ? 'Afficher' : 'Masquer';
+  }
+
+  function afficherEnregistrement(texte, erreur = false) {
+    etatEnregistrement.textContent = texte;
+    etatEnregistrement.classList.toggle('erreur', erreur);
+  }
+
+  function appliquerTransformation() {
+    plan.style.transform = `translate(${etat.tx}px, ${etat.ty}px) scale(${etat.zoom})`;
+    positionnerSaisie();
+  }
+
+  function ajuster() {
+    if (!etat.l) return;
+    const r = scene.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    etat.zoom = Math.min(r.width / etat.l, r.height / etat.h) * 0.96;
+    etat.tx = (r.width - etat.l * etat.zoom) / 2;
+    etat.ty = (r.height - etat.h * etat.zoom) / 2;
+    etat.ajuste = true;
+    appliquerTransformation();
+  }
+
+  function zoomer(facteur, cx, cy) {
+    const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, etat.zoom * facteur));
+    const k = zoom / etat.zoom;
+    etat.tx = cx - (cx - etat.tx) * k;
+    etat.ty = cy - (cy - etat.ty) * k;
+    etat.zoom = zoom;
+    etat.ajuste = false;
+    appliquerTransformation();
+  }
+
+  /** Élément SVG d'une forme, dans le repère de l'image (pixels réels). */
+  function elementForme(a, apercu = false) {
+    const c = a.contenu;
+    const { l, h: haut } = etat;
+    const ref = reference(l, haut);
+    const ep = (c.epaisseur ?? 0) * ref;
+    const g = svg('g', {
+      class: `vi-forme${a.profId === prof.id ? ' vi-mienne' : ''}`,
+      'data-annotation': apercu ? null : a.id,
+      'aria-label': apercu ? null : `Annotation de ${a.profNom}`,
+    });
+    const trace = { fill: 'none', stroke: c.couleur, 'stroke-width': ep, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'vi-trace' };
+    // Zone de clic plus large que le trait (survol, gomme).
+    const zoneClic = { fill: 'none', stroke: 'transparent', 'stroke-width': Math.max(ep * 5, 1), class: 'vi-zone' };
+
+    if (c.type === 'trait') {
+      const d = cheminTrait(c.points, l, haut);
+      g.append(svg('path', { d, ...trace }), svg('path', { d, ...zoneClic }));
+    } else if (c.type === 'fleche') {
+      const [x1, y1] = [c.de[0] * l, c.de[1] * haut];
+      const pointe = pointeFleche(c.de, c.a, l, haut, c.epaisseur);
+      const base = [(pointe[1][0] + pointe[2][0]) / 2, (pointe[1][1] + pointe[2][1]) / 2];
+      g.append(
+        svg('line', { x1, y1, x2: base[0], y2: base[1], ...trace }),
+        svg('polygon', {
+          points: pointe.map((p) => p.join(',')).join(' '),
+          fill: c.couleur, stroke: c.couleur, 'stroke-width': ep * 0.5, 'stroke-linejoin': 'round', class: 'vi-trace',
+        }),
+        svg('line', { x1, y1, x2: pointe[0][0], y2: pointe[0][1], ...zoneClic }),
+      );
+    } else if (c.type === 'rect') {
+      const box = { x: c.x * l, y: c.y * haut, width: c.l * l, height: c.h * haut };
+      g.append(svg('rect', { ...box, ...trace }), svg('rect', { ...box, ...zoneClic }));
+    } else if (c.type === 'texte') {
+      const taille = c.taille * ref;
+      const texte = svg('text', {
+        x: c.x * l, y: c.y * haut, fill: c.couleur,
+        'font-size': taille, 'font-family': 'system-ui, -apple-system, sans-serif', 'font-weight': 600,
+        'dominant-baseline': 'hanging',
+        // Contour sombre fin : un texte blanc reste lisible sur un rendu clair.
+        stroke: '#000', 'stroke-opacity': 0.85, 'stroke-width': taille * 0.14, 'stroke-linejoin': 'round',
+        'paint-order': 'stroke', class: 'vi-texte',
+      });
+      texte.textContent = c.texte;
+      g.append(texte);
+    }
+    return g;
+  }
+
+  function dessiner() {
+    const visibles = etat.toutMasque ? [] : etat.annotations.filter((a) => !etat.profsMasques.has(a.profId));
+    gFormes.replaceChildren(...visibles.map((a) => elementForme(a)));
+    majLegende();
+  }
+
+  function dessinerApercu() {
+    gApercu.replaceChildren();
+    const g = etat.geste;
+    if (!g) return;
+    let contenu = null;
+    if (g.type === 'pinceau' && g.points.length) contenu = contenuTrait(g.points.length > 1 ? g.points : [g.points[0], g.points[0]], etat.couleur);
+    if (g.type === 'fleche') contenu = contenuFleche(g.de, g.a, etat.couleur);
+    if (g.type === 'rect') contenu = contenuRect(g.de, g.a, etat.couleur);
+    if (contenu) gApercu.append(elementForme({ contenu, profId: prof.id }, true));
+  }
+
+  function majLegende() {
+    const parProf = new Map();
+    for (const a of etat.annotations) {
+      const p = parProf.get(a.profId) ?? { nom: a.profNom, nombre: 0 };
+      p.nombre += 1;
+      parProf.set(a.profId, p);
+    }
+    if (!parProf.size) {
+      vider(legende, h('span', { class: 'discret' }, 'Aucune annotation sur cette image.'));
+      return;
+    }
+    vider(legende,
+      h('span', { class: 'discret' }, etat.toutMasque ? 'Annotations masquées (H) :' : 'Annotations :'),
+      [...parProf].map(([idProf, p]) => h('label', { class: 'vi-prof' },
+        h('input', {
+          type: 'checkbox',
+          checked: !etat.profsMasques.has(idProf),
+          onchange: (ev) => {
+            if (ev.target.checked) etat.profsMasques.delete(idProf);
+            else etat.profsMasques.add(idProf);
+            dessiner();
+          },
+        }),
+        ` ${p.nom}${idProf === prof.id ? ' (moi)' : ''} `,
+        h('span', { class: 'discret' }, `(${p.nombre})`))));
+  }
+
+  // --- Outils -----------------------------------------------------------------
+  function choisirOutil(cle) {
+    abandonnerGeste();
+    etat.outil = cle;
+    ecrirePrefs({ outil: etat.outil, couleur: etat.couleur });
+    majBarre();
+  }
+
+  function choisirCouleur(hex) {
+    etat.couleur = hex;
+    ecrirePrefs({ outil: etat.outil, couleur: etat.couleur });
+    saisie.style.color = hex;
+    majBarre();
+  }
+
+  function basculerMasque() {
+    etat.toutMasque = !etat.toutMasque;
+    majBarre();
+    dessiner();
+  }
+
+  // --- Enregistrement -----------------------------------------------------------
+  function enregistrer(operation, siEchec) {
+    etat.enCours += 1;
+    afficherEnregistrement('Enregistrement…');
+    file = file
+      .then(operation)
+      .then(() => {
+        etat.enCours -= 1;
+        if (!etat.enCours) afficherEnregistrement('Enregistré ✓');
+      })
+      .catch((err) => {
+        etat.enCours -= 1;
+        siEchec?.();
+        afficherEnregistrement(`Erreur : ${err.message}`, true);
+      });
+    return file;
+  }
+
+  const retirer = (id) => {
+    etat.annotations = etat.annotations.filter((a) => a.id !== id);
+    dessiner();
+  };
+  const remettre = (a) => {
+    if (!etat.annotations.some((x) => x.id === a.id)) {
+      etat.annotations.push(a);
+      etat.annotations.sort((x, y) => x.creeLe.localeCompare(y.creeLe));
+    }
+    dessiner();
+  };
+  const oublier = (id) => { etat.historique = etat.historique.filter((e) => e.annotation.id !== id); };
+
+  function ajouterForme(contenu) {
+    if (!valider(contenu)) return;
+    const a = { id: crypto.randomUUID(), profId: prof.id, profNom: prof.nom, contenu, creeLe: new Date().toISOString() };
+    etat.annotations.push(a);
+    etat.historique.push({ type: 'creation', annotation: a });
+    dessiner();
+    // En cas d'échec la forme disparaît : on ne laisse jamais croire qu'elle est enregistrée.
+    enregistrer(
+      () => creerAnnotation({ id: a.id, driveFileId: fichier.id, eleveId: eleve.id, contenu }),
+      () => { retirer(a.id); oublier(a.id); },
+    );
+  }
+
+  function effacer(a) {
+    retirer(a.id);
+    etat.historique.push({ type: 'effacement', annotation: a });
+    enregistrer(() => supprimerAnnotation(a.id), () => { remettre(a); oublier(a.id); });
+  }
+
+  /** Ctrl+Z : défait ma dernière création ou mon dernier effacement sur cette image. */
+  function annuler() {
+    abandonnerGeste();
+    const entree = etat.historique.pop();
+    if (!entree) {
+      afficherEnregistrement('Rien à annuler.');
+      return;
+    }
+    const a = entree.annotation;
+    if (entree.type === 'creation') {
+      retirer(a.id);
+      enregistrer(() => supprimerAnnotation(a.id), () => remettre(a));
+    } else {
+      remettre(a);
+      enregistrer(
+        () => creerAnnotation({ id: a.id, driveFileId: fichier.id, eleveId: eleve.id, contenu: a.contenu }),
+        () => retirer(a.id),
+      );
+    }
+  }
+
+  // --- Souris / stylet ----------------------------------------------------------
+  const relatif = (ev) => versRelatif(ev.clientX, ev.clientY, image.getBoundingClientRect());
+
+  function formeSous(ev) {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('[data-annotation]');
+    return el ? etat.annotations.find((a) => a.id === el.dataset.annotation) ?? null : null;
+  }
+
+  function gommer(ev) {
+    const a = formeSous(ev);
+    if (!a) return;
+    if (a.profId !== prof.id) {
+      if (etat.geste?.refus !== a.id) {
+        afficherEnregistrement(`Annotation de ${a.profNom} : seul son auteur peut l'effacer.`, true);
+        if (etat.geste) etat.geste.refus = a.id;
+      }
+      return;
+    }
+    effacer(a);
+  }
+
+  function survoler(ev) {
+    const a = formeSous(ev);
+    scene.classList.toggle('vi-refus', Boolean(a && etat.outil === 'gomme' && a.profId !== prof.id));
+    if (!a) {
+      bulle.hidden = true;
+      return;
+    }
+    const r = scene.getBoundingClientRect();
+    bulle.textContent = `${a.profNom} — ${dateCourte(a.creeLe)}`;
+    bulle.style.left = `${ev.clientX - r.left + 14}px`;
+    bulle.style.top = `${ev.clientY - r.top + 14}px`;
+    bulle.hidden = false;
+  }
+
+  scene.addEventListener('pointerdown', (ev) => {
+    if (!etat.l || ev.target === saisie) return;
+    if (ev.button !== 0 && ev.button !== 1) return;
+    if (!saisie.hidden) validerTexte();
+    ev.preventDefault();
+    scene.focus({ preventScroll: true });
+    bulle.hidden = true;
+    const outil = etat.espace || ev.button === 1 ? 'deplacer' : etat.outil;
+    const p = relatif(ev);
+
+    if (outil === 'texte') {
+      ouvrirSaisie(p);
+      return;
+    }
+    if (outil === 'deplacer') etat.geste = { type: 'deplacer', x: ev.clientX, y: ev.clientY, tx: etat.tx, ty: etat.ty };
+    else if (outil === 'pinceau') etat.geste = { type: 'pinceau', points: [p] };
+    else if (outil === 'fleche' || outil === 'rect') etat.geste = { type: outil, de: p, a: p };
+    else if (outil === 'gomme') {
+      etat.geste = { type: 'gomme' };
+      gommer(ev);
+    }
+    scene.setPointerCapture(ev.pointerId);
+    if (outil === 'deplacer') scene.classList.add('vi-saisi');
+    dessinerApercu();
+  });
+
+  scene.addEventListener('pointermove', (ev) => {
+    const g = etat.geste;
+    if (!g) {
+      survoler(ev);
+      return;
+    }
+    if (g.type === 'deplacer') {
+      etat.tx = g.tx + ev.clientX - g.x;
+      etat.ty = g.ty + ev.clientY - g.y;
+      etat.ajuste = false;
+      appliquerTransformation();
+      return;
+    }
+    if (g.type === 'gomme') {
+      gommer(ev);
+      return;
+    }
+    if (g.type === 'pinceau') {
+      for (const e of ev.getCoalescedEvents?.() ?? [ev]) g.points.push(relatif(e));
+    } else {
+      g.a = relatif(ev);
+    }
+    dessinerApercu();
+  });
+
+  function terminerGeste() {
+    const g = etat.geste;
+    etat.geste = null;
+    gApercu.replaceChildren();
+    scene.classList.remove('vi-saisi');
+    if (!g) return;
+    const ratio = etat.h / etat.l;
+    if (g.type === 'pinceau') {
+      const points = simplifier(g.points, ratio);
+      ajouterForme(contenuTrait(points.length > 1 ? points : [points[0], points[0]], etat.couleur));
+    } else if (g.type === 'fleche' && !tropPetit(g.de, g.a, ratio)) {
+      ajouterForme(contenuFleche(g.de, g.a, etat.couleur));
+    } else if (g.type === 'rect' && !tropPetit(g.de, g.a, ratio)) {
+      ajouterForme(contenuRect(g.de, g.a, etat.couleur));
+    }
+  }
+  scene.addEventListener('pointerup', terminerGeste);
+  scene.addEventListener('pointercancel', () => abandonnerGeste());
+  scene.addEventListener('pointerleave', () => { if (!etat.geste) bulle.hidden = true; });
+
+  function abandonnerGeste() {
+    etat.geste = null;
+    gApercu.replaceChildren();
+    scene.classList.remove('vi-saisi');
+    if (!saisie.hidden) fermerSaisie();
+  }
+
+  scene.addEventListener('wheel', (ev) => {
+    if (!etat.l) return;
+    ev.preventDefault();
+    const r = scene.getBoundingClientRect();
+    const delta = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+    const intensite = ev.ctrlKey ? 0.01 : 0.0015; // pincement trackpad = ctrl + molette
+    zoomer(Math.exp(-delta * intensite), ev.clientX - r.left, ev.clientY - r.top);
+  }, { passive: false });
+
+  // --- Texte --------------------------------------------------------------------
+  function positionnerSaisie() {
+    if (saisie.hidden || !etat.positionTexte) return;
+    const [x, y] = etat.positionTexte;
+    saisie.style.left = `${etat.tx + x * etat.l * etat.zoom}px`;
+    saisie.style.top = `${etat.ty + y * etat.h * etat.zoom}px`;
+    saisie.style.fontSize = `${Math.max(12, TAILLE_TEXTE * reference(etat.l, etat.h) * etat.zoom)}px`;
+  }
+
+  function ouvrirSaisie(position) {
+    etat.positionTexte = position;
+    saisie.value = '';
+    saisie.style.color = etat.couleur;
+    saisie.hidden = false;
+    positionnerSaisie();
+    // Focus immédiat : la première lettre tapée ne doit jamais partir aux raccourcis.
+    // (pointerdown a appelé preventDefault : le clic ne reprend pas le focus ensuite.)
+    saisie.focus({ preventScroll: true });
+  }
+
+  function fermerSaisie() {
+    saisie.hidden = true;
+    saisie.value = '';
+    etat.positionTexte = null;
+    scene.focus({ preventScroll: true });
+  }
+
+  function validerTexte() {
+    const texte = saisie.value.trim();
+    const position = etat.positionTexte;
+    fermerSaisie();
+    if (texte && position) ajouterForme(contenuTexte(position, texte, etat.couleur));
+  }
+
+  saisie.addEventListener('keydown', (ev) => {
+    // Pendant la saisie, aucune touche ne remonte jusqu'aux raccourcis.
+    ev.stopPropagation();
+    if (ev.key === 'Enter') { ev.preventDefault(); validerTexte(); }
+    if (ev.key === 'Escape') { ev.preventDefault(); fermerSaisie(); }
+  });
+  saisie.addEventListener('blur', () => { if (!saisie.hidden) validerTexte(); });
+
+  // --- Clavier ------------------------------------------------------------------
+  function surTouche(ev) {
+    if (saisieEnCours(ev)) return;
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'z' && !ev.shiftKey) {
+      ev.preventDefault();
+      annuler();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.code === 'Space' || ev.key === ' ') {
+      ev.preventDefault();
+      if (!etat.espace) { etat.espace = true; majBarre(); }
+      return;
+    }
+    if (ev.key === 'Escape') { abandonnerGeste(); return; }
+    const couleur = couleurDeTouche(ev);
+    if (couleur) { choisirCouleur(couleur.hex); return; }
+    const touche = ev.key.toLowerCase();
+    const outil = OUTILS.find((o) => o.touche === touche);
+    if (outil) { choisirOutil(outil.cle); return; }
+    if (touche === 'f') ajuster();
+    if (touche === 'h') basculerMasque();
+  }
+  function surRelache(ev) {
+    if (ev.code === 'Space' || ev.key === ' ') { etat.espace = false; majBarre(); }
+  }
+  function surPerteFocus() { etat.espace = false; majBarre(); }
+  document.addEventListener('keydown', surTouche);
+  document.addEventListener('keyup', surRelache);
+  window.addEventListener('blur', surPerteFocus);
+
+  const observateur = new ResizeObserver(() => { if (etat.ajuste) ajuster(); });
+  observateur.observe(scene);
+
+  // --- Chargement ---------------------------------------------------------------
+  async function chargerLesAnnotations() {
+    try {
+      etat.annotations = await chargerAnnotations(fichier.id);
+      if (etat.detruit) return;
+      dessiner();
+    } catch (err) {
+      afficherEnregistrement(`Annotations non chargées : ${err.message}`, true);
+    }
+  }
+
+  async function charger() {
+    majBarre();
+    try {
+      image.src = await urlImage(fichier.id);
+      await image.decode();
+    } catch (err) {
+      if (etat.detruit) return;
+      message.textContent = err?.name === 'EncodingError'
+        ? "Image illisible : ce fichier n'est pas une image JPG ou PNG valide. Ouvre-le dans le Drive pour vérifier."
+        : `Impossible de charger l'image : ${err.message}`;
+      message.classList.add('erreur');
+      return;
+    }
+    if (etat.detruit) return;
+    etat.l = image.naturalWidth;
+    etat.h = image.naturalHeight;
+    plan.style.width = `${etat.l}px`;
+    plan.style.height = `${etat.h}px`;
+    calque.setAttribute('viewBox', `0 0 ${etat.l} ${etat.h}`);
+    message.hidden = true;
+    plan.hidden = false;
+    ajuster();
+    await chargerLesAnnotations();
+  }
+
+  charger();
+
+  return {
+    idFichier: fichier.id,
+    recharger: () => chargerLesAnnotations(),
+    detruire() {
+      etat.detruit = true;
+      document.removeEventListener('keydown', surTouche);
+      document.removeEventListener('keyup', surRelache);
+      window.removeEventListener('blur', surPerteFocus);
+      observateur.disconnect();
+    },
+  };
+}

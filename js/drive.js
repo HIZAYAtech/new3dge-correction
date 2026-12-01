@@ -130,3 +130,45 @@ export function viderCache() {
 export function heureLecture(horodatage) {
   return new Date(horodatage).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
+
+// --- Images (visionneuse) ---------------------------------------------------
+// Le fichier est téléchargé (alt=media) puis affiché depuis la mémoire : il n'est
+// jamais modifié. Les dernières images restent en mémoire pour la page en cours.
+const IMAGES_EN_MEMOIRE = 8;
+const images = new Map(); // id → Promise<string> (URL blob)
+
+async function telechargerImage(idFichier) {
+  const url = `${API}/${idFichier}?${new URLSearchParams({
+    alt: 'media',
+    supportsAllDrives: 'true',
+    includeItemsFromAllDrives: 'true',
+    key: GOOGLE_API_KEY,
+  })}`;
+  const reponse = await avecLimite(() => fetch(url, { referrerPolicy: 'no-referrer-when-downgrade' }));
+  if (!reponse.ok) {
+    const corps = await reponse.json().catch(() => ({}));
+    throw new ErreurDrive(corps?.error?.message || `Drive : erreur ${reponse.status}`, reponse.status);
+  }
+  return URL.createObjectURL(await reponse.blob());
+}
+
+/** URL locale (blob) d'une image du Drive. */
+export function urlImage(idFichier) {
+  if (images.has(idFichier)) {
+    const enCours = images.get(idFichier);
+    images.delete(idFichier);
+    images.set(idFichier, enCours); // la plus récemment utilisée passe en dernier
+    return enCours;
+  }
+  const promesse = telechargerImage(idFichier);
+  promesse.catch(() => images.delete(idFichier));
+  images.set(idFichier, promesse);
+  while (images.size > IMAGES_EN_MEMOIRE) {
+    const [plusAncienne, url] = images.entries().next().value;
+    images.delete(plusAncienne);
+    url.then((u) => URL.revokeObjectURL(u)).catch(() => {});
+  }
+  return promesse;
+}
+
+export const estImage = (nomFichier) => /\.(jpe?g|png)$/i.test(nomFichier);

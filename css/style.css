@@ -205,3 +205,60 @@ ul.alertes li { color: var(--alerte); font-size: 0.85rem; padding-left: 1.75rem;
 .visionneuse ul.alertes li { padding-left: 0; }
 .visionneuse ul.alertes li::before { content: "⚠ "; }
 #anomalies > li { margin-bottom: 0.4rem; }
+
+/* ---------- Étape 3 : visionneuse d'image ---------- */
+.visionneuse.avec-image {
+  display: flex; flex-direction: column; gap: 0.5rem;
+  height: calc(100vh - 8.5rem); padding: 0.75rem;
+}
+.vis-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.vis-entete h2 { margin: 0; }
+.vis-corps { flex: 1; min-height: 0; }
+
+.vi { display: flex; flex-direction: column; gap: 0.4rem; height: 100%; }
+.vi-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.vi-groupe { display: flex; gap: 0.25rem; align-items: center; }
+.vi-outil {
+  width: 2.1rem; height: 2.1rem; padding: 0; font-size: 1rem; font-weight: 600;
+  color: var(--texte); background: transparent; border: 1px solid var(--bord); border-radius: 6px;
+}
+.vi-outil[aria-pressed="true"] { color: var(--fond); background: var(--accent); border-color: var(--accent); }
+.vi-couleur {
+  width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%;
+  background: var(--c); border: 2px solid var(--bord);
+}
+.vi-couleur[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vi-enregistrement { font-size: 0.85rem; color: var(--texte-doux); margin-left: auto; }
+.vi-enregistrement.erreur { color: var(--erreur-texte); }
+.vi-legende { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; align-items: center; font-size: 0.85rem; }
+.vi-prof { display: inline-flex; align-items: center; gap: 0.2rem; cursor: pointer; }
+
+.vi-scene {
+  position: relative; flex: 1; min-height: 12rem; overflow: hidden;
+  background: #262321; border-radius: 6px; touch-action: none; user-select: none; outline: none;
+}
+.vi-scene:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.vi-plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.vi-image { display: block; width: 100%; height: 100%; pointer-events: none; }
+.vi-calque { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.vi-trace, .vi-apercu { pointer-events: none; }
+.vi-zone { pointer-events: stroke; }
+.vi-texte { pointer-events: visiblePainted; }
+
+.vi-scene[data-outil="deplacer"] { cursor: grab; }
+.vi-scene.vi-saisi { cursor: grabbing; }
+.vi-scene[data-outil="pinceau"], .vi-scene[data-outil="fleche"], .vi-scene[data-outil="rect"] { cursor: crosshair; }
+.vi-scene[data-outil="texte"] { cursor: text; }
+.vi-scene[data-outil="gomme"] { cursor: cell; }
+.vi-scene[data-outil="gomme"].vi-refus { cursor: not-allowed; }
+
+.vi-saisie {
+  position: absolute; min-width: 12rem; padding: 0.1rem 0.3rem; font: 600 16px system-ui, sans-serif;
+  background: rgba(0, 0, 0, 0.55); border: 1px dashed #fff; border-radius: 3px; outline: none;
+}
+.vi-bulle {
+  position: absolute; z-index: 2; padding: 0.2rem 0.5rem; font-size: 0.8rem; white-space: nowrap;
+  color: #fff; background: rgba(0, 0, 0, 0.8); border-radius: 4px; pointer-events: none;
+}
+.vi-message { position: absolute; inset: 0; display: grid; place-items: center; padding: 2rem; text-align: center; color: #d6d3d1; }
+.vi-message.erreur { color: #fca5a5; }

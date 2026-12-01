@@ -19,3 +19,17 @@ export function h(balise, props, ...enfants) {
 export function vider(el, ...enfants) {
   el.replaceChildren(...enfants.flat().filter((e) => e != null && e !== false));
 }
+
+/**
+ * Vrai si l'utilisateur est en train de saisir du texte : aucun raccourci clavier
+ * ne doit alors se déclencher (outils, couleurs, J/K, F/H…).
+ */
+export function saisieEnCours(ev) {
+  const cible = ev?.target instanceof Element ? ev.target : null;
+  const actif = document.activeElement;
+  // Champs où l'on tape du texte (pas les cases à cocher ni les boutons).
+  const SAISIE = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]),'
+    + ' textarea, select, [contenteditable=""], [contenteditable="true"]';
+  const estChamp = (el) => el instanceof Element && el.closest(SAISIE) !== null;
+  return estChamp(cible) || estChamp(actif) || ev?.isComposing === true;
+}
