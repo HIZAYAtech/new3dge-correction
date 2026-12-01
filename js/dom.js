@@ -33,3 +33,11 @@ export function saisieEnCours(ev) {
   const estChamp = (el) => el instanceof Element && el.closest(SAISIE) !== null;
   return estChamp(cible) || estChamp(actif) || ev?.isComposing === true;
 }
+
+/**
+ * Vrai si les raccourcis clavier de la page doivent rester muets : saisie de texte
+ * en cours, ou fenêtre modale ouverte (panneau Livraison…).
+ */
+export function raccourcisInactifs(ev) {
+  return saisieEnCours(ev) || document.querySelector('dialog[open]') !== null;
+}

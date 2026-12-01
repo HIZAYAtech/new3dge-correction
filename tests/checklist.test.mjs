@@ -210,3 +210,20 @@ test('seuls le nom et l\'extension comptent, pas le mimeType', () => {
 test('normaliser', () => {
   assert.equal(normaliser('Arrière_3-4 É'), 'arriere34e');
 });
+
+test('vueDossier : éléments du dossier (captures comprises), fichier mal rangé dans sa case, autres fichiers', async () => {
+  const { vueDossier } = await import('../js/checklist.js');
+  const res = evaluer(arbre([
+    'CHARA/MAIN/DUPONT_Marie_MAIN_Paume.jpg',
+    'FX/DUPONT_Marie_MAIN_Dos.jpg', // mal rangé : apparaît quand même dans « Main — dos »
+    'CHARA/MAIN/DUPONT_Marie_MAIN_LayerManager.png',
+    'CHARA/MAIN/brouillon.jpg',
+    'CHARA/MAIN/DUPONT_Marie_SH030_First_Beauty.jpg', // élément d'un autre dossier
+  ]), chara);
+  const vue = vueDossier(res, 'CHARA/MAIN');
+  assert.deepEqual(vue.items.map((i) => i.id), ['main-paume', 'main-dos', 'main-34', 'visage-face', 'visage-profil', 'visage-34', 'captures-main', 'captures-visage']);
+  assert.equal(vue.presents, 2);
+  assert.deepEqual(vue.autres.map((f) => f.name).sort(), ['DUPONT_Marie_SH030_First_Beauty.jpg', 'brouillon.jpg']);
+  assert.equal(vue.anomalies, 3); // mal rangé, non reconnu, autre département
+  assert.equal(vueDossier(evaluer(arbre([]), enviro), 'CHARA/GROOM').total, 0);
+});

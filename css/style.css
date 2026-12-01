@@ -327,3 +327,98 @@ button.grille-niveau.niveau-triche[aria-pressed="true"] { background: var(--tric
 .reglages-criteres { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.3rem 1rem; margin-top: 0.6rem; }
 .reglage-critere { display: flex; align-items: center; gap: 0.35rem; }
 .progression.complete > span { background: var(--accent); }
+
+/* ---------- Refonte : exercices, curseur, vignettes ---------- */
+.choix-exercice { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--texte-doux); }
+.choix-exercice select {
+  font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--texte);
+  padding: 0.3rem 0.4rem; background: var(--surface); border: 1px solid var(--bord); border-radius: 6px;
+}
+.bouton-livraison {
+  padding: 0.25rem 0.75rem; font-size: 0.875rem; font-weight: 500;
+  color: var(--texte); background: transparent; border: 1px solid var(--bord); border-radius: 999px;
+}
+.bouton-livraison:hover { border-color: var(--texte-doux); }
+.non-concerne { font-style: italic; }
+
+/* Curseur de notation */
+.grille-ligne { display: flex; align-items: center; gap: 0.3rem; }
+.curseur {
+  position: relative; flex: 1; min-width: 7rem; height: 1.7rem; padding: 0 0.55rem;
+  display: flex; align-items: center; cursor: pointer; touch-action: none; outline: none; border-radius: 4px;
+}
+.curseur:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.curseur-piste { position: relative; width: 100%; height: 0.32rem; background: var(--bord); border-radius: 999px; }
+.curseur-remplissage { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; }
+.curseur-cran {
+  position: absolute; top: 50%; width: 0.42rem; height: 0.42rem; margin: -0.21rem 0 0 -0.21rem;
+  border-radius: 50%; background: var(--surface); border: 1px solid var(--texte-doux);
+}
+.curseur-poignee {
+  position: absolute; top: 50%; width: 1.05rem; height: 1.05rem; margin: -0.525rem 0 0 -0.525rem; z-index: 1;
+  border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--accent);
+}
+.curseur.glisse .curseur-poignee { transform: scale(1.15); }
+/* Non noté : piste en pointillés, pas de poignée — jamais un niveau par défaut. */
+.curseur.non-note .curseur-piste { background: repeating-linear-gradient(90deg, var(--bord) 0 5px, transparent 5px 9px); }
+.curseur.non-note .curseur-poignee, .curseur.non-note .curseur-remplissage,
+.curseur.neutralise .curseur-poignee, .curseur.neutralise .curseur-remplissage { display: none; }
+.curseur.neutralise { opacity: 0.4; }
+
+button.grille-hors {
+  padding: 0.22rem 0.4rem; font-size: 0.68rem; font-weight: 600; white-space: nowrap;
+  color: var(--texte-doux); background: transparent; border: 1px solid var(--bord); border-radius: 4px;
+}
+button.grille-hors:hover { color: var(--texte); border-color: var(--texte-doux); }
+button.grille-hors.niveau-non-rendu[aria-pressed="true"] { color: #fff; background: var(--nr); border-color: var(--nr); }
+button.grille-hors.niveau-triche[aria-pressed="true"] { color: #fff; background: var(--triche); border-color: var(--triche); }
+.grille-critere-valeur { display: inline-flex; align-items: center; gap: 0.25rem; }
+.grille-niveau-choisi.vide { font-style: italic; font-weight: 400; color: var(--texte-doux); }
+.grille-critere.apercu .grille-niveau-choisi { color: var(--accent); font-weight: 700; }
+.grille-critere:not(.est-note) .grille-critere-nom { color: var(--texte-doux); }
+button.grille-effacer {
+  width: 1.2rem; height: 1.2rem; padding: 0; line-height: 1; font-size: 0.85rem; font-weight: 600;
+  color: var(--texte-doux); background: transparent; border: 1px solid var(--bord); border-radius: 50%;
+}
+button.grille-effacer:hover { color: var(--erreur-texte); border-color: var(--erreur-texte); }
+.grille-description { margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--texte-doux); line-height: 1.3; }
+.grille-non-concerne { padding: 0.9rem; border: 1px dashed var(--bord); border-radius: 6px; font-size: 0.9rem; }
+.grille-non-concerne p { margin: 0.4rem 0 0; }
+
+/* Colonne de gauche : fichiers de l'exercice en vignettes */
+.section-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.4rem; }
+.section-tete h2 { margin: 0; }
+.vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.9rem, 1fr)); gap: 0.4rem; }
+.vignettes-titre { margin: 0.9rem 0 0.4rem; }
+.vignette {
+  display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: 0.3rem; text-align: left;
+  font-weight: 400; color: var(--texte); background: var(--surface); border: 1px solid var(--bord); border-radius: 6px; cursor: pointer;
+}
+button.vignette:hover { border-color: var(--texte-doux); }
+.vignette.selectionne { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vignette-image {
+  aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden;
+  background: #262321; border-radius: 4px; color: #a8a29e; font-size: 0.75rem;
+}
+.vignette-image img { width: 100%; height: 100%; object-fit: contain; }
+.vignette-ext { font-weight: 700; letter-spacing: 0.06em; }
+.vignette-legende { font-size: 0.72rem; font-weight: 600; line-height: 1.2; }
+.vignette-nom { font-size: 0.66rem; color: var(--texte-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vignette.manquante { cursor: default; border-style: dashed; color: var(--texte-doux); }
+.vignette.manquante .vignette-image {
+  background: repeating-linear-gradient(45deg, var(--fond) 0 6px, var(--bord) 6px 7px);
+  color: var(--texte-doux); font-style: italic;
+}
+.section-reste { margin-top: 1.25rem; }
+.dossier-reste > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; padding: 0.15rem 0; }
+.dossier-contenu { padding-left: 0.85rem; margin-left: 0.3rem; border-left: 1px solid var(--bord); }
+
+/* Panneau Livraison */
+.dialogue {
+  width: min(46rem, 92vw); max-height: 85vh; padding: 1rem 1.25rem;
+  color: var(--texte); background: var(--surface); border: 1px solid var(--bord); border-radius: 10px;
+}
+.dialogue::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialogue-tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.dialogue-tete h2 { margin: 0; }
+.dialogue h3 { margin-top: 1rem; }

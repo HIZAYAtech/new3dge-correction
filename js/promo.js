@@ -2,11 +2,11 @@ import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, FILTRES, filtreCourant, choisirFiltre, nomComplet } from './eleves.js';
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
-import { evaluer } from './checklist.js';
+import { evaluer, vueDossier } from './checklist.js';
 import { h, vider } from './dom.js';
 import { avancement, progression } from './vues.js';
-import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs } from './evaluations.js';
-import { criteresActifs, indexerNotes, avancementCorrection, texteExport } from './grille.js';
+import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, libelleDepartements } from './evaluations.js';
+import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne } from './grille.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,6 +36,20 @@ async function demarrer(prof) {
     return;
   }
   const exercice = exerciceCourant(exercices);
+  const resultats = new Map(); // élève → checklist complète (pour l'info-bulle et le changement d'exercice)
+  const nonConcerne = () => h('span', { class: 'discret non-concerne', title: exercice ? `Exercice réservé aux ${libelleDepartements(exercice)}` : '' }, 'non concerné');
+
+  /** Colonne Livraison : éléments du dossier de l'exercice ; total global en info-bulle. */
+  function afficherLivraison(e) {
+    const res = resultats.get(e.id);
+    const cellule = lignes.get(e.id).livraison;
+    if (!res) return;
+    cellule.title = `Livraison complète : ${res.presents}/${res.total}${res.anomalies ? ` · ${res.anomalies} fichier(s) à vérifier` : ''}`;
+    if (!exercice) { vider(cellule, avancement(res)); return; }
+    if (!estConcerne(exercice, e)) { vider(cellule, nonConcerne()); return; }
+    const vue = vueDossier(res, exercice.dossier);
+    vider(cellule, vue.total ? avancement(vue) : h('span', { class: 'discret' }, '—'));
+  }
 
   // Lignes
   const lignes = new Map();
@@ -86,7 +100,8 @@ async function demarrer(prof) {
       try {
         const { arbre, lu } = await arbreEleve(e.drive_folder_id, { forcer });
         if (gen !== generation) return;
-        vider(livraison, avancement(evaluer(arbre, e)));
+        resultats.set(e.id, evaluer(arbre, e));
+        afficherLivraison(e);
         lus.push(lu);
       } catch (err) {
         if (gen !== generation) return;
@@ -112,6 +127,7 @@ async function demarrer(prof) {
       const index = indexerNotes(await chargerNotes(exercice.id));
       const actifs = criteresActifs(exercice.grille, exercice);
       for (const e of eleves) {
+        if (!estConcerne(exercice, e)) { vider(lignes.get(e.id).correction, nonConcerne()); continue; }
         const { notes, total } = avancementCorrection(index.get(e.id), actifs);
         vider(lignes.get(e.id).correction, progression(notes, total, `${notes} critère(s) noté(s) sur ${total} actif(s)`));
       }
@@ -122,11 +138,14 @@ async function demarrer(prof) {
 
   // --- Exercice ----------------------------------------------------------------
   $('nom-exercice').textContent = exercice ? `— ${exercice.nom}` : '';
-  if (exercices.length > 1) {
+  if (exercices.length) {
     const choix = $('choix-exercice');
-    vider(choix, exercices.map((x) => h('option', { value: x.id, selected: x.id === exercice.id }, x.nom)));
+    vider(choix, exercices.map((x) => h('option', { value: x.id, selected: x.id === exercice.id },
+      x.departements.length === 1 ? `${x.nom} (${libelleDepartements(x)})` : x.nom)));
     choix.hidden = false;
+    // Le Drive est en cache : recharger la page est instantané et repart d'un état propre.
     choix.addEventListener('change', () => { choisirExercice(choix.value); window.location.reload(); });
+    $('btn-export').textContent = `Copier l’export — ${exercice.nom}`;
   }
 
   // --- Réglages du superviseur : critères actifs ----------------------------------
@@ -161,9 +180,11 @@ async function demarrer(prof) {
     if (!exercice) return;
     etatExport.textContent = 'Préparation…';
     try {
+      // Élèves et notes relus au moment de l'export (départements et notes à jour).
+      const [elevesAJour, notesAJour] = await Promise.all([listerEleves(), chargerNotes(exercice.id)]);
       const texte = texteExport({
-        eleves,
-        evaluations: await chargerNotes(exercice.id), // notes à jour au moment de l'export
+        eleves: elevesAJour,
+        evaluations: notesAJour,
         grille: exercice.grille,
         exercice,
         enTete: $('export-entete').checked,

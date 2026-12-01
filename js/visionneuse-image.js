@@ -5,7 +5,7 @@
 // transformation CSS de ce plan. Les formes sont dessinées dans le repère de l'image
 // et enregistrées en coordonnées relatives (voir formes.js).
 
-import { h, vider, saisieEnCours } from './dom.js';
+import { h, vider, raccourcisInactifs } from './dom.js';
 import { urlImage } from './drive.js';
 import { chargerAnnotations, creerAnnotation, supprimerAnnotation } from './annotations.js';
 import {
@@ -508,7 +508,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
 
   // --- Clavier ------------------------------------------------------------------
   function surTouche(ev) {
-    if (saisieEnCours(ev)) return;
+    if (raccourcisInactifs(ev)) return;
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'z' && !ev.shiftKey) {
       ev.preventDefault();
       annuler();

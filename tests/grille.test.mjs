@@ -83,3 +83,25 @@ test('export avec en-tête sans noms', () => {
   assert.equal(premiere.split('\t').length, 3);
   assert.ok(premiere.startsWith('Exercice de façon globale\t'));
 });
+
+test('curseur : 6 crans de Trop Insuffisant à Excellent, sans Non rendu ni Triche', async () => {
+  const { niveauxCurseur } = await import('../js/grille.js');
+  const grille = { niveaux: ['excellent', 'tres-bien', 'bien', 'satisfaisant', 'insuffisant', 'trop-insuffisant', 'non-rendu', 'triche'].map((code) => ({ code })) };
+  assert.deepEqual(niveauxCurseur(grille).map((n) => n.code), ['trop-insuffisant', 'insuffisant', 'satisfaisant', 'bien', 'tres-bien', 'excellent']);
+});
+
+test('concerné : selon le département de l\'élève (vide = concerné)', async () => {
+  const { estConcerne } = await import('../js/grille.js');
+  const groom = { departements: ['chara'] };
+  assert.ok(estConcerne(groom, { departement: 'chara' }));
+  assert.ok(!estConcerne(groom, { departement: 'enviro' }));
+  assert.ok(estConcerne(groom, { departement: null }));
+  assert.ok(estConcerne({ departements: ['chara', 'enviro'] }, { departement: 'enviro' }));
+});
+
+test('export d\'un exercice réservé : une ligne par élève, cases vides pour les non concernés', () => {
+  const eleves = [{ id: 'a', nom: 'ABADIE', prenom: 'Lou', departement: 'chara' }, { id: 'b', nom: 'BENOIT', prenom: 'Jade', departement: 'enviro' }];
+  const evals = [{ eleve_id: 'a', critere: 'global', niveau: 'excellent' }, { eleve_id: 'b', critere: 'global', niveau: 'excellent' }];
+  const exercice = { criteres_actifs: ['global'], departements: ['chara'] };
+  assert.equal(texteExport({ eleves, evaluations: evals, grille: GRILLE, exercice }), 'Excellent\n');
+});

@@ -2,6 +2,15 @@
 
 export const COMMENTAIRE = 'commentaire-general';
 export const NON_RENDU = 'non-rendu';
+export const TRICHE = 'triche';
+export const HORS_CURSEUR = [NON_RENDU, TRICHE];
+
+/** Niveaux du curseur, de gauche à droite (Trop insuffisant → Excellent). */
+export const niveauxCurseur = (grille) => grille.niveaux.filter((n) => !HORS_CURSEUR.includes(n.code)).reverse();
+
+/** Un élève est concerné par un exercice si son département y figure (département vide : concerné). */
+export const estConcerne = (exercice, eleve) => !eleve.departement
+  || !exercice.departements?.length || exercice.departements.includes(eleve.departement);
 
 /** Critères actifs d'un exercice, dans l'ordre de la grille. */
 export function criteresActifs(grille, exercice) {
@@ -39,7 +48,7 @@ export function avancementCorrection(notesEleve, actifs) {
 /**
  * Texte tabulé à coller dans le Sheet d'évaluation : une ligne par élève (NOM puis
  * Prénom, élèves de test exclus), une colonne par critère actif dans l'ordre de la
- * grille, intitulé exact du niveau (case vide si non noté).
+ * grille, intitulé exact du niveau (case vide si non noté ou élève non concerné).
  */
 export function texteExport({ eleves, evaluations, grille, exercice, enTete = false, avecNoms = false }) {
   const actifs = criteresActifs(grille, exercice);
@@ -48,7 +57,7 @@ export function texteExport({ eleves, evaluations, grille, exercice, enTete = fa
   const lignes = [];
   if (enTete) lignes.push([...(avecNoms ? ['NOM', 'Prénom'] : []), ...actifs.map((c) => c.libelle)]);
   for (const e of trierEleves(eleves.filter((x) => !estEleveTest(x)))) {
-    const notes = index.get(e.id);
+    const notes = estConcerne(exercice, e) ? index.get(e.id) : null;
     lignes.push([
       ...(avecNoms ? [e.nom, e.prenom] : []),
       ...actifs.map((c) => niveauParCode(grille, notes?.get(c.code)?.niveau)?.libelle ?? ''),

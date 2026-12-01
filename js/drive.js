@@ -10,10 +10,10 @@
 import { GOOGLE_API_KEY } from './config.js';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
-const CHAMPS = 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink)';
+const CHAMPS = 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink)';
 const TYPE_DOSSIER = 'application/vnd.google-apps.folder';
 const MAX_PARALLELE = 24;
-const CLE_CACHE = 'drive:v1:';
+const CLE_CACHE = 'drive:v2:'; // v2 : avec les liens de vignettes
 
 export class ErreurDrive extends Error {
   constructor(message, statut) {
@@ -172,3 +172,11 @@ export function urlImage(idFichier) {
 }
 
 export const estImage = (nomFichier) => /\.(jpe?g|png)$/i.test(nomFichier);
+
+/**
+ * Vignette Drive (≈ 320 px). Ces liens expirent au bout de quelques heures :
+ * prévoir un repli (onerror) ; « Actualiser » les renouvelle.
+ */
+export const urlVignette = (fichier, taille = 320) => (fichier.thumbnailLink
+  ? fichier.thumbnailLink.replace(/=s\d+$/, `=s${taille}`)
+  : null);

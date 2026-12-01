@@ -12,6 +12,7 @@
 //   captures    : deux fichiers « <ELEMENT>_…LayerManager » et « <ELEMENT>_…AssetTracking »
 //   toutFichier : n'importe quel fichier rangé dans `dossier`
 // `dossier` : où le fichier doit être rangé (null = pas de contrainte).
+// `affichage` : pour les captures, dossier (donc exercice) sous lequel la ligne s'affiche.
 
 export const DEPARTEMENTS = ['chara', 'enviro'];
 
@@ -83,13 +84,13 @@ export const ATTENDUS = [
   { id: 'tente-flipbook', dossier: 'FX', libelle: 'Flipbook de la tente (1920x1080, HD)', depts: TOUS, motifs: ['TENTE_Flipbook'] },
 
   // Captures Layer Manager + Asset Tracking, une ligne par élément rendu.
-  { id: 'captures-veste', dossier: null, groupe: 'Captures', libelle: 'Captures — veste / manche', depts: TOUS, captures: VESTE_OU_MANCHE },
-  { id: 'captures-chaussures', dossier: null, groupe: 'Captures', libelle: 'Captures — chaussures', depts: TOUS, captures: CHAUSSURES },
-  { id: 'captures-main', dossier: null, groupe: 'Captures', libelle: 'Captures — main', depts: TOUS, captures: ['MAIN'] },
-  { id: 'captures-visage', dossier: null, groupe: 'Captures', libelle: 'Captures — visage', depts: CHARA, captures: ['VISAGE'] },
-  { id: 'captures-groom', dossier: null, groupe: 'Captures', libelle: 'Captures — groom', depts: CHARA, captures: ['GROOM'] },
-  { id: 'captures-sh030', dossier: null, groupe: 'Captures', libelle: 'Captures — shot 030', depts: TOUS, captures: ['SH030'] },
-  { id: 'captures-mur', dossier: null, groupe: 'Captures', libelle: 'Captures — mur', depts: TOUS, captures: ['MUR'] },
+  { id: 'captures-veste', dossier: null, affichage: 'CHARA/ASSET', groupe: 'Captures', libelle: 'Captures — veste / manche', depts: TOUS, captures: VESTE_OU_MANCHE },
+  { id: 'captures-chaussures', dossier: null, affichage: 'CHARA/ASSET', groupe: 'Captures', libelle: 'Captures — chaussures', depts: TOUS, captures: CHAUSSURES },
+  { id: 'captures-main', dossier: null, affichage: 'CHARA/MAIN', groupe: 'Captures', libelle: 'Captures — main', depts: TOUS, captures: ['MAIN'] },
+  { id: 'captures-visage', dossier: null, affichage: 'CHARA/MAIN', groupe: 'Captures', libelle: 'Captures — visage', depts: CHARA, captures: ['VISAGE'] },
+  { id: 'captures-groom', dossier: null, affichage: 'CHARA/GROOM', groupe: 'Captures', libelle: 'Captures — groom', depts: CHARA, captures: ['GROOM'] },
+  { id: 'captures-sh030', dossier: null, affichage: 'DELIVERY', groupe: 'Captures', libelle: 'Captures — shot 030', depts: TOUS, captures: ['SH030'] },
+  { id: 'captures-mur', dossier: null, affichage: 'FX', groupe: 'Captures', libelle: 'Captures — mur', depts: TOUS, captures: ['MUR'] },
 ];
 
 // Les deux captures exigées pour chaque élément rendu.

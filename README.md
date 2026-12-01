@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 4** — connexion, lecture du Drive, checklist de livraison, visionneuse d'image et annotations, grille de notation et export. Pas encore de vidéo ni de comparaison.
+État : **étape 4 refondue** — un exercice par partie corrigée, notation par curseur, colonne de gauche par exercice. Pas encore de vidéo ni de comparaison.
 
 ## Structure
 
@@ -20,6 +20,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/grille.js` | Critères actifs, avancement, texte d'export (fonctions pures, testées) |
 | `js/evaluations.js` | Exercices, notes, commentaire général, critères actifs (Supabase) |
 | `js/panneau-grille.js` | Grille de notation de l'écran Élève |
+| `js/curseur.js` | Curseur de notation à 6 crans (souris, clavier, accessible) |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
 | `tests/` | Tests de la checklist, des formes et de l'export (`node --test tests/*.test.mjs`) |
@@ -127,17 +128,45 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres f
 - Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ✓ ») ; en cas d'erreur elle est retirée de l'écran.
 - Les annotations des autres profs apparaissent au chargement de l'image ou avec « Actualiser ».
 
-## Grille de notation et export
+## Exercices, grille de notation et export
 
-Grille « Évaluation New3dge » et exercice « Livraison projet » créés par la migration `…_grille_exercice.sql` (codes de critères et de niveaux fixes ; les intitulés sont ceux du fichier d'évaluation).
+**Un exercice par partie corrigée**, chacun lié à un dossier de la livraison (migration `…_exercices_par_partie.sql`) :
 
-- **Critères actifs par exercice** : le superviseur les coche dans « Réglages de l'exercice » sur Promo (par défaut tous sauf CFX, RIG/ANIMATION, FX). Seuls les critères actifs s'affichent, comptent et s'exportent ; les notes d'un critère désactivé sont conservées et réapparaissent s'il est réactivé.
-- **Écran Élève** : grille à droite. Un clic sur un niveau enregistre ; recliquer sur le niveau choisi efface la note. Survol d'un bouton : intitulé et description ; survol d'un critère : dernier correcteur et date. Commentaire général enregistré automatiquement (1 s après la frappe, et en quittant le champ). « Tout en Non rendu » met tous les critères actifs à Non rendu (confirmation s'il y a déjà des notes).
-- **Grille repliable** : bouton ou touche **G** (jamais pendant une saisie) ; état mémorisé d'un élève à l'autre. À 1366 px de large : visionneuse ≈ 590 px grille ouverte, ≈ 880 px repliée.
-- **J / K** attendent la fin des enregistrements en cours avant de changer d'élève ; fermer l'onglet avec une écriture en cours demande confirmation.
-- **Promo** : colonne « Correction » (critères notés / actifs).
-- **Export** (Promo, « Copier l'export ») : texte tabulé copié dans le presse-papiers. Une ligne par élève, NOM puis Prénom (ordre du fichier d'évaluation), élèves `TEST` exclus ; une colonne par critère actif dans l'ordre de la grille ; intitulé exact du niveau, case vide si non noté. Cases « Inclure l'en-tête » et « Inclure NOM et Prénom » (décochées par défaut). Pas de commentaire dans l'export.
-- La base refuse un critère ou un niveau absent de la grille de l'exercice ; `prof_id` garde le dernier correcteur.
+| Exercice | Dossier | Départements |
+|---|---|---|
+| Asset chara | CHARA/ASSET | tous |
+| Main et visage | CHARA/MAIN | tous (visage pour les charas) |
+| Groom | CHARA/GROOM | charas |
+| Asset enviro | ENVIRO/ASSET | tous |
+| Shot enviro 030 | ENVIRO/MAIN | enviros |
+| FX | FX | tous |
+| Delivery | DELIVERY | tous |
+
+- **Sélecteur d'exercice** en haut de Promo et de l'écran Élève ; choix mémorisé dans le navigateur. Tout suit l'exercice : grille, fichiers mis en avant, colonnes Livraison et Correction, export.
+- **Critères actifs par exercice** : réglés par le superviseur (« Réglages de l'exercice » sur Promo). Même grille de niveaux pour tous.
+- **Non concerné** : un exercice réservé à un département affiche « Non concerné » pour les élèves de l'autre département (grille, Promo). Département vide : l'élève est traité comme concerné.
+
+**Notation (écran Élève, à droite)**
+
+- Curseur à 6 crans : Trop Insuffisant → Insuffisant → Satisfaisant → Bien → Très Bien → Excellent. Pendant le déplacement, le niveau s'affiche en toutes lettres avec sa description ; **enregistré au relâchement**. Au repos, la description est en info-bulle.
+- **Non noté** : piste en pointillés, sans poignée, « non noté » — jamais un niveau par défaut. Le premier clic choisit directement n'importe quel cran.
+- **Non rendu** et **Triche** : boutons à part ; le curseur se grise. Recliquer sur le bouton actif, ou sur **×**, retire la note.
+- Clavier sur un curseur sélectionné : ← → (enregistré après une courte pause), Début / Fin, Suppr pour effacer.
+- Commentaire général enregistré automatiquement ; « Tout en Non rendu » (confirmation s'il y a déjà des notes) ; survol du nom d'un critère : dernier correcteur et date.
+- Grille repliable (bouton ou **G**), état mémorisé ; J / K attendent la fin des enregistrements.
+
+**Colonne de gauche**
+
+- En haut, **les fichiers de l'exercice** en vignettes (miniatures Drive), chaque élément attendu à sa place ; manquant : case grisée « manquant ». Un élément rangé ailleurs apparaît quand même dans sa case, avec ⚠. Les autres fichiers du dossier suivent. Captures Layer Manager / Asset Tracking : avec l'exercice de leur élément (veste, chaussures → Asset chara ; main, visage → Main et visage ; groom → Groom ; shot 030 → Delivery ; mur → FX).
+- **Reste de la livraison** : les autres dossiers, repliés ; un clic pour déplier et ouvrir un fichier.
+- **Livraison x/y ⚠n** (en-tête) : ouvre la checklist complète et les avertissements (Échap ou clic à côté pour fermer ; aucun raccourci ne s'active derrière).
+- Les miniatures Drive expirent au bout de quelques heures : une vignette devenue illisible affiche l'extension ; « Actualiser » renouvelle les liens.
+
+**Promo et export**
+
+- Colonne **Livraison** : éléments attendus du dossier de l'exercice ; total global en info-bulle. Colonne **Correction** : critères notés / actifs.
+- **Export** (« Copier l'export — exercice ») : une ligne par élève, NOM puis Prénom, élèves `TEST` exclus ; une colonne par critère actif de l'exercice ; intitulé exact du niveau ; **case vide si non noté ou non concerné** (l'alignement sur la liste complète est conservé). Options : en-tête, NOM et Prénom. Élèves et notes relus au moment de l'export.
+- La base refuse un critère ou un niveau absent de la grille ; `prof_id` garde le dernier correcteur.
 
 ## Lecture du Drive
 

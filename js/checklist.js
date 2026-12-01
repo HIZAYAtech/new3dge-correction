@@ -104,6 +104,7 @@ export function evaluer(arbre, eleve) {
     libelle: r.libelle,
     groupe: r.groupe,
     dossier: r.dossier,
+    affichage: r.dossier ?? r.affichage ?? null,
     parties: estCapture(r)
       ? TYPES_CAPTURE.map((t) => ({ cle: t.cle, libelle: t.libelle, fichiers: [] }))
       : [{ cle: 'fichier', libelle: r.libelle, fichiers: [] }],
@@ -175,5 +176,25 @@ export function evaluer(arbre, eleve) {
     total: items.length,
     fichiers,
     anomalies: fichiers.filter((f) => f.alertes.length > 0).length,
+  };
+}
+
+/**
+ * Vue d'un dossier (= d'un exercice) : éléments attendus qui s'y affichent (avec
+ * leurs fichiers, où qu'ils soient rangés) et autres fichiers présents dans le dossier.
+ */
+export function vueDossier(res, dossier) {
+  const items = res.items.filter((i) => i.affichage === dossier);
+  const dansItems = new Set(items.flatMap((i) => i.parties.flatMap((p) => p.fichiers)));
+  const autres = res.fichiers.filter((f) => dansDossier(f.chemin, dossier) && !dansItems.has(f.id));
+  const parId = new Map(res.fichiers.map((f) => [f.id, f]));
+  const concernes = [...dansItems].map((id) => parId.get(id)).concat(autres);
+  return {
+    departement: res.departement,
+    items,
+    autres,
+    presents: items.filter((i) => i.present).length,
+    total: items.length,
+    anomalies: concernes.filter((f) => f?.alertes.length).length,
   };
 }

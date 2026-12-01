@@ -1,13 +1,13 @@
 import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
-import { arbreEleve, heureLecture, estImage } from './drive.js';
-import { evaluer } from './checklist.js';
-import { h, vider, saisieEnCours } from './dom.js';
-import { avancement } from './vues.js';
+import { arbreEleve, heureLecture, estImage, urlVignette } from './drive.js';
+import { evaluer, vueDossier } from './checklist.js';
+import { h, vider, raccourcisInactifs } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
-import { listerExercices, exerciceCourant } from './evaluations.js';
+import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
+import { estConcerne } from './grille.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 
@@ -19,6 +19,8 @@ function iconeFichier(f) {
   if (f.statut === 'specifique') return { icone: '·', classe: 'statut-neutre', titre: 'Spécifique à un département' };
   return { icone: '✓', classe: 'statut-ok', titre: 'Reconnu' };
 }
+
+const extension = (nom) => (nom.includes('.') ? nom.split('.').pop().toUpperCase().slice(0, 4) : '?');
 
 async function demarrer(prof) {
   afficherEntete(prof);
@@ -45,24 +47,40 @@ async function demarrer(prof) {
     : h('span', { class: 'discret' }, 'département non renseigné'));
   $('page').hidden = false;
 
+  let exercice = exerciceCourant(exercices);
   let selection = null; // id du fichier affiché au centre
+  let arbre = null;
   let resultat = null;
   let visionneuse = null; // visionneuse d'image ouverte
   let panneau = null; // grille de notation
+  const dossiersOuverts = new Set(); // « Reste de la livraison » : dossiers dépliés
 
-  // Avant de changer d'élève : attendre la fin des enregistrements en cours.
+  // Avant de changer d'élève ou d'exercice : attendre la fin des enregistrements.
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
   installerNavigation(eleves, eleve, terminerEcritures);
-
-  // Grille de notation (repliable, état mémorisé d'un élève à l'autre)
-  const exercice = exerciceCourant(exercices);
-  if (exercice) {
-    panneau = ouvrirPanneauGrille($('grille'), { eleve, exercice });
-  } else {
-    vider($('grille'), h('p', { class: 'discret' }, 'Aucun exercice avec grille.'));
-  }
   installerRepli();
+  installerDialogue();
 
+  // --- Exercice -----------------------------------------------------------------
+  const choix = $('choix-exercice');
+  vider(choix, exercices.map((x) => h('option', { value: x.id, selected: x.id === exercice?.id },
+    estConcerne(x, eleve) ? x.nom : `${x.nom} (non concerné)`)));
+  choix.addEventListener('change', async () => {
+    await terminerEcritures().catch(() => {});
+    exercice = exercices.find((x) => x.id === choix.value);
+    choisirExercice(exercice.id);
+    ouvrirGrille();
+    afficherGauche();
+  });
+
+  function ouvrirGrille() {
+    panneau?.detruire();
+    panneau = exercice
+      ? ouvrirPanneauGrille($('grille'), { eleve, exercice })
+      : (vider($('grille'), h('p', { class: 'discret' }, 'Aucun exercice.')), null);
+  }
+
+  // --- Fichiers -----------------------------------------------------------------
   function selectionner(idFichier) {
     if (idFichier === selection && visionneuse) return; // déjà ouvert
     selection = idFichier;
@@ -72,17 +90,117 @@ async function demarrer(prof) {
     afficherVisionneuse(resultat?.fichiers.find((f) => f.id === idFichier) ?? null);
   }
 
-  const boutonFichier = (f, texte = f.name) => {
+  const boutonFichier = (f, texte = f.name, avantClic) => {
     const { icone, classe, titre } = iconeFichier(f);
     return h('button', {
       type: 'button',
       class: `fichier ${selection === f.id ? 'selectionne' : ''}`,
       'data-fichier': f.id,
-      onclick: () => selectionner(f.id),
+      onclick: () => { avantClic?.(); selectionner(f.id); },
     }, h('span', { class: `statut ${classe}`, title: titre }, icone), h('span', { class: 'nom-fichier' }, texte));
   };
 
-  function afficherChecklist(res) {
+  function carteFichier(f, legende) {
+    const { icone, classe, titre } = iconeFichier(f);
+    const url = urlVignette(f);
+    const repli = h('span', { class: 'vignette-ext' }, extension(f.name));
+    const image = url
+      ? h('img', {
+        src: url, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
+        onerror: (ev) => ev.target.replaceWith(repli), // lien expiré : « Actualiser » le renouvelle
+      })
+      : repli;
+    return h('button', {
+      type: 'button',
+      class: `vignette ${selection === f.id ? 'selectionne' : ''}`,
+      'data-fichier': f.id,
+      title: [f.name, ...f.alertes.map((a) => `⚠ ${a.message}`)].join('\n'),
+      onclick: () => selectionner(f.id),
+    },
+    h('span', { class: 'vignette-image' }, image),
+    h('span', { class: 'vignette-legende' }, legende),
+    h('span', { class: 'vignette-nom' }, h('span', { class: `statut ${classe}`, title: titre }, icone), ' ', f.name));
+  }
+
+  const carteManquante = (legende) => h('div', { class: 'vignette manquante', title: `${legende} : manquant` },
+    h('span', { class: 'vignette-image' }, 'manquant'),
+    h('span', { class: 'vignette-legende' }, legende));
+
+  /** Haut de la colonne : fichiers de l'exercice, éléments manquants grisés à leur place. */
+  function afficherFichiersExercice() {
+    $('titre-exercice').textContent = exercice ? exercice.nom : 'Fichiers de l’exercice';
+    const note = $('note-exercice');
+    const zone = $('fichiers-exercice');
+    if (!exercice || !resultat) return;
+    const concerne = estConcerne(exercice, eleve);
+    note.hidden = concerne;
+    note.textContent = concerne ? '' : `Non concerné : exercice réservé aux ${libelleDepartements(exercice)}.`;
+    const vue = vueDossier(resultat, exercice.dossier);
+    $('compte-exercice').textContent = vue.total ? `${exercice.dossier} · ${vue.presents}/${vue.total}` : exercice.dossier;
+
+    const parId = new Map(resultat.fichiers.map((f) => [f.id, f]));
+    const cartes = [];
+    for (const item of vue.items) {
+      // Rien de déposé pour cet élément : une seule case « manquant », même s'il a deux parties.
+      if (item.parties.every((p) => !p.fichiers.length)) {
+        cartes.push(carteManquante(item.libelle));
+        continue;
+      }
+      const deja = new Set();
+      for (const partie of item.parties) {
+        for (const idF of partie.fichiers) {
+          if (deja.has(idF)) continue;
+          deja.add(idF);
+          const legende = item.parties.length > 1 ? `${item.libelle} · ${partie.libelle}` : item.libelle;
+          cartes.push(carteFichier(parId.get(idF), legende));
+        }
+        if (!partie.fichiers.length) cartes.push(carteManquante(`${item.libelle} · ${partie.libelle}`)); // une capture sur deux
+      }
+    }
+    vider(zone,
+      cartes.length ? h('div', { class: 'vignettes' }, cartes) : null,
+      vue.autres.length ? h('h3', { class: 'vignettes-titre' }, 'Autres fichiers du dossier') : null,
+      vue.autres.length ? h('div', { class: 'vignettes' }, vue.autres.map((f) => carteFichier(f, f.elements[0] ?? 'non reconnu'))) : null,
+      !cartes.length && !vue.autres.length ? h('p', { class: 'discret' }, 'Aucun fichier attendu ni déposé dans ce dossier.') : null);
+  }
+
+  /** « Reste de la livraison » : les autres dossiers, repliés par défaut. */
+  function afficherReste() {
+    if (!arbre || !resultat) return;
+    const parId = new Map(resultat.fichiers.map((f) => [f.id, f]));
+    const visibles = (n) => n.dossiers.filter((d) => d.chemin !== exercice?.dossier);
+    // Compte les fichiers réellement affichés (sans le dossier de l'exercice, montré en haut).
+    const nbFichiers = (n) => n.fichiers.length + visibles(n).reduce((t, d) => t + nbFichiers(d), 0);
+    const contenu = (n) => [
+      ...visibles(n).map((d) => {
+        const details = h('details', { class: 'dossier-reste', 'data-chemin': d.chemin, open: dossiersOuverts.has(d.chemin) },
+          h('summary', null, `${d.nom}/`, h('span', { class: 'discret' }, ` ${nbFichiers(d) || 'vide'}`)),
+          h('div', { class: 'dossier-contenu' }, contenu(d)));
+        details.addEventListener('toggle', () => {
+          if (details.open) dossiersOuverts.add(d.chemin); else dossiersOuverts.delete(d.chemin);
+        });
+        return details;
+      }),
+      ...n.fichiers.map((f) => boutonFichier(parId.get(f.id))),
+    ];
+    vider($('reste-livraison'), contenu(arbre));
+  }
+
+  function afficherGauche() {
+    afficherFichiersExercice();
+    afficherReste();
+  }
+
+  // --- Panneau Livraison (checklist complète) ------------------------------------
+  function afficherLivraison(res) {
+    vider($('btn-livraison'),
+      'Livraison ', h('strong', null, `${res.presents}/${res.total}`),
+      res.anomalies ? h('span', { class: 'alerte' }, ` ⚠ ${res.anomalies}`) : null);
+    const note = $('note-departement');
+    note.hidden = Boolean(res.departement);
+    note.textContent = `Département non renseigné : seuls les ${res.total} éléments communs sont comptés.`;
+
+    const fermer = () => $('dialogue-livraison').close();
     const parId = new Map(res.fichiers.map((f) => [f.id, f]));
     const groupes = new Map();
     for (const item of res.items) {
@@ -93,45 +211,30 @@ async function demarrer(prof) {
       h('h3', null, groupe, ' ', h('span', { class: 'discret' }, `${items.filter((i) => i.present).length}/${items.length}`)),
       h('ul', { class: 'checklist' }, items.map((item) => {
         const fichiers = item.parties.flatMap((p) => p.fichiers.map((idF) => parId.get(idF)));
-        // « manque : … » seulement quand une partie est là et pas l'autre.
         const manquantes = fichiers.length && item.parties.length > 1 ? item.parties.filter((p) => !p.fichiers.length) : [];
         return h('li', { class: item.present ? 'present' : 'manquant' },
           h('span', { class: 'coche', 'aria-label': item.present ? 'présent' : 'manquant' }, item.present ? '✓' : '✗'),
           h('div', null,
             h('span', { class: 'libelle' }, item.libelle),
             manquantes.length ? h('span', { class: 'discret' }, ` — manque : ${manquantes.map((p) => p.libelle).join(', ')}`) : null,
-            fichiers.length ? h('div', { class: 'fichiers-item' }, fichiers.map((f) => boutonFichier(f))) : null));
+            fichiers.length ? h('div', { class: 'fichiers-item' }, fichiers.map((f) => boutonFichier(f, f.name, fermer))) : null));
       })))));
 
     const aVerifier = res.fichiers.filter((f) => f.alertes.length);
     $('section-anomalies').hidden = aVerifier.length === 0;
     vider($('anomalies'), aVerifier.map((f) => h('li', null,
-      boutonFichier(f, f.chemin ? `${f.chemin}/${f.name}` : f.name),
+      boutonFichier(f, f.chemin ? `${f.chemin}/${f.name}` : f.name, fermer),
       h('ul', { class: 'alertes' }, f.alertes.map((a) => h('li', null, a.message))))));
   }
 
-  function afficherArbre(arbre, res) {
-    const parId = new Map(res.fichiers.map((f) => [f.id, f]));
-    const noeud = (n) => {
-      const vide = n.dossiers.length === 0 && n.fichiers.length === 0;
-      return h('ul', { class: 'arbre' },
-        n.dossiers.map((d) => h('li', { class: 'dossier' },
-          h('span', { class: 'nom-dossier' }, `${d.nom}/`),
-          d.dossiers.length === 0 && d.fichiers.length === 0 ? h('span', { class: 'discret' }, ' (vide)') : null,
-          noeud(d))),
-        n.fichiers.map((f) => h('li', null, boutonFichier(parId.get(f.id)))),
-        vide && n === arbre ? h('li', { class: 'discret' }, 'Dossier vide') : null);
-    };
-    vider($('arbre'), noeud(arbre));
-  }
-
+  // --- Visionneuse -----------------------------------------------------------------
   function afficherVisionneuse(f) {
     const zone = $('visionneuse');
     visionneuse?.detruire();
     visionneuse = null;
     zone.classList.toggle('avec-image', Boolean(f && estImage(f.name)));
     if (!f) {
-      vider(zone, h('p', { class: 'discret centre' }, 'Sélectionne un fichier. Les images JPG et PNG s’ouvrent ici.'));
+      vider(zone, h('p', { class: 'discret centre' }, 'Choisis un fichier à gauche. Les images JPG et PNG s’ouvrent ici.'));
       return;
     }
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
@@ -162,40 +265,47 @@ async function demarrer(prof) {
       h('p', { class: 'discret' }, video ? 'La lecture vidéo arrive à l’étape 5 : en attendant, ouvre-la dans le Drive.' : 'Ce type de fichier s’ouvre dans le Drive.'));
   }
 
+  // --- Lecture du Drive ------------------------------------------------------------
   async function charger(forcer) {
     if (!eleve.drive_folder_id) {
-      vider($('checklist'), h('p', { class: 'erreur' }, 'Pas de dossier Drive pour cet élève.'));
+      vider($('fichiers-exercice'), h('p', { class: 'erreur' }, 'Pas de dossier Drive pour cet élève.'));
       return;
     }
     $('btn-actualiser').disabled = true;
     $('etat-drive').textContent = 'Lecture du Drive…';
     try {
-      const { arbre, lu } = await arbreEleve(eleve.drive_folder_id, { forcer });
+      const lecture = await arbreEleve(eleve.drive_folder_id, { forcer });
+      arbre = lecture.arbre;
       resultat = evaluer(arbre, eleve);
-      vider($('avancement'), avancement(resultat));
-      const note = $('note-departement');
-      note.hidden = Boolean(resultat.departement);
-      note.textContent = `Département non renseigné : seuls les ${resultat.total} éléments communs sont comptés.`;
-      afficherChecklist(resultat);
-      afficherArbre(arbre, resultat);
+      afficherLivraison(resultat);
+      afficherGauche();
       if (selection && !resultat.fichiers.some((f) => f.id === selection)) selection = null;
       if (visionneuse && visionneuse.idFichier === selection) {
         visionneuse.recharger(); // même image : on garde zoom et outil, on relit les annotations
       } else {
         afficherVisionneuse(resultat.fichiers.find((f) => f.id === selection) ?? null);
       }
-      $('etat-drive').textContent = `Drive lu à ${heureLecture(lu)}`;
+      $('etat-drive').textContent = `Drive lu à ${heureLecture(lecture.lu)}`;
     } catch (err) {
       $('etat-drive').textContent = '';
-      vider($('checklist'), h('p', { class: 'erreur' }, `Lecture du Drive impossible : ${err.message}`));
+      vider($('fichiers-exercice'), h('p', { class: 'erreur' }, `Lecture du Drive impossible : ${err.message}`));
     } finally {
       $('btn-actualiser').disabled = false;
     }
   }
 
   $('btn-actualiser').addEventListener('click', () => { charger(true); panneau?.recharger(); });
+  ouvrirGrille();
   afficherVisionneuse(null);
   await charger(false);
+}
+
+/** Panneau « Livraison » : s'ouvre d'un clic, se ferme par Échap, Fermer ou un clic à côté. */
+function installerDialogue() {
+  const dialogue = $('dialogue-livraison');
+  $('btn-livraison').addEventListener('click', () => dialogue.showModal());
+  $('fermer-livraison').addEventListener('click', () => dialogue.close());
+  dialogue.addEventListener('click', (ev) => { if (ev.target === dialogue) dialogue.close(); });
 }
 
 /** Panneau de la grille repliable : bouton et touche G (jamais pendant une saisie). */
@@ -213,7 +323,7 @@ function installerRepli() {
   appliquer(localStorage.getItem(CLE_GRILLE_REPLIEE) === '1');
   bouton.addEventListener('click', basculer);
   document.addEventListener('keydown', (ev) => {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey || saisieEnCours(ev)) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || raccourcisInactifs(ev)) return;
     if (ev.key === 'g' || ev.key === 'G') basculer();
   });
 }
@@ -246,7 +356,7 @@ function installerNavigation(eleves, eleve, terminerEcritures) {
 
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (saisieEnCours(ev)) return; // jamais pendant une saisie de texte
+    if (raccourcisInactifs(ev)) return; // jamais pendant une saisie ni avec un panneau ouvert
     if (ev.key === 'j' || ev.key === 'J') aller(suivant);
     if (ev.key === 'k' || ev.key === 'K') aller(precedent);
   });

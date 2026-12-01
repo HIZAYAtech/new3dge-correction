@@ -9,22 +9,29 @@ const CLE_EXERCICE = 'exercice:courant';
 const CONFLIT = 'eleve_id,exercice_id,critere';
 const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:profs(nom)';
 
-/** Exercices avec leur grille, du plus récent au plus ancien. */
+/** Exercices avec leur grille, dans l'ordre d'affichage. */
 export async function listerExercices() {
   const { data, error } = await supabase
     .from('exercices')
-    .select('id, nom, date, cadence, criteres_actifs, grille:grilles(id, nom, criteres, niveaux)')
-    .order('created_at', { ascending: false });
+    .select('id, nom, date, cadence, dossier, departements, ordre, criteres_actifs, grille:grilles(id, nom, criteres, niveaux)')
+    .order('ordre');
   if (error) throw error;
   return data.filter((e) => e.grille);
 }
 
-/** Exercice choisi pour la session (par défaut le plus récent). */
+/** Exercice choisi, mémorisé dans le navigateur (par défaut le premier). */
 export function exerciceCourant(exercices) {
-  const id = sessionStorage.getItem(CLE_EXERCICE);
+  let id = null;
+  try { id = localStorage.getItem(CLE_EXERCICE); } catch { /* navigation privée */ }
   return exercices.find((e) => e.id === id) ?? exercices[0] ?? null;
 }
-export const choisirExercice = (id) => sessionStorage.setItem(CLE_EXERCICE, id);
+export function choisirExercice(id) {
+  try { localStorage.setItem(CLE_EXERCICE, id); } catch { /* navigation privée */ }
+}
+
+export const libelleDepartements = (exercice) => (exercice.departements?.length === 1
+  ? `${exercice.departements[0]}s`
+  : 'charas et enviros');
 
 /** Notes d'un exercice (tous les élèves, ou un seul). */
 export async function chargerNotes(exerciceId, eleveId = null) {
