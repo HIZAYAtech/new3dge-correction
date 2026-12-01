@@ -240,7 +240,7 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_SMTP_KEY)"
-admin_email = "no-reply@hizaya.com"
+admin_email = "correction@send.hizaya.io"
 sender_name = "Correction New3dge"
 
 [auth.email.template.magic_link]

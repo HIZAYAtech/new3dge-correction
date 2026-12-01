@@ -54,7 +54,7 @@ Le mot de passe de la base est dans `.env.local` (non commité). Si Docker n'est
 
 ### Mail (SMTP Resend)
 
-Le SMTP par défaut de Supabase n'envoie qu'aux membres de l'équipe du projet. Les mails partent donc par Resend, expéditeur `no-reply@hizaya.com`. La clé Resend n'est jamais commitée : `config.toml` la lit dans la variable `RESEND_SMTP_KEY`.
+Le SMTP par défaut de Supabase n'envoie qu'aux membres de l'équipe du projet. Les mails partent donc par Resend, expéditeur `correction@send.hizaya.io` (domaine `send.hizaya.io`, déjà vérifié dans Resend). La clé Resend n'est jamais commitée : `config.toml` la lit dans la variable `RESEND_SMTP_KEY`.
 
 ```sh
 export RESEND_SMTP_KEY=re_xxx   # ou la mettre dans .env.local
