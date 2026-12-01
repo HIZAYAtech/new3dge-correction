@@ -4,7 +4,11 @@ import { listerEleves, FILTRES, filtreCourant, choisirFiltre, nomComplet } from 
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
 import { evaluer } from './checklist.js';
 import { h, vider } from './dom.js';
-import { avancement } from './vues.js';
+import { avancement, progression } from './vues.js';
+import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs } from './evaluations.js';
+import { criteresActifs, indexerNotes, avancementCorrection, texteExport } from './grille.js';
+
+const $ = (id) => document.getElementById(id);
 
 const prof = await exigerProf();
 if (prof) await demarrer(prof);
@@ -20,29 +24,33 @@ async function demarrer(prof) {
   const zoneFiltres = document.getElementById('filtres');
 
   let eleves;
+  let exercices;
   try {
-    eleves = await listerEleves();
+    [eleves, exercices] = await Promise.all([listerEleves(), listerExercices()]);
   } catch {
-    vider(corps, h('tr', null, h('td', { colspan: 3, class: 'erreur' }, 'Impossible de charger la liste des élèves.')));
+    vider(corps, h('tr', null, h('td', { colspan: 4, class: 'erreur' }, 'Impossible de charger la liste des élèves.')));
     return;
   }
   if (eleves.length === 0) {
-    vider(corps, h('tr', null, h('td', { colspan: 3, class: 'discret' }, 'Aucun élève dans la base.')));
+    vider(corps, h('tr', null, h('td', { colspan: 4, class: 'discret' }, 'Aucun élève dans la base.')));
     return;
   }
+  const exercice = exerciceCourant(exercices);
 
   // Lignes
   const lignes = new Map();
   for (const e of eleves) {
     const livraison = h('td', { class: 'livraison' });
+    const correction = h('td', { class: 'livraison' }, h('span', { class: 'discret' }, '…'));
     const ouvrir = () => { window.location.href = `eleve.html?id=${e.id}`; };
     const tr = h('tr', { class: 'cliquable', onclick: ouvrir },
       h('td', null, h('a', { href: `eleve.html?id=${e.id}`, onclick: (ev) => ev.stopPropagation() }, nomComplet(e))),
       h('td', null, e.departement
         ? h('span', { class: `badge dept-${e.departement}` }, e.departement)
         : h('span', { class: 'discret' }, 'non renseigné')),
-      livraison);
-    lignes.set(e.id, { tr, livraison });
+      livraison,
+      correction);
+    lignes.set(e.id, { tr, livraison, correction });
     corps.append(tr);
   }
 
@@ -94,9 +102,96 @@ async function demarrer(prof) {
       : lus.length ? `Drive lu à ${heureLecture(Math.min(...lus))}` : '';
   }
 
+  // --- Correction (critères notés / actifs) ------------------------------------
+  async function chargerCorrections() {
+    if (!exercice) {
+      for (const { correction } of lignes.values()) vider(correction, h('span', { class: 'discret' }, 'pas d’exercice'));
+      return;
+    }
+    try {
+      const index = indexerNotes(await chargerNotes(exercice.id));
+      const actifs = criteresActifs(exercice.grille, exercice);
+      for (const e of eleves) {
+        const { notes, total } = avancementCorrection(index.get(e.id), actifs);
+        vider(lignes.get(e.id).correction, progression(notes, total, `${notes} critère(s) noté(s) sur ${total} actif(s)`));
+      }
+    } catch (err) {
+      for (const { correction } of lignes.values()) vider(correction, h('span', { class: 'erreur', title: err.message }, 'notes illisibles'));
+    }
+  }
+
+  // --- Exercice ----------------------------------------------------------------
+  $('nom-exercice').textContent = exercice ? `— ${exercice.nom}` : '';
+  if (exercices.length > 1) {
+    const choix = $('choix-exercice');
+    vider(choix, exercices.map((x) => h('option', { value: x.id, selected: x.id === exercice.id }, x.nom)));
+    choix.hidden = false;
+    choix.addEventListener('change', () => { choisirExercice(choix.value); window.location.reload(); });
+  }
+
+  // --- Réglages du superviseur : critères actifs ----------------------------------
+  if (exercice && prof.role === 'superviseur') {
+    const zone = $('reglages-criteres');
+    const etatReglages = $('etat-reglages');
+    const cases = exercice.grille.criteres.map((c) => h('label', { class: 'reglage-critere' },
+      h('input', {
+        type: 'checkbox', value: c.code, checked: exercice.criteres_actifs.includes(c.code),
+        onchange: async (ev) => {
+          const coches = cases.map((l) => l.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
+          etatReglages.textContent = 'Enregistrement…';
+          try {
+            exercice.criteres_actifs = await majCriteresActifs(exercice.id, coches);
+            etatReglages.textContent = `Enregistré ✓ — ${coches.length} critère(s) actif(s).`;
+            chargerCorrections();
+          } catch (err) {
+            ev.target.checked = !ev.target.checked;
+            etatReglages.textContent = `Erreur : ${err.message}`;
+          }
+        },
+      }),
+      ` ${c.libelle}`));
+    vider(zone, cases);
+    $('reglages').hidden = false;
+  }
+
+  // --- Export ------------------------------------------------------------------
+  $('btn-export').addEventListener('click', async () => {
+    const etatExport = $('etat-export');
+    const secours = $('export-secours');
+    if (!exercice) return;
+    etatExport.textContent = 'Préparation…';
+    try {
+      const texte = texteExport({
+        eleves,
+        evaluations: await chargerNotes(exercice.id), // notes à jour au moment de l'export
+        grille: exercice.grille,
+        exercice,
+        enTete: $('export-entete').checked,
+        avecNoms: $('export-noms').checked,
+      });
+      const nbLignes = texte.split('\n').length - ($('export-entete').checked ? 1 : 0);
+      const nbColonnes = criteresActifs(exercice.grille, exercice).length;
+      try {
+        await navigator.clipboard.writeText(texte);
+        secours.hidden = true;
+        etatExport.textContent = `Copié ✓ — ${nbLignes} élèves × ${nbColonnes} critères. Colle-le dans le Sheet.`;
+      } catch {
+        // Copie refusée par le navigateur : texte affiché et sélectionné.
+        secours.value = texte;
+        secours.hidden = false;
+        secours.select();
+        etatExport.textContent = 'Copie automatique refusée : le texte est sélectionné, fais Cmd+C (ou Ctrl+C).';
+      }
+    } catch (err) {
+      etatExport.textContent = `Erreur : ${err.message}`;
+    }
+  });
+
   btnActualiser.addEventListener('click', () => {
     viderCache();
     charger(true);
+    chargerCorrections();
   });
   charger(false);
+  chargerCorrections();
 }

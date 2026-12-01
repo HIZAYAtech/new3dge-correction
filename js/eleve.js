@@ -6,6 +6,10 @@ import { evaluer } from './checklist.js';
 import { h, vider, saisieEnCours } from './dom.js';
 import { avancement } from './vues.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
+import { listerExercices, exerciceCourant } from './evaluations.js';
+import { ouvrirPanneauGrille } from './panneau-grille.js';
+
+const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,8 +25,9 @@ async function demarrer(prof) {
   const id = new URLSearchParams(window.location.search).get('id');
 
   let eleves;
+  let exercices;
   try {
-    eleves = await listerEleves();
+    [eleves, exercices] = await Promise.all([listerEleves(), listerExercices()]);
   } catch {
     afficherErreurPage('Impossible de charger la liste des élèves.');
     return;
@@ -40,11 +45,23 @@ async function demarrer(prof) {
     : h('span', { class: 'discret' }, 'département non renseigné'));
   $('page').hidden = false;
 
-  installerNavigation(eleves, eleve);
-
   let selection = null; // id du fichier affiché au centre
   let resultat = null;
   let visionneuse = null; // visionneuse d'image ouverte
+  let panneau = null; // grille de notation
+
+  // Avant de changer d'élève : attendre la fin des enregistrements en cours.
+  const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
+  installerNavigation(eleves, eleve, terminerEcritures);
+
+  // Grille de notation (repliable, état mémorisé d'un élève à l'autre)
+  const exercice = exerciceCourant(exercices);
+  if (exercice) {
+    panneau = ouvrirPanneauGrille($('grille'), { eleve, exercice });
+  } else {
+    vider($('grille'), h('p', { class: 'discret' }, 'Aucun exercice avec grille.'));
+  }
+  installerRepli();
 
   function selectionner(idFichier) {
     if (idFichier === selection && visionneuse) return; // déjà ouvert
@@ -176,13 +193,33 @@ async function demarrer(prof) {
     }
   }
 
-  $('btn-actualiser').addEventListener('click', () => charger(true));
+  $('btn-actualiser').addEventListener('click', () => { charger(true); panneau?.recharger(); });
   afficherVisionneuse(null);
   await charger(false);
 }
 
+/** Panneau de la grille repliable : bouton et touche G (jamais pendant une saisie). */
+function installerRepli() {
+  const colonnes = document.querySelector('.colonnes');
+  const bouton = $('btn-grille');
+  const appliquer = (replie) => {
+    colonnes.classList.toggle('grille-repliee', replie);
+    bouton.setAttribute('aria-expanded', String(!replie));
+    bouton.textContent = replie ? '◂ Grille' : 'Replier ▸';
+    bouton.title = replie ? 'Déplier la grille (G)' : 'Replier la grille (G)';
+    try { localStorage.setItem(CLE_GRILLE_REPLIEE, replie ? '1' : '0'); } catch { /* sans importance */ }
+  };
+  const basculer = () => appliquer(!colonnes.classList.contains('grille-repliee'));
+  appliquer(localStorage.getItem(CLE_GRILLE_REPLIEE) === '1');
+  bouton.addEventListener('click', basculer);
+  document.addEventListener('keydown', (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || saisieEnCours(ev)) return;
+    if (ev.key === 'g' || ev.key === 'G') basculer();
+  });
+}
+
 /** J / K : élève suivant / précédent, dans l'ordre du filtre choisi sur Promo. */
-function installerNavigation(eleves, eleve) {
+function installerNavigation(eleves, eleve, terminerEcritures) {
   const filtre = filtreCourant();
   let ordre = eleves.filter(filtre.garde);
   if (!ordre.some((e) => e.id === eleve.id)) ordre = eleves;
@@ -190,7 +227,14 @@ function installerNavigation(eleves, eleve) {
   const precedent = ordre[index - 1];
   const suivant = ordre[index + 1];
 
-  const aller = (cible) => { if (cible) window.location.href = `eleve.html?id=${cible.id}`; };
+  let enPartance = false;
+  const aller = async (cible) => {
+    if (!cible || enPartance) return;
+    enPartance = true;
+    $('etat-drive').textContent = 'Enregistrement…';
+    await terminerEcritures().catch(() => {});
+    window.location.href = `eleve.html?id=${cible.id}`;
+  };
   const btnP = $('btn-precedent');
   const btnS = $('btn-suivant');
   btnP.disabled = !precedent;

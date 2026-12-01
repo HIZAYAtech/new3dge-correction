@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 3** — connexion, lecture du Drive, écrans Promo et Élève (checklist de livraison), visionneuse d'image et annotations. Pas encore de notation ni de vidéo.
+État : **étape 4** — connexion, lecture du Drive, checklist de livraison, visionneuse d'image et annotations, grille de notation et export. Pas encore de vidéo ni de comparaison.
 
 ## Structure
 
@@ -17,9 +17,12 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/visionneuse-image.js` | Visionneuse JPG/PNG : zoom, déplacement, outils d'annotation, raccourcis |
 | `js/formes.js` | Géométrie et validation des annotations (fonctions pures, testées) |
 | `js/annotations.js` | Lecture et écriture de la table `annotations` |
+| `js/grille.js` | Critères actifs, avancement, texte d'export (fonctions pures, testées) |
+| `js/evaluations.js` | Exercices, notes, commentaire général, critères actifs (Supabase) |
+| `js/panneau-grille.js` | Grille de notation de l'écran Élève |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
-| `tests/` | Tests de la checklist et des formes (`node --test tests/*.test.mjs`) |
+| `tests/` | Tests de la checklist, des formes et de l'export (`node --test tests/*.test.mjs`) |
 | `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS) ; clé Google (publique, restreinte à l'API Drive et à nos domaines) et id du dossier LIVRAISON_VFX1 |
 | `js/supabase.js`, `js/auth.js` | Client Supabase, connexion, garde de page |
 | `supabase/migrations/` | Tables, règles RLS, hook de refus des emails inconnus |
@@ -123,6 +126,18 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres f
 - Survol d'une forme : nom du prof et date. Légende : nombre d'annotations par prof, case pour masquer celles d'un prof.
 - Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ✓ ») ; en cas d'erreur elle est retirée de l'écran.
 - Les annotations des autres profs apparaissent au chargement de l'image ou avec « Actualiser ».
+
+## Grille de notation et export
+
+Grille « Évaluation New3dge » et exercice « Livraison projet » créés par la migration `…_grille_exercice.sql` (codes de critères et de niveaux fixes ; les intitulés sont ceux du fichier d'évaluation).
+
+- **Critères actifs par exercice** : le superviseur les coche dans « Réglages de l'exercice » sur Promo (par défaut tous sauf CFX, RIG/ANIMATION, FX). Seuls les critères actifs s'affichent, comptent et s'exportent ; les notes d'un critère désactivé sont conservées et réapparaissent s'il est réactivé.
+- **Écran Élève** : grille à droite. Un clic sur un niveau enregistre ; recliquer sur le niveau choisi efface la note. Survol d'un bouton : intitulé et description ; survol d'un critère : dernier correcteur et date. Commentaire général enregistré automatiquement (1 s après la frappe, et en quittant le champ). « Tout en Non rendu » met tous les critères actifs à Non rendu (confirmation s'il y a déjà des notes).
+- **Grille repliable** : bouton ou touche **G** (jamais pendant une saisie) ; état mémorisé d'un élève à l'autre. À 1366 px de large : visionneuse ≈ 590 px grille ouverte, ≈ 880 px repliée.
+- **J / K** attendent la fin des enregistrements en cours avant de changer d'élève ; fermer l'onglet avec une écriture en cours demande confirmation.
+- **Promo** : colonne « Correction » (critères notés / actifs).
+- **Export** (Promo, « Copier l'export ») : texte tabulé copié dans le presse-papiers. Une ligne par élève, NOM puis Prénom (ordre du fichier d'évaluation), élèves `TEST` exclus ; une colonne par critère actif dans l'ordre de la grille ; intitulé exact du niveau, case vide si non noté. Cases « Inclure l'en-tête » et « Inclure NOM et Prénom » (décochées par défaut). Pas de commentaire dans l'export.
+- La base refuse un critère ou un niveau absent de la grille de l'exercice ; `prof_id` garde le dernier correcteur.
 
 ## Lecture du Drive
 

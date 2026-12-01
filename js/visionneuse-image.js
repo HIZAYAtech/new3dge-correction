@@ -578,14 +578,20 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
 
   charger();
 
+  const avantDepart = (ev) => { if (etat.enCours) { ev.preventDefault(); ev.returnValue = ''; } };
+  window.addEventListener('beforeunload', avantDepart);
+
   return {
     idFichier: fichier.id,
     recharger: () => chargerLesAnnotations(),
+    /** Promesse résolue quand les annotations en cours d'enregistrement sont écrites. */
+    attendre: () => file,
     detruire() {
       etat.detruit = true;
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('keyup', surRelache);
       window.removeEventListener('blur', surPerteFocus);
+      window.removeEventListener('beforeunload', avantDepart);
       observateur.disconnect();
     },
   };

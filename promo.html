@@ -13,18 +13,34 @@
 
   <main class="page" id="page" hidden>
     <div class="page-tete">
-      <h1>Promo</h1>
+      <h1>Promo <span id="nom-exercice" class="sous-titre-h1"></span></h1>
       <div class="actions">
+        <select id="choix-exercice" aria-label="Exercice" hidden></select>
         <span id="etat-drive" class="discret" aria-live="polite"></span>
         <button id="btn-actualiser" type="button" class="secondaire">Actualiser</button>
       </div>
     </div>
 
-    <div class="filtres" id="filtres" role="group" aria-label="Filtrer par département"></div>
+    <div class="outils-promo">
+      <div class="filtres" id="filtres" role="group" aria-label="Filtrer par département"></div>
+      <div class="export" role="group" aria-label="Export des notes">
+        <label><input type="checkbox" id="export-entete"> Inclure l’en-tête</label>
+        <label><input type="checkbox" id="export-noms"> Inclure NOM et Prénom</label>
+        <button id="btn-export" type="button">Copier l’export</button>
+        <span id="etat-export" class="discret" aria-live="polite"></span>
+      </div>
+    </div>
+    <textarea id="export-secours" class="export-secours" readonly hidden aria-label="Texte de l’export"></textarea>
+
+    <details id="reglages" class="reglages" hidden>
+      <summary>Réglages de l’exercice (superviseur) : critères actifs</summary>
+      <div id="reglages-criteres" class="reglages-criteres"></div>
+      <p id="etat-reglages" class="discret" aria-live="polite"></p>
+    </details>
 
     <table class="liste">
       <thead>
-        <tr><th>Élève</th><th>Département</th><th>Livraison</th></tr>
+        <tr><th>Élève</th><th>Département</th><th>Livraison</th><th>Correction</th></tr>
       </thead>
       <tbody id="lignes"></tbody>
     </table>
