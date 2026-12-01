@@ -70,6 +70,18 @@ update public.eleves set departement = 'enviro' where nom = 'NOM' and prenom = '
 
 Tant que le département est vide, seuls les éléments communs aux deux départements sont comptés (« éléments communs »).
 
+### Élève de test
+
+Un élève de test sert à vérifier la checklist sans toucher aux dossiers des élèves : nom `TEST`, département `chara`, dossier Drive personnel partagé par lien (hors LIVRAISON_VFX1, donc ignoré par `sync-eleves.mjs`).
+
+**Avant la mise en service (étape 7)**, le retirer :
+
+```sh
+supabase db query --linked -f scripts/retirer-eleves-test.sql
+```
+
+Le script supprime tout élève nommé `TEST`, avec ses notes, annotations et commentaires.
+
 ## Checklist de livraison
 
 Définie dans `js/attendus.js` à partir du message envoyé aux élèves. Convention : `NOM_Prenom_ELEMENT_Detail.ext`.

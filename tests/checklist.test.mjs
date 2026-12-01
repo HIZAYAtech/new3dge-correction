@@ -198,6 +198,15 @@ test('département vide : seuls les communs comptent, le spécifique n\'est pas 
   assert.equal(fichier(res, 'DUPONT_Marie_VISAGE_Face.jpg').statut, 'specifique');
 });
 
+test('seuls le nom et l\'extension comptent, pas le mimeType', () => {
+  const a = arbre(['CHARA/MAIN/DUPONT_Marie_MAIN_Paume.jpg', 'FX/DUPONT_Marie_TENTE_Flipbook.mov']);
+  for (const f of a.dossiers.flatMap((d) => [...d.fichiers, ...d.dossiers.flatMap((x) => x.fichiers)])) f.mimeType = 'text/plain';
+  const res = evaluer(a, chara);
+  assert.ok(item(res, 'main-paume').present);
+  assert.ok(item(res, 'tente-flipbook').present);
+  assert.deepEqual(types(fichier(res, 'DUPONT_Marie_TENTE_Flipbook.mov')), ['format']);
+});
+
 test('normaliser', () => {
   assert.equal(normaliser('Arrière_3-4 É'), 'arriere34e');
 });
