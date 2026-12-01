@@ -2,15 +2,22 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 1** — connexion par lien mail, page Promo vide.
+État : **étape 2** — connexion, lecture du Drive, écrans Promo et Élève (checklist de livraison). Pas encore de visionneuse ni de notation.
 
 ## Structure
 
 | Chemin | Rôle |
 |---|---|
 | `index.html` | Connexion : saisie de l'email, envoi du lien |
-| `promo.html` | Page Promo (vide à l'étape 1) : nom du prof, déconnexion |
-| `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS) |
+| `promo.html`, `js/promo.js` | Promo : liste des élèves, filtre par département, avancement de la livraison |
+| `eleve.html`, `js/eleve.js` | Élève : checklist, fichiers à vérifier, arborescence Drive, J/K pour naviguer |
+| `js/attendus.js` | **La checklist** : éléments attendus par département et motifs de noms de fichiers |
+| `js/checklist.js` | Reconnaissance des noms de fichiers → checklist (fonctions pures, testées) |
+| `js/drive.js` | Lecture du Drive par clé API + cache de session |
+| `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
+| `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
+| `tests/` | Tests de la checklist (`node --test tests/*.test.mjs`) |
+| `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS) ; clé Google (publique, restreinte à l'API Drive et à nos domaines) et id du dossier LIVRAISON_VFX1 |
 | `js/supabase.js`, `js/auth.js` | Client Supabase, connexion, garde de page |
 | `supabase/migrations/` | Tables, règles RLS, hook de refus des emails inconnus |
 | `supabase/config.toml` | Réglages Auth (URLs de redirection, hook, modèles de mail, SMTP) |
@@ -39,6 +46,48 @@ Les vrais emails ne sont jamais commités : `supabase/seed_profs.sql` est dans `
    Le fichier est ré-exécutable : les profs existants sont mis à jour.
 
 Alternative sans CLI : coller le contenu de `seed_profs.sql` dans le SQL Editor du dashboard Supabase.
+
+## Élèves
+
+### Synchroniser la liste depuis le Drive
+
+Les noms des élèves ne sont jamais commités (`supabase/*.local.sql` est dans `.gitignore`).
+
+```sh
+set -a; . ./.env.local; set +a                         # GOOGLE_API_KEY
+node scripts/sync-eleves.mjs > supabase/eleves.local.sql
+supabase db query --linked -f supabase/eleves.local.sql
+```
+
+Ré-exécutable : ajoute les nouveaux dossiers, met à jour nom et prénom, ne touche pas au département.
+
+### Renseigner le département
+
+```sql
+update public.eleves set departement = 'chara'  where nom = 'NOM' and prenom = 'Prenom';
+update public.eleves set departement = 'enviro' where nom = 'NOM' and prenom = 'Prenom';
+```
+
+Tant que le département est vide, seuls les éléments communs aux deux départements sont comptés (« éléments communs »).
+
+## Checklist de livraison
+
+Définie dans `js/attendus.js` à partir du message envoyé aux élèves. Convention : `NOM_Prenom_ELEMENT_Detail.ext`.
+
+- Comparaison tolérante : casse, accents, `_`, `-` et espaces ignorés ; le nom doit **commencer** par le motif (`SH030_FINAL` reconnaît `SH030_FINAL_Comp`).
+- Variantes acceptées : `CHAUSSURES`/`CHAUSSURE`, `VESTE`/`MANCHE` (manche des enviros), `GROOM_Shot`/`GROOM_Rendu`, `MUR_V01`/`MUR_V1`. N'importe quel fichier de `ENVIRO/ASSET` compte pour « Modules et assets ».
+- Captures : une ligne par élément rendu (veste/manche, chaussures, main, shot 030, mur, + visage et groom pour les charas), validée quand `<ELEMENT>_…LayerManager` **et** `<ELEMENT>_…AssetTracking` sont présents.
+- Totaux : chara 33, enviro 32, département vide 18 (éléments communs).
+- Signalé dans « À vérifier » (le fichier compte quand même s'il est reconnu) : mauvais dossier, préfixe différent de `NOM_Prenom_`, `.mov` (demander un MP4), `.exr` (demander un JPG), élément d'un autre département. Un nom non reconnu ne coche rien et est signalé.
+
+Modifier `js/attendus.js` puis lancer `node --test tests/*.test.mjs`.
+
+## Lecture du Drive
+
+- LIVRAISON_VFX1 est sur un **Drive partagé** : chaque appel passe `supportsAllDrives=true` et `includeItemsFromAllDrives=true`.
+- Avec une clé API, Drive n'accepte qu'un dossier parent par requête : ~10 requêtes par élève, ~340 pour la promo (≈ 4 s, 24 en parallèle, réessai automatique si Drive limite le débit).
+- Cache de session (`sessionStorage`) partagé par Promo et Élève : changer de page ou d'élève (J/K) ne relit pas le Drive. Le bouton **Actualiser** relit tout (Promo) ou l'élève affiché (Élève). Un nouvel onglet relit le Drive.
+- La clé Google est restreinte par domaine : en local, `http://localhost:8000` doit figurer dans ses restrictions pour que le Drive se lise.
 
 ## Mise en place (une seule fois)
 

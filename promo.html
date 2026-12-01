@@ -9,29 +9,27 @@
   <script>window.__hashInitial = window.location.hash;</script>
 </head>
 <body>
-  <header class="barre" id="barre" hidden>
-    <span class="titre-app">Correction New3dge</span>
-    <span class="utilisateur">
-      <span id="nom-prof"></span>
-      <button id="btn-deconnexion" type="button" class="secondaire">Déconnexion</button>
-    </span>
-  </header>
+  <header class="barre" id="barre" hidden></header>
 
   <main class="page" id="page" hidden>
-    <h1>Promo</h1>
+    <div class="page-tete">
+      <h1>Promo</h1>
+      <div class="actions">
+        <span id="etat-drive" class="discret" aria-live="polite"></span>
+        <button id="btn-actualiser" type="button" class="secondaire">Actualiser</button>
+      </div>
+    </div>
+
+    <div class="filtres" id="filtres" role="group" aria-label="Filtrer par département"></div>
+
+    <table class="liste">
+      <thead>
+        <tr><th>Élève</th><th>Département</th><th>Livraison</th></tr>
+      </thead>
+      <tbody id="lignes"></tbody>
+    </table>
   </main>
 
-  <script type="module">
-    import { exigerProf, deconnecter } from './js/auth.js';
-
-    const prof = await exigerProf();
-    if (prof) {
-      if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-      document.getElementById('nom-prof').textContent = prof.nom;
-      document.getElementById('btn-deconnexion').addEventListener('click', deconnecter);
-      document.getElementById('barre').hidden = false;
-      document.getElementById('page').hidden = false;
-    }
-  </script>
+  <script type="module" src="js/promo.js"></script>
 </body>
 </html>

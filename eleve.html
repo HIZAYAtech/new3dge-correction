@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Élève — Correction New3dge</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="ecran-eleve">
+  <header class="barre" id="barre" hidden></header>
+
+  <main id="page" hidden>
+    <div class="page-tete eleve-tete">
+      <div class="eleve-identite">
+        <a href="promo.html" class="retour">← Promo</a>
+        <h1 id="titre"></h1>
+        <span id="departement"></span>
+        <span id="avancement" class="livraison"></span>
+      </div>
+      <div class="actions">
+        <button id="btn-precedent" type="button" class="secondaire" title="Élève précédent (K)">← K</button>
+        <button id="btn-suivant" type="button" class="secondaire" title="Élève suivant (J)">J →</button>
+        <span id="etat-drive" class="discret" aria-live="polite"></span>
+        <button id="btn-actualiser" type="button" class="secondaire">Actualiser</button>
+      </div>
+    </div>
+
+    <div class="colonnes">
+      <aside class="panneau-gauche">
+        <p id="note-departement" class="note" hidden></p>
+        <section>
+          <h2>Checklist</h2>
+          <div id="checklist"><p class="discret">Lecture du Drive…</p></div>
+        </section>
+        <section id="section-anomalies" hidden>
+          <h2>À vérifier</h2>
+          <ul id="anomalies" class="liste-fichiers"></ul>
+        </section>
+        <section>
+          <h2>Dossier Drive</h2>
+          <div id="arbre"></div>
+        </section>
+      </aside>
+
+      <section class="visionneuse" id="visionneuse" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <script type="module" src="js/eleve.js"></script>
+</body>
+</html>

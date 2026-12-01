@@ -12,3 +12,6 @@ supabase/.branches/
 
 # Système
 .DS_Store
+
+# Données réelles générées (noms des élèves)
+supabase/*.local.sql
