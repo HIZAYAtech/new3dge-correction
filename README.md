@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 4 refondue** — un exercice par partie corrigée, notation par curseur, colonne de gauche par exercice. Pas encore de vidéo ni de comparaison.
+État : **étape 4 refondue** — 10 exercices (dossiers et éléments par exercice, hors Drive possible), notation par curseur, colonne de gauche par exercice. Pas encore de vidéo ni de comparaison.
 
 ## Structure
 
@@ -130,18 +130,23 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres f
 
 ## Exercices, grille de notation et export
 
-**Un exercice par partie corrigée**, chacun lié à un dossier de la livraison (migration `…_exercices_par_partie.sql`) :
+**Un exercice par partie corrigée** (migration `…_dix_exercices.sql`) :
 
-| Exercice | Dossier | Départements |
-|---|---|---|
-| Asset chara | CHARA/ASSET | tous |
-| Main et visage | CHARA/MAIN | tous (visage pour les charas) |
-| Groom | CHARA/GROOM | charas |
-| Asset enviro | ENVIRO/ASSET | tous |
-| Shot enviro 030 | ENVIRO/MAIN | enviros |
-| FX | FX | tous |
-| Delivery | DELIVERY | tous |
+| # | Exercice | Dossiers | Éléments | Départements | Critères en plus de « globale » et des deux RIGUEUR |
+|---|---|---|---|---|---|
+| 1 | Asset chara | CHARA/ASSET | tous | chara + enviro | OBSERVATION, MODELING, LOOKDEV, LIGHTING |
+| 2 | Main | CHARA/MAIN | MAIN | chara + enviro | OBSERVATION, MODELING, LOOKDEV, LIGHTING |
+| 3 | Visage | CHARA/MAIN | VISAGE | chara | OBSERVATION, MODELING, LOOKDEV, LIGHTING |
+| 4 | Groom | CHARA/GROOM | tous | chara | OBSERVATION, CFX, LIGHTING |
+| 5 | Asset enviro | ENVIRO/ASSET | tous | chara + enviro | OBSERVATION, MODELING, LOOKDEV |
+| 6 | Lookdev et lighting shot 030 | ENVIRO/MAIN | tous | enviro | OBSERVATION, LOOKDEV, LIGHTING |
+| 7 | FX | FX | tous | chara + enviro | OBSERVATION, FX, LIGHTING |
+| 8 | Comp | DELIVERY | tous | chara + enviro | OBSERVATION, COMPOSITING |
+| 9 | Layout | DELIVERY | tous | chara + enviro | OBSERVATION |
+| 10 | Animation | aucun (hors Drive) | — | chara + enviro | OBSERVATION, RIG/ANIMATION |
 
+- **Dossiers** : zéro, un ou plusieurs par exercice ; le superviseur les coche dans « Réglages de l'exercice » (Promo), avec les critères actifs. **Aucun dossier = rendu hors Drive** : pas de vignettes, la grille seule ; colonne Livraison « hors Drive ».
+- **Éléments** : quand deux exercices partagent un dossier, l'exercice ne met en avant que ses éléments (Main : MAIN ; Visage : VISAGE, dans CHARA/MAIN). Les fichiers de l'exercice voisin restent dans « Reste de la livraison ». Réglé en base (`exercices.elements`).
 - **Sélecteur d'exercice** en haut de Promo et de l'écran Élève ; choix mémorisé dans le navigateur. Tout suit l'exercice : grille, fichiers mis en avant, colonnes Livraison et Correction, export.
 - **Critères actifs par exercice** : réglés par le superviseur (« Réglages de l'exercice » sur Promo). Même grille de niveaux pour tous.
 - **Non concerné** : un exercice réservé à un département affiche « Non concerné » pour les élèves de l'autre département (grille, Promo). Département vide : l'élève est traité comme concerné.
@@ -158,13 +163,13 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres f
 **Colonne de gauche**
 
 - En haut, **les fichiers de l'exercice** en vignettes (miniatures Drive), chaque élément attendu à sa place ; manquant : case grisée « manquant ». Un élément rangé ailleurs apparaît quand même dans sa case, avec ⚠. Les autres fichiers du dossier suivent. Captures Layer Manager / Asset Tracking : avec l'exercice de leur élément (veste, chaussures → Asset chara ; main, visage → Main et visage ; groom → Groom ; shot 030 → Delivery ; mur → FX).
-- **Reste de la livraison** : les autres dossiers, repliés ; un clic pour déplier et ouvrir un fichier.
+- **Reste de la livraison** : tout ce qui n'est pas montré en haut, dossiers repliés ; un clic pour déplier et ouvrir un fichier. Exercice hors Drive : toute la livraison, sous le titre « Livraison ».
 - **Livraison x/y ⚠n** (en-tête) : ouvre la checklist complète et les avertissements (Échap ou clic à côté pour fermer ; aucun raccourci ne s'active derrière).
 - Les miniatures Drive expirent au bout de quelques heures : une vignette devenue illisible affiche l'extension ; « Actualiser » renouvelle les liens.
 
 **Promo et export**
 
-- Colonne **Livraison** : éléments attendus du dossier de l'exercice ; total global en info-bulle. Colonne **Correction** : critères notés / actifs.
+- Colonne **Livraison** : éléments attendus des dossiers de l'exercice (filtrés par élément), « hors Drive » s'il n'a aucun dossier ; total global en info-bulle. Colonne **Correction** : critères notés / actifs.
 - **Export** (« Copier l'export — exercice ») : une ligne par élève, NOM puis Prénom, élèves `TEST` exclus ; une colonne par critère actif de l'exercice ; intitulé exact du niveau ; **case vide si non noté ou non concerné** (l'alignement sur la liste complète est conservé). Options : en-tête, NOM et Prénom. Élèves et notes relus au moment de l'export.
 - La base refuse un critère ou un niveau absent de la grille ; `prof_id` garde le dernier correcteur.
 

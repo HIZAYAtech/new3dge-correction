@@ -422,3 +422,5 @@ button.vignette:hover { border-color: var(--texte-doux); }
 .dialogue-tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 .dialogue-tete h2 { margin: 0; }
 .dialogue h3 { margin-top: 1rem; }
+.reglages-titre { margin: 0.8rem 0 0.2rem; }
+.hors-drive { font-style: italic; }

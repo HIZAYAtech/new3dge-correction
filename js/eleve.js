@@ -2,7 +2,7 @@ import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
 import { arbreEleve, heureLecture, estImage, urlVignette } from './drive.js';
-import { evaluer, vueDossier } from './checklist.js';
+import { evaluer, vueExercice } from './checklist.js';
 import { h, vider, raccourcisInactifs } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
@@ -126,6 +126,8 @@ async function demarrer(prof) {
     h('span', { class: 'vignette-image' }, 'manquant'),
     h('span', { class: 'vignette-legende' }, legende));
 
+  let vue = null; // vue de l'exercice choisi (fichiers mis en avant)
+
   /** Haut de la colonne : fichiers de l'exercice, éléments manquants grisés à leur place. */
   function afficherFichiersExercice() {
     $('titre-exercice').textContent = exercice ? exercice.nom : 'Fichiers de l’exercice';
@@ -135,8 +137,14 @@ async function demarrer(prof) {
     const concerne = estConcerne(exercice, eleve);
     note.hidden = concerne;
     note.textContent = concerne ? '' : `Non concerné : exercice réservé aux ${libelleDepartements(exercice)}.`;
-    const vue = vueDossier(resultat, exercice.dossier);
-    $('compte-exercice').textContent = vue.total ? `${exercice.dossier} · ${vue.presents}/${vue.total}` : exercice.dossier;
+    vue = vueExercice(resultat, exercice);
+    const horsDrive = !exercice.dossiers.length;
+    const dossiers = exercice.dossiers.join(' + ');
+    $('compte-exercice').textContent = horsDrive ? 'hors Drive' : (vue.total ? `${dossiers} · ${vue.presents}/${vue.total}` : dossiers);
+    if (horsDrive) {
+      vider(zone, h('p', { class: 'discret' }, 'Rendu hors Drive : pas de fichiers à mettre en avant. Toute la livraison reste accessible ci-dessous.'));
+      return;
+    }
 
     const parId = new Map(resultat.fichiers.map((f) => [f.id, f]));
     const cartes = [];
@@ -164,13 +172,21 @@ async function demarrer(prof) {
       !cartes.length && !vue.autres.length ? h('p', { class: 'discret' }, 'Aucun fichier attendu ni déposé dans ce dossier.') : null);
   }
 
-  /** « Reste de la livraison » : les autres dossiers, repliés par défaut. */
+  /**
+   * « Reste de la livraison » : tout ce qui n'est pas montré en haut, dossiers repliés.
+   * Un dossier de l'exercice n'y apparaît que s'il garde des fichiers non montrés
+   * (ex. les fichiers VISAGE quand l'exercice Main est choisi).
+   */
   function afficherReste() {
     if (!arbre || !resultat) return;
+    $('titre-reste').textContent = exercice?.dossiers.length ? 'Reste de la livraison' : 'Livraison';
     const parId = new Map(resultat.fichiers.map((f) => [f.id, f]));
-    const visibles = (n) => n.dossiers.filter((d) => d.chemin !== exercice?.dossier);
-    // Compte les fichiers réellement affichés (sans le dossier de l'exercice, montré en haut).
-    const nbFichiers = (n) => n.fichiers.length + visibles(n).reduce((t, d) => t + nbFichiers(d), 0);
+    const affiches = vue?.affiches ?? new Set();
+    const dossiersExercice = exercice?.dossiers ?? [];
+    const fichiersRestants = (n) => n.fichiers.filter((f) => !affiches.has(f.id));
+    const nbFichiers = (n) => fichiersRestants(n).length + n.dossiers.reduce((t, d) => t + nbFichiers(d), 0);
+    const dansExercice = (d) => dossiersExercice.some((x) => d.chemin === x || d.chemin.startsWith(`${x}/`));
+    const visibles = (n) => n.dossiers.filter((d) => !(dansExercice(d) && nbFichiers(d) === 0));
     const contenu = (n) => [
       ...visibles(n).map((d) => {
         const details = h('details', { class: 'dossier-reste', 'data-chemin': d.chemin, open: dossiersOuverts.has(d.chemin) },
@@ -181,7 +197,7 @@ async function demarrer(prof) {
         });
         return details;
       }),
-      ...n.fichiers.map((f) => boutonFichier(parId.get(f.id))),
+      ...fichiersRestants(n).map((f) => boutonFichier(parId.get(f.id))),
     ];
     vider($('reste-livraison'), contenu(arbre));
   }

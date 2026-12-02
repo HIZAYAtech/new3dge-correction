@@ -13,7 +13,7 @@ const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:pr
 export async function listerExercices() {
   const { data, error } = await supabase
     .from('exercices')
-    .select('id, nom, date, cadence, dossier, departements, ordre, criteres_actifs, grille:grilles(id, nom, criteres, niveaux)')
+    .select('id, nom, date, cadence, dossiers, elements, departements, ordre, criteres_actifs, grille:grilles(id, nom, criteres, niveaux)')
     .order('ordre');
   if (error) throw error;
   return data.filter((e) => e.grille);
@@ -85,4 +85,12 @@ export async function majCriteresActifs(exerciceId, codes) {
   if (error) throw error;
   if (!data.length) throw new Error('Réglage refusé : réservé au superviseur.');
   return data[0].criteres_actifs;
+}
+
+/** Superviseur : dossiers de la livraison rattachés à un exercice (aucun = hors Drive). */
+export async function majDossiers(exerciceId, dossiers) {
+  const { data, error } = await supabase.from('exercices').update({ dossiers }).eq('id', exerciceId).select('dossiers');
+  if (error) throw error;
+  if (!data.length) throw new Error('Réglage refusé : réservé au superviseur.');
+  return data[0].dossiers;
 }

@@ -2,10 +2,11 @@ import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, FILTRES, filtreCourant, choisirFiltre, nomComplet } from './eleves.js';
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
-import { evaluer, vueDossier } from './checklist.js';
+import { evaluer, vueExercice } from './checklist.js';
+import { ARBORESCENCE } from './attendus.js';
 import { h, vider } from './dom.js';
 import { avancement, progression } from './vues.js';
-import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, libelleDepartements } from './evaluations.js';
+import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne } from './grille.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,15 +40,16 @@ async function demarrer(prof) {
   const resultats = new Map(); // élève → checklist complète (pour l'info-bulle et le changement d'exercice)
   const nonConcerne = () => h('span', { class: 'discret non-concerne', title: exercice ? `Exercice réservé aux ${libelleDepartements(exercice)}` : '' }, 'non concerné');
 
-  /** Colonne Livraison : éléments du dossier de l'exercice ; total global en info-bulle. */
+  /** Colonne Livraison : éléments des dossiers de l'exercice ; total global en info-bulle. */
   function afficherLivraison(e) {
     const res = resultats.get(e.id);
     const cellule = lignes.get(e.id).livraison;
     if (!res) return;
     cellule.title = `Livraison complète : ${res.presents}/${res.total}${res.anomalies ? ` · ${res.anomalies} fichier(s) à vérifier` : ''}`;
     if (!exercice) { vider(cellule, avancement(res)); return; }
+    if (!exercice.dossiers.length) { vider(cellule, h('span', { class: 'discret hors-drive' }, 'hors Drive')); return; }
     if (!estConcerne(exercice, e)) { vider(cellule, nonConcerne()); return; }
-    const vue = vueDossier(res, exercice.dossier);
+    const vue = vueExercice(res, exercice);
     vider(cellule, vue.total ? avancement(vue) : h('span', { class: 'discret' }, '—'));
   }
 
@@ -148,10 +150,30 @@ async function demarrer(prof) {
     $('btn-export').textContent = `Copier l’export — ${exercice.nom}`;
   }
 
-  // --- Réglages du superviseur : critères actifs ----------------------------------
+  // --- Réglages du superviseur : critères actifs et dossiers ------------------------
   if (exercice && prof.role === 'superviseur') {
     const zone = $('reglages-criteres');
     const etatReglages = $('etat-reglages');
+    // Dossiers de l'exercice (aucun = rendu hors Drive)
+    const casesDossiers = ARBORESCENCE.map((d) => h('label', { class: 'reglage-critere' },
+      h('input', {
+        type: 'checkbox', value: d, checked: exercice.dossiers.includes(d), 'data-reglage': 'dossier',
+        onchange: async (ev) => {
+          const coches = casesDossiers.map((l) => l.querySelector('input')).filter((i) => i.checked).map((i) => i.value);
+          etatReglages.textContent = 'Enregistrement…';
+          try {
+            exercice.dossiers = await majDossiers(exercice.id, coches);
+            etatReglages.textContent = coches.length
+              ? `Enregistré ✓ — dossier(s) : ${coches.join(', ')}.`
+              : 'Enregistré ✓ — aucun dossier : rendu hors Drive.';
+            for (const e of eleves) afficherLivraison(e);
+          } catch (err) {
+            ev.target.checked = !ev.target.checked;
+            etatReglages.textContent = `Erreur : ${err.message}`;
+          }
+        },
+      }),
+      ` ${d}`));
     const cases = exercice.grille.criteres.map((c) => h('label', { class: 'reglage-critere' },
       h('input', {
         type: 'checkbox', value: c.code, checked: exercice.criteres_actifs.includes(c.code),
@@ -169,7 +191,10 @@ async function demarrer(prof) {
         },
       }),
       ` ${c.libelle}`));
-    vider(zone, cases);
+    vider(zone,
+      h('h3', { class: 'reglages-titre' }, 'Critères actifs'), h('div', { class: 'reglages-criteres' }, cases),
+      h('h3', { class: 'reglages-titre' }, 'Dossiers de la livraison (aucun = rendu hors Drive)'), h('div', { class: 'reglages-criteres' }, casesDossiers),
+      exercice.elements?.length ? h('p', { class: 'discret' }, `Éléments mis en avant : ${exercice.elements.join(', ')} seulement.`) : null);
     $('reglages').hidden = false;
   }
 

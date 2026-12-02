@@ -211,19 +211,35 @@ test('normaliser', () => {
   assert.equal(normaliser('Arrière_3-4 É'), 'arriere34e');
 });
 
-test('vueDossier : éléments du dossier (captures comprises), fichier mal rangé dans sa case, autres fichiers', async () => {
-  const { vueDossier } = await import('../js/checklist.js');
+test('vueExercice : éléments du dossier filtrés par élément (Main / Visage), fichier mal rangé dans sa case, autres fichiers', async () => {
+  const { vueExercice } = await import('../js/checklist.js');
   const res = evaluer(arbre([
     'CHARA/MAIN/DUPONT_Marie_MAIN_Paume.jpg',
     'FX/DUPONT_Marie_MAIN_Dos.jpg', // mal rangé : apparaît quand même dans « Main — dos »
     'CHARA/MAIN/DUPONT_Marie_MAIN_LayerManager.png',
+    'CHARA/MAIN/DUPONT_Marie_VISAGE_Face.jpg', // élément de l'exercice Visage : ni dans Main, ni dans ses « autres »
     'CHARA/MAIN/brouillon.jpg',
     'CHARA/MAIN/DUPONT_Marie_SH030_First_Beauty.jpg', // élément d'un autre dossier
   ]), chara);
-  const vue = vueDossier(res, 'CHARA/MAIN');
-  assert.deepEqual(vue.items.map((i) => i.id), ['main-paume', 'main-dos', 'main-34', 'visage-face', 'visage-profil', 'visage-34', 'captures-main', 'captures-visage']);
+  const main = vueExercice(res, { dossiers: ['CHARA/MAIN'], elements: ['MAIN'] });
+  assert.deepEqual(main.items.map((i) => i.id), ['main-paume', 'main-dos', 'main-34', 'captures-main']);
+  assert.equal(main.presents, 2);
+  assert.deepEqual(main.autres.map((f) => f.name).sort(), ['DUPONT_Marie_SH030_First_Beauty.jpg', 'brouillon.jpg']);
+  assert.equal(main.anomalies, 3); // mal rangé, non reconnu, autre département
+  const visage = vueExercice(res, { dossiers: ['CHARA/MAIN'], elements: ['VISAGE'] });
+  assert.deepEqual(visage.items.map((i) => i.id), ['visage-face', 'visage-profil', 'visage-34', 'captures-visage']);
+  assert.equal(visage.presents, 1);
+  const tout = vueExercice(res, { dossiers: ['CHARA/MAIN'] });
+  assert.equal(tout.total, 8);
+  const horsDrive = vueExercice(res, { dossiers: [] });
+  assert.equal(horsDrive.total + horsDrive.autres.length, 0);
+  assert.equal(vueExercice(evaluer(arbre([]), enviro), { dossiers: ['CHARA/GROOM'] }).total, 0);
+});
+
+test('vueExercice : plusieurs dossiers', async () => {
+  const { vueExercice } = await import('../js/checklist.js');
+  const res = evaluer(arbre(['FX/DUPONT_Marie_MUR_V01.jpg', 'DELIVERY/DUPONT_Marie_SH030_LAYOUT.mp4']), chara);
+  const vue = vueExercice(res, { dossiers: ['FX', 'DELIVERY'] });
   assert.equal(vue.presents, 2);
-  assert.deepEqual(vue.autres.map((f) => f.name).sort(), ['DUPONT_Marie_SH030_First_Beauty.jpg', 'brouillon.jpg']);
-  assert.equal(vue.anomalies, 3); // mal rangé, non reconnu, autre département
-  assert.equal(vueDossier(evaluer(arbre([]), enviro), 'CHARA/GROOM').total, 0);
+  assert.ok(vue.items.some((i) => i.id === 'mur-v1') && vue.items.some((i) => i.id === 'delivery-layout'));
 });

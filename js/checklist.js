@@ -12,8 +12,13 @@ export function normaliser(texte) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+// Élément d'une règle (MAIN, VISAGE, CHAUSSURES…) : premier mot de son motif, pour
+// distinguer deux exercices qui partagent un dossier (Main / Visage dans CHARA/MAIN).
+const elementDe = (r) => (r.element ?? (r.motifs?.[0] ?? r.captures?.[0] ?? '').split('_')[0].toUpperCase()) || null;
+
 const REGLES = ATTENDUS.map((r) => ({
   ...r,
+  element: elementDe(r),
   groupe: r.groupe ?? r.dossier,
   motifsN: (r.motifs ?? []).map(normaliser),
   capturesN: (r.captures ?? []).map(normaliser),
@@ -105,6 +110,7 @@ export function evaluer(arbre, eleve) {
     groupe: r.groupe,
     dossier: r.dossier,
     affichage: r.dossier ?? r.affichage ?? null,
+    element: r.element,
     parties: estCapture(r)
       ? TYPES_CAPTURE.map((t) => ({ cle: t.cle, libelle: t.libelle, fichiers: [] }))
       : [{ cle: 'fichier', libelle: r.libelle, fichiers: [] }],
@@ -180,21 +186,27 @@ export function evaluer(arbre, eleve) {
 }
 
 /**
- * Vue d'un dossier (= d'un exercice) : éléments attendus qui s'y affichent (avec
- * leurs fichiers, où qu'ils soient rangés) et autres fichiers présents dans le dossier.
+ * Vue d'un exercice : éléments attendus de ses dossiers (avec leurs fichiers, où qu'ils
+ * soient rangés), filtrés par élément si l'exercice le demande (Main / Visage), et autres
+ * fichiers présents dans ces dossiers. Aucun dossier (rendu hors Drive) : vue vide.
+ * @param exercice { dossiers: string[], elements?: string[] }
  */
-export function vueDossier(res, dossier) {
-  const items = res.items.filter((i) => i.affichage === dossier);
-  const dansItems = new Set(items.flatMap((i) => i.parties.flatMap((p) => p.fichiers)));
-  const autres = res.fichiers.filter((f) => dansDossier(f.chemin, dossier) && !dansItems.has(f.id));
+export function vueExercice(res, { dossiers = [], elements = [] }) {
+  const filtre = elements.map((e) => e.toUpperCase());
+  const dansSesDossiers = (i) => dossiers.includes(i.affichage);
+  const items = res.items.filter((i) => dansSesDossiers(i) && (!filtre.length || filtre.includes(i.element)));
+  // Fichiers d'éléments de ces dossiers (y compris ceux d'un exercice voisin : Visage pour Main).
+  const fichiersElements = new Set(res.items.filter(dansSesDossiers).flatMap((i) => i.parties.flatMap((p) => p.fichiers)));
+  const autres = res.fichiers.filter((f) => dossiers.some((d) => dansDossier(f.chemin, d)) && !fichiersElements.has(f.id));
   const parId = new Map(res.fichiers.map((f) => [f.id, f]));
-  const concernes = [...dansItems].map((id) => parId.get(id)).concat(autres);
+  const affiches = new Set([...items.flatMap((i) => i.parties.flatMap((p) => p.fichiers)), ...autres.map((f) => f.id)]);
   return {
     departement: res.departement,
     items,
     autres,
+    affiches, // ids des fichiers montrés en haut de la colonne
     presents: items.filter((i) => i.present).length,
     total: items.length,
-    anomalies: concernes.filter((f) => f?.alertes.length).length,
+    anomalies: [...affiches].filter((id) => parId.get(id)?.alertes.length).length,
   };
 }
