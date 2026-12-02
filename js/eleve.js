@@ -3,7 +3,7 @@ import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
 import { arbreEleve, heureLecture, estImage, urlVignette } from './drive.js';
 import { evaluer, vueExercice } from './checklist.js';
-import { h, vider, raccourcisInactifs } from './dom.js';
+import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
@@ -30,8 +30,8 @@ async function demarrer(prof) {
   let exercices;
   try {
     [eleves, exercices] = await Promise.all([listerEleves(), listerExercices()]);
-  } catch {
-    afficherErreurPage('Impossible de charger la liste des élèves.');
+  } catch (err) {
+    afficherErreurPage(messageChargement('la liste des élèves et des exercices', err));
     return;
   }
   const eleve = eleves.find((e) => e.id === id);

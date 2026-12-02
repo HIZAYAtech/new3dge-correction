@@ -4,7 +4,7 @@ import { listerEleves, FILTRES, filtreCourant, choisirFiltre, nomComplet } from 
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
 import { evaluer, vueExercice } from './checklist.js';
 import { ARBORESCENCE } from './attendus.js';
-import { h, vider } from './dom.js';
+import { h, vider, messageChargement } from './dom.js';
 import { avancement, progression } from './vues.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne } from './grille.js';
@@ -28,8 +28,8 @@ async function demarrer(prof) {
   let exercices;
   try {
     [eleves, exercices] = await Promise.all([listerEleves(), listerExercices()]);
-  } catch {
-    vider(corps, h('tr', null, h('td', { colspan: 4, class: 'erreur' }, 'Impossible de charger la liste des élèves.')));
+  } catch (err) {
+    vider(corps, h('tr', null, h('td', { colspan: 4, class: 'erreur' }, messageChargement('la liste des élèves et des exercices', err))));
     return;
   }
   if (eleves.length === 0) {

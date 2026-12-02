@@ -41,3 +41,13 @@ export function saisieEnCours(ev) {
 export function raccourcisInactifs(ev) {
   return saisieEnCours(ev) || document.querySelector('dialog[open]') !== null;
 }
+
+/**
+ * Message d'erreur de chargement lisible : la cause, et quoi faire. Juste après une
+ * mise à jour du site, le navigateur peut garder l'ancienne version en cache (jusqu'à
+ * 10 minutes sur GitHub Pages) : un rechargement forcé suffit alors.
+ */
+export function messageChargement(quoi, err) {
+  const cause = err?.message ? ` (${err.message})` : '';
+  return `Impossible de charger ${quoi}${cause}. Recharge la page avec Cmd+Maj+R (Ctrl+Maj+R sur PC) ; si l’erreur persiste, signale ce message.`;
+}
