@@ -49,5 +49,13 @@ export function raccourcisInactifs(ev) {
  */
 export function messageChargement(quoi, err) {
   const cause = err?.message ? ` (${err.message})` : '';
-  return `Impossible de charger ${quoi}${cause}. Recharge la page avec Cmd+Maj+R (Ctrl+Maj+R sur PC) ; si l’erreur persiste, signale ce message.`;
+  return `Impossible de charger ${quoi}${cause}. Recharge la page sans le cache : ${raccourciRechargement()}. Si l’erreur persiste, signale ce message.`;
+}
+
+/** Raccourci de rechargement sans cache, selon le navigateur. */
+export function raccourciRechargement(ua = navigator.userAgent) {
+  const mac = /Mac|iPhone|iPad/.test(ua);
+  const safari = /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR/.test(ua);
+  if (safari) return 'Option+Cmd+R (Safari)';
+  return mac ? 'Cmd+Maj+R' : 'Ctrl+Maj+R';
 }

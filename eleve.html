@@ -16,7 +16,7 @@
         <h1 id="titre"></h1>
         <span id="departement"></span>
         <button id="btn-livraison" type="button" class="bouton-livraison" aria-haspopup="dialog"
-          title="Checklist complète et avertissements">Livraison…</button>
+          title="Arborescence complète de la livraison">Livraison…</button>
       </div>
       <div class="actions">
         <label class="choix-exercice">Exercice <select id="choix-exercice" aria-label="Exercice"></select></label>
@@ -60,15 +60,7 @@
       <h2 id="titre-livraison">Livraison</h2>
       <button id="fermer-livraison" type="button" class="secondaire">Fermer</button>
     </div>
-    <p id="note-departement" class="note" hidden></p>
-    <section id="section-anomalies" hidden>
-      <h3>À vérifier</h3>
-      <ul id="anomalies" class="liste-fichiers"></ul>
-    </section>
-    <section>
-      <h3>Checklist complète</h3>
-      <div id="checklist"></div>
-    </section>
+    <div id="arborescence"></div>
   </dialog>
 
   <script type="module" src="js/eleve.js"></script>

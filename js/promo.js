@@ -2,10 +2,9 @@ import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, FILTRES, filtreCourant, choisirFiltre, nomComplet } from './eleves.js';
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
-import { evaluer, vueExercice } from './checklist.js';
-import { ARBORESCENCE } from './attendus.js';
+import { ARBORESCENCE, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
-import { avancement, progression } from './vues.js';
+import { progression } from './vues.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne } from './grille.js';
 
@@ -37,20 +36,20 @@ async function demarrer(prof) {
     return;
   }
   const exercice = exerciceCourant(exercices);
-  const resultats = new Map(); // élève → checklist complète (pour l'info-bulle et le changement d'exercice)
+  const arbres = new Map(); // élève → arbre de son dossier Drive
   const nonConcerne = () => h('span', { class: 'discret non-concerne', title: exercice ? `Exercice réservé aux ${libelleDepartements(exercice)}` : '' }, 'non concerné');
 
-  /** Colonne Livraison : éléments des dossiers de l'exercice ; total global en info-bulle. */
+  /** Colonne Livraison : statut de l'élève pour l'exercice ; total de la livraison en info-bulle. */
   function afficherLivraison(e) {
-    const res = resultats.get(e.id);
+    const arbre = arbres.get(e.id);
     const cellule = lignes.get(e.id).livraison;
-    if (!res) return;
-    cellule.title = `Livraison complète : ${res.presents}/${res.total}${res.anomalies ? ` · ${res.anomalies} fichier(s) à vérifier` : ''}`;
-    if (!exercice) { vider(cellule, avancement(res)); return; }
-    if (!exercice.dossiers.length) { vider(cellule, h('span', { class: 'discret hors-drive' }, 'hors Drive')); return; }
+    if (!arbre) return;
+    const total = tousLesFichiers(arbre).length;
+    cellule.title = `Livraison complète : ${total} fichier${total > 1 ? 's' : ''}`;
+    if (!exercice?.dossiers.length) { vider(cellule, h('span', { class: 'discret hors-drive' }, 'hors Drive')); return; }
     if (!estConcerne(exercice, e)) { vider(cellule, nonConcerne()); return; }
-    const vue = vueExercice(res, exercice);
-    vider(cellule, vue.total ? avancement(vue) : h('span', { class: 'discret' }, '—'));
+    const { texte, vide } = statut(vueExercice(arbre, exercice, e));
+    vider(cellule, h('span', { class: vide ? 'discret' : '' }, texte));
   }
 
   // Lignes
@@ -102,7 +101,7 @@ async function demarrer(prof) {
       try {
         const { arbre, lu } = await arbreEleve(e.drive_folder_id, { forcer });
         if (gen !== generation) return;
-        resultats.set(e.id, evaluer(arbre, e));
+        arbres.set(e.id, arbre);
         afficherLivraison(e);
         lus.push(lu);
       } catch (err) {
@@ -194,7 +193,7 @@ async function demarrer(prof) {
     vider(zone,
       h('h3', { class: 'reglages-titre' }, 'Critères actifs'), h('div', { class: 'reglages-criteres' }, cases),
       h('h3', { class: 'reglages-titre' }, 'Dossiers de la livraison (aucun = rendu hors Drive)'), h('div', { class: 'reglages-criteres' }, casesDossiers),
-      exercice.elements?.length ? h('p', { class: 'discret' }, `Éléments mis en avant : ${exercice.elements.join(', ')} seulement.`) : null);
+      exercice.elements?.length ? h('p', { class: 'discret' }, `Dossier partagé : cet exercice ne garde que les fichiers ${exercice.elements.join(', ')}, et ceux à trier.`) : null);
     $('reglages').hidden = false;
   }
 

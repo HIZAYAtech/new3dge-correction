@@ -2,7 +2,7 @@ import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
 import { arbreEleve, heureLecture, estImage, urlVignette } from './drive.js';
-import { evaluer, vueExercice } from './checklist.js';
+import { vueExercice, statut, tousLesFichiers, sansPrefixe } from './livraison.js';
 import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
@@ -13,14 +13,15 @@ const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 
 const $ = (id) => document.getElementById(id);
 
-function iconeFichier(f) {
-  if (f.statut === 'non-reconnu') return { icone: '?', classe: 'statut-inconnu', titre: 'Nom non reconnu' };
-  if (f.alertes.length) return { icone: '⚠', classe: 'statut-alerte', titre: 'À vérifier' };
-  if (f.statut === 'specifique') return { icone: '·', classe: 'statut-neutre', titre: 'Spécifique à un département' };
-  return { icone: '✓', classe: 'statut-ok', titre: 'Reconnu' };
-}
-
 const extension = (nom) => (nom.includes('.') ? nom.split('.').pop().toUpperCase().slice(0, 4) : '?');
+
+/** Pourquoi un fichier ne s'ouvre pas dans la visionneuse. */
+function explication(nom) {
+  if (/\.mov$/i.test(nom)) return 'Format .mov non lisible dans le navigateur : demander un MP4.';
+  if (/\.exr$/i.test(nom)) return 'Format EXR non affichable : demander un JPG.';
+  if (/\.(mp4|m4v|webm)$/i.test(nom)) return 'La lecture vidéo arrive à l’étape 5 : en attendant, ouvre-la dans le Drive.';
+  return 'Ce type de fichier s’ouvre dans le Drive.';
+}
 
 async function demarrer(prof) {
   afficherEntete(prof);
@@ -50,7 +51,7 @@ async function demarrer(prof) {
   let exercice = exerciceCourant(exercices);
   let selection = null; // id du fichier affiché au centre
   let arbre = null;
-  let resultat = null;
+  let fichiers = []; // tous les fichiers de la livraison
   let visionneuse = null; // visionneuse d'image ouverte
   let panneau = null; // grille de notation
   const dossiersOuverts = new Set(); // « Reste de la livraison » : dossiers dépliés
@@ -87,89 +88,69 @@ async function demarrer(prof) {
     for (const el of document.querySelectorAll('[data-fichier]')) {
       el.classList.toggle('selectionne', el.dataset.fichier === idFichier);
     }
-    afficherVisionneuse(resultat?.fichiers.find((f) => f.id === idFichier) ?? null);
+    afficherVisionneuse(fichiers.find((f) => f.id === idFichier) ?? null);
   }
 
-  const boutonFichier = (f, texte = f.name, avantClic) => {
-    const { icone, classe, titre } = iconeFichier(f);
-    return h('button', {
-      type: 'button',
-      class: `fichier ${selection === f.id ? 'selectionne' : ''}`,
-      'data-fichier': f.id,
-      onclick: () => { avantClic?.(); selectionner(f.id); },
-    }, h('span', { class: `statut ${classe}`, title: titre }, icone), h('span', { class: 'nom-fichier' }, texte));
-  };
+  const boutonFichier = (f, avantClic) => h('button', {
+    type: 'button',
+    class: `fichier ${selection === f.id ? 'selectionne' : ''}`,
+    'data-fichier': f.id,
+    onclick: () => { avantClic?.(); selectionner(f.id); },
+  }, h('span', { class: 'nom-fichier' }, f.name));
 
-  function carteFichier(f, legende) {
-    const { icone, classe, titre } = iconeFichier(f);
+  function carteFichier(f) {
     const url = urlVignette(f);
     const repli = h('span', { class: 'vignette-ext' }, extension(f.name));
     const image = url
       ? h('img', {
-        src: url, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
+        // `src` en DERNIER : Safari lance le chargement dès qu'il le lit, sans attendre
+        // referrerpolicy, et Google refuse alors la miniature.
+        alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
         onerror: (ev) => ev.target.replaceWith(repli), // lien expiré : « Actualiser » le renouvelle
+        src: url,
       })
       : repli;
     return h('button', {
       type: 'button',
       class: `vignette ${selection === f.id ? 'selectionne' : ''}`,
       'data-fichier': f.id,
-      title: [f.name, ...f.alertes.map((a) => `⚠ ${a.message}`)].join('\n'),
+      title: `${f.chemin}/${f.name}${f.aTrier ? '\nÀ trier : montré dans tous les exercices de ce dossier' : ''}`,
       onclick: () => selectionner(f.id),
     },
     h('span', { class: 'vignette-image' }, image),
-    h('span', { class: 'vignette-legende' }, legende),
-    h('span', { class: 'vignette-nom' }, h('span', { class: `statut ${classe}`, title: titre }, icone), ' ', f.name));
+    h('span', { class: 'vignette-legende' }, sansPrefixe(f.name, eleve)),
+    f.aTrier ? h('span', { class: 'a-trier' }, 'à trier') : null);
   }
 
-  const carteManquante = (legende) => h('div', { class: 'vignette manquante', title: `${legende} : manquant` },
-    h('span', { class: 'vignette-image' }, 'manquant'),
-    h('span', { class: 'vignette-legende' }, legende));
+  let vue = null; // fichiers de l'exercice choisi
 
-  let vue = null; // vue de l'exercice choisi (fichiers mis en avant)
-
-  /** Haut de la colonne : fichiers de l'exercice, éléments manquants grisés à leur place. */
+  /** Haut de la colonne : rendus de l'exercice en vignettes, captures repliées dessous. */
   function afficherFichiersExercice() {
     $('titre-exercice').textContent = exercice ? exercice.nom : 'Fichiers de l’exercice';
     const note = $('note-exercice');
     const zone = $('fichiers-exercice');
-    if (!exercice || !resultat) return;
+    if (!exercice || !arbre) return;
     const concerne = estConcerne(exercice, eleve);
     note.hidden = concerne;
     note.textContent = concerne ? '' : `Non concerné : exercice réservé aux ${libelleDepartements(exercice)}.`;
-    vue = vueExercice(resultat, exercice);
-    const horsDrive = !exercice.dossiers.length;
+    vue = vueExercice(arbre, exercice, eleve);
+    const etat = statut(vue);
     const dossiers = exercice.dossiers.join(' + ');
-    $('compte-exercice').textContent = horsDrive ? 'hors Drive' : (vue.total ? `${dossiers} · ${vue.presents}/${vue.total}` : dossiers);
-    if (horsDrive) {
+    if (!exercice.dossiers.length) {
+      $('compte-exercice').textContent = 'hors Drive';
       vider(zone, h('p', { class: 'discret' }, 'Rendu hors Drive : pas de fichiers à mettre en avant. Toute la livraison reste accessible ci-dessous.'));
       return;
     }
-
-    const parId = new Map(resultat.fichiers.map((f) => [f.id, f]));
-    const cartes = [];
-    for (const item of vue.items) {
-      // Rien de déposé pour cet élément : une seule case « manquant », même s'il a deux parties.
-      if (item.parties.every((p) => !p.fichiers.length)) {
-        cartes.push(carteManquante(item.libelle));
-        continue;
-      }
-      const deja = new Set();
-      for (const partie of item.parties) {
-        for (const idF of partie.fichiers) {
-          if (deja.has(idF)) continue;
-          deja.add(idF);
-          const legende = item.parties.length > 1 ? `${item.libelle} · ${partie.libelle}` : item.libelle;
-          cartes.push(carteFichier(parId.get(idF), legende));
-        }
-        if (!partie.fichiers.length) cartes.push(carteManquante(`${item.libelle} · ${partie.libelle}`)); // une capture sur deux
-      }
-    }
+    $('compte-exercice').textContent = etat.vide ? dossiers : `${dossiers} · ${etat.texte}`;
     vider(zone,
-      cartes.length ? h('div', { class: 'vignettes' }, cartes) : null,
-      vue.autres.length ? h('h3', { class: 'vignettes-titre' }, 'Autres fichiers du dossier') : null,
-      vue.autres.length ? h('div', { class: 'vignettes' }, vue.autres.map((f) => carteFichier(f, f.elements[0] ?? 'non reconnu'))) : null,
-      !cartes.length && !vue.autres.length ? h('p', { class: 'discret' }, 'Aucun fichier attendu ni déposé dans ce dossier.') : null);
+      vue.rendus.length
+        ? h('div', { class: 'vignettes' }, vue.rendus.map(carteFichier))
+        : h('p', { class: 'discret' }, 'Rien de reconnu pour cet exercice.'),
+      vue.captures.length
+        ? h('details', { class: 'captures' },
+          h('summary', null, `Captures (${vue.captures.length})`),
+          h('div', { class: 'vignettes' }, vue.captures.map(carteFichier)))
+        : null);
   }
 
   /**
@@ -178,9 +159,8 @@ async function demarrer(prof) {
    * (ex. les fichiers VISAGE quand l'exercice Main est choisi).
    */
   function afficherReste() {
-    if (!arbre || !resultat) return;
+    if (!arbre) return;
     $('titre-reste').textContent = exercice?.dossiers.length ? 'Reste de la livraison' : 'Livraison';
-    const parId = new Map(resultat.fichiers.map((f) => [f.id, f]));
     const affiches = vue?.affiches ?? new Set();
     const dossiersExercice = exercice?.dossiers ?? [];
     const fichiersRestants = (n) => n.fichiers.filter((f) => !affiches.has(f.id));
@@ -197,7 +177,7 @@ async function demarrer(prof) {
         });
         return details;
       }),
-      ...fichiersRestants(n).map((f) => boutonFichier(parId.get(f.id))),
+      ...fichiersRestants(n).map((f) => boutonFichier(f)),
     ];
     vider($('reste-livraison'), contenu(arbre));
   }
@@ -207,40 +187,17 @@ async function demarrer(prof) {
     afficherReste();
   }
 
-  // --- Panneau Livraison (checklist complète) ------------------------------------
-  function afficherLivraison(res) {
-    vider($('btn-livraison'),
-      'Livraison ', h('strong', null, `${res.presents}/${res.total}`),
-      res.anomalies ? h('span', { class: 'alerte' }, ` ⚠ ${res.anomalies}`) : null);
-    const note = $('note-departement');
-    note.hidden = Boolean(res.departement);
-    note.textContent = `Département non renseigné : seuls les ${res.total} éléments communs sont comptés.`;
-
+  // --- Panneau Livraison : arborescence complète -----------------------------------
+  function afficherLivraison() {
+    vider($('btn-livraison'), 'Livraison ', h('strong', null, `(${fichiers.length})`));
     const fermer = () => $('dialogue-livraison').close();
-    const parId = new Map(res.fichiers.map((f) => [f.id, f]));
-    const groupes = new Map();
-    for (const item of res.items) {
-      if (!groupes.has(item.groupe)) groupes.set(item.groupe, []);
-      groupes.get(item.groupe).push(item);
-    }
-    vider($('checklist'), [...groupes].map(([groupe, items]) => h('div', { class: 'groupe' },
-      h('h3', null, groupe, ' ', h('span', { class: 'discret' }, `${items.filter((i) => i.present).length}/${items.length}`)),
-      h('ul', { class: 'checklist' }, items.map((item) => {
-        const fichiers = item.parties.flatMap((p) => p.fichiers.map((idF) => parId.get(idF)));
-        const manquantes = fichiers.length && item.parties.length > 1 ? item.parties.filter((p) => !p.fichiers.length) : [];
-        return h('li', { class: item.present ? 'present' : 'manquant' },
-          h('span', { class: 'coche', 'aria-label': item.present ? 'présent' : 'manquant' }, item.present ? '✓' : '✗'),
-          h('div', null,
-            h('span', { class: 'libelle' }, item.libelle),
-            manquantes.length ? h('span', { class: 'discret' }, ` — manque : ${manquantes.map((p) => p.libelle).join(', ')}`) : null,
-            fichiers.length ? h('div', { class: 'fichiers-item' }, fichiers.map((f) => boutonFichier(f, f.name, fermer))) : null));
-      })))));
-
-    const aVerifier = res.fichiers.filter((f) => f.alertes.length);
-    $('section-anomalies').hidden = aVerifier.length === 0;
-    vider($('anomalies'), aVerifier.map((f) => h('li', null,
-      boutonFichier(f, f.chemin ? `${f.chemin}/${f.name}` : f.name, fermer),
-      h('ul', { class: 'alertes' }, f.alertes.map((a) => h('li', null, a.message))))));
+    const noeud = (n) => h('ul', { class: 'arbre' },
+      n.dossiers.map((d) => h('li', null,
+        h('span', { class: 'nom-dossier' }, `${d.nom}/`),
+        d.dossiers.length || d.fichiers.length ? null : h('span', { class: 'discret' }, ' vide'),
+        noeud(d))),
+      n.fichiers.map((f) => h('li', null, boutonFichier(f, fermer))));
+    vider($('arborescence'), noeud(arbre));
   }
 
   // --- Visionneuse -----------------------------------------------------------------
@@ -255,30 +212,24 @@ async function demarrer(prof) {
     }
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
     const ouvrirDrive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'bouton secondaire' }, 'Ouvrir dans Drive');
-    const alertes = f.alertes.length ? h('ul', { class: 'alertes' }, f.alertes.map((a) => h('li', null, a.message))) : null;
-
     if (estImage(f.name)) {
       const corps = h('div', { class: 'vis-corps' });
       vider(zone,
         h('div', { class: 'vis-entete' },
           h('div', null,
             h('h2', { class: 'nom-fichier' }, f.name),
-            h('span', { class: 'discret' }, [f.chemin || 'racine du dossier', f.elements.length ? ` · ${f.elements.join(', ')}` : ''].join(''))),
+            h('span', { class: 'discret' }, f.chemin || 'racine du dossier')),
           ouvrirDrive),
-        alertes,
         corps);
       visionneuse = ouvrirVisionneuseImage(corps, { prof, eleve, fichier: f });
       return;
     }
 
-    const video = /\.(mp4|mov|m4v|webm)$/i.test(f.name);
     vider(zone,
       h('h2', { class: 'nom-fichier' }, f.name),
       h('p', { class: 'discret' }, f.chemin || 'racine du dossier'),
-      f.elements.length ? h('p', null, 'Reconnu comme : ', h('strong', null, f.elements.join(', '))) : null,
-      alertes,
       h('p', null, ouvrirDrive),
-      h('p', { class: 'discret' }, video ? 'La lecture vidéo arrive à l’étape 5 : en attendant, ouvre-la dans le Drive.' : 'Ce type de fichier s’ouvre dans le Drive.'));
+      h('p', { class: 'discret' }, explication(f.name)));
   }
 
   // --- Lecture du Drive ------------------------------------------------------------
@@ -292,14 +243,14 @@ async function demarrer(prof) {
     try {
       const lecture = await arbreEleve(eleve.drive_folder_id, { forcer });
       arbre = lecture.arbre;
-      resultat = evaluer(arbre, eleve);
-      afficherLivraison(resultat);
+      fichiers = tousLesFichiers(arbre);
+      afficherLivraison();
       afficherGauche();
-      if (selection && !resultat.fichiers.some((f) => f.id === selection)) selection = null;
+      if (selection && !fichiers.some((f) => f.id === selection)) selection = null;
       if (visionneuse && visionneuse.idFichier === selection) {
         visionneuse.recharger(); // même image : on garde zoom et outil, on relit les annotations
       } else {
-        afficherVisionneuse(resultat.fichiers.find((f) => f.id === selection) ?? null);
+        afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null);
       }
       $('etat-drive').textContent = `Drive lu à ${heureLecture(lecture.lu)}`;
     } catch (err) {
