@@ -9,22 +9,21 @@
   --succes-texte: #065f46;
   --erreur-fond: #fef2f2;
   --erreur-texte: #991b1b;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fond: #1c1917;
-    --surface: #292524;
-    --texte: #f5f5f4;
-    --texte-doux: #a8a29e;
-    --bord: #44403c;
-    --accent: #f5f5f4;
-    --succes-fond: #052e1f;
-    --succes-texte: #6ee7b7;
-    --erreur-fond: #3b0d0d;
-    --erreur-texte: #fca5a5;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fond: #1c1917;
+  --surface: #292524;
+  --texte: #f5f5f4;
+  --texte-doux: #a8a29e;
+  --bord: #44403c;
+  --accent: #f5f5f4;
+  --succes-fond: #052e1f;
+  --succes-texte: #6ee7b7;
+  --erreur-fond: #3b0d0d;
+  --erreur-texte: #fca5a5;
 }
 
 * { box-sizing: border-box; }
@@ -93,6 +92,14 @@ button.secondaire { color: var(--texte); background: transparent; border-color: 
 .utilisateur { display: flex; align-items: center; gap: 1rem; color: var(--texte-doux); }
 .page { padding: 1.5rem; }
 
+/* Interrupteur « Sombre » : celui de la charte, en attendant que ces écrans y passent */
+.hz-switch-row { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; cursor: pointer; }
+.hz-switch { position: relative; flex: none; width: 46px; height: 26px; padding: 0; background: var(--bord); border: 0; border-radius: 13px; --drop: #fff; }
+.hz-switch[aria-checked="true"] { background: #b83f6b; }
+.hz-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hz-switch-knob { position: absolute; top: 3px; left: 3px; width: 28px; height: 20px; background: var(--drop); border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22); }
+.hz-switch[aria-checked="true"] .hz-switch-knob { transform: translateX(12px); }
+
 /* ---------- Étape 2 : Promo et Élève ---------- */
 :root {
   --ok: #047857;
@@ -102,15 +109,13 @@ button.secondaire { color: var(--texte); background: transparent; border-color: 
   --chara: #6d28d9;
   --enviro: #0f766e;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ok: #34d399;
-    --manquant: #f87171;
-    --alerte: #fbbf24;
-    --selection: #44403c;
-    --chara: #c4b5fd;
-    --enviro: #5eead4;
-  }
+:root[data-theme="dark"] {
+  --ok: #34d399;
+  --manquant: #f87171;
+  --alerte: #fbbf24;
+  --selection: #44403c;
+  --chara: #c4b5fd;
+  --enviro: #5eead4;
 }
 
 a { color: inherit; }

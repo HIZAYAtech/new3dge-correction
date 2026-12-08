@@ -3,20 +3,14 @@
 
 /* Accent : framboise du logo New3dge. Éclairci en sombre, où il serait illisible. */
 html:root:root {
-  color-scheme: light dark;
+  color-scheme: light;
   --accent: #77123d;
   --accent-ink: #77123d;
   --accent-wash: rgba(0, 0, 0, 0.05);
   --on-accent: #ffffff;
 }
-@media (prefers-color-scheme: dark) {
-  html:root:root {
-    --accent: #b83f6b;
-    --accent-ink: #e090a6;
-    --accent-wash: rgba(255, 255, 255, 0.06);
-  }
-}
-/* Ce qui flotte sur une image est sombre quel que soit le thème. */
+/* Sombre : toute la page (js/theme.js), ou ce qui flotte sur une image. */
+html:root:root[data-theme="dark"],
 html [data-theme="dark"] {
   color-scheme: dark;
   --accent: #b83f6b;
