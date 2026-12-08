@@ -2,7 +2,7 @@
 // Noms de fichiers réellement livrés ; seuls les noms des élèves sont remplacés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { vueExercice, categorie, estCapture, estMedia, sansPrefixe, statut } from '../js/livraison.js';
+import { vueExercice, planche, categorie, estCapture, estMedia, sansPrefixe, statut } from '../js/livraison.js';
 
 const eleve = { nom: 'DUPONT', prenom: 'Marie' };
 const P = 'DUPONT_Marie_';
@@ -154,4 +154,13 @@ test('statut : n fichiers, ou rien de reconnu', () => {
   assert.deepEqual(s([], ASSET), { texte: 'rien de reconnu pour cet exercice', vide: true });
   // DELIVERY contient un layout, mais rien pour Comp.
   assert.deepEqual(s([`DELIVERY/${P}EDEN_PRVZ_V006.mp4`], COMP), { texte: 'rien de reconnu pour cet exercice', vide: true });
+});
+
+test('planche : tous les fichiers, dossiers dans l\'ordre de l\'arborescence', () => {
+  const a = arbre(['ZZZ/x.jpg', 'FX/setup.hip', 'DELIVERY/Comp.mp4', 'CHARA/ASSET/BOOTS/b.jpg', 'CHARA/ASSET/a.jpg', 'notes.txt', 'ENVIRO/ASSET/e.jpg']);
+  a.dossiers.push({ chemin: 'CHARA/GROOM', fichiers: [], dossiers: [] });
+  const p = planche(a);
+  assert.deepEqual(p.groupes.map((g) => g.chemin), ['CHARA/ASSET', 'CHARA/ASSET/BOOTS', 'DELIVERY', 'ENVIRO/ASSET', 'FX', '', 'ZZZ']);
+  assert.equal(p.groupes.reduce((n, g) => n + g.fichiers.length, 0), 7);
+  assert.deepEqual(p.vides, ['CHARA/GROOM']);
 });

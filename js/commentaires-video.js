@@ -1,4 +1,4 @@
-// Commentaires vidéo dans Supabase : un commentaire = un numéro d'image.
+// Commentaires vidéo dans Supabase : un commentaire = un numéro d'image, dans un exercice.
 // Les droits sont garantis par les règles RLS : tout prof actif lit tout,
 // chacun ne crée, modifie et supprime que les siens.
 
@@ -19,15 +19,18 @@ const versCommentaire = (c) => ({
 /** Par image, puis du plus ancien au plus récent. */
 export const trier = (liste) => liste.sort((a, b) => a.image - b.image || a.creeLe.localeCompare(b.creeLe));
 
-export async function chargerCommentaires(driveFileId) {
-  const { data, error } = await supabase.from('commentaires_video').select(CHAMPS).eq('drive_file_id', driveFileId);
+/** Commentaires d'une vidéo dans un exercice. `auteur` : id d'un prof, ou null pour tous. */
+export async function chargerCommentaires({ driveFileId, exerciceId, auteur }) {
+  let requete = supabase.from('commentaires_video').select(CHAMPS).eq('drive_file_id', driveFileId).eq('exercice_id', exerciceId);
+  if (auteur) requete = requete.eq('prof_id', auteur);
+  const { data, error } = await requete;
   if (error) throw error;
   return trier(data.map(versCommentaire));
 }
 
-export async function creerCommentaire({ driveFileId, eleveId, image, texte }) {
+export async function creerCommentaire({ driveFileId, eleveId, exerciceId, image, texte }) {
   const { data, error } = await supabase.from('commentaires_video')
-    .insert({ drive_file_id: driveFileId, eleve_id: eleveId, frame: image, texte })
+    .insert({ drive_file_id: driveFileId, eleve_id: eleveId, exercice_id: exerciceId, frame: image, texte })
     .select(CHAMPS).single();
   if (error) throw error;
   return versCommentaire(data);

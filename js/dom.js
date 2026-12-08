@@ -36,7 +36,7 @@ export function saisieEnCours(ev) {
 
 /**
  * Vrai si les raccourcis clavier de la page doivent rester muets : saisie de texte
- * en cours, ou fenêtre modale ouverte (panneau Livraison…).
+ * en cours, ou fenêtre modale ouverte (« Comparer »…).
  */
 export function raccourcisInactifs(ev) {
   return saisieEnCours(ev) || document.querySelector('dialog[open]') !== null;

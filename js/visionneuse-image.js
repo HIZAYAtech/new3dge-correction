@@ -7,7 +7,11 @@
 
 import { h, vider, raccourcisInactifs } from './dom.js';
 import { urlImage } from './drive.js';
-import { chargerAnnotations, creerAnnotation, supprimerAnnotation } from './annotations.js';
+import {
+  chargerCalques, creerCalque, modifierCalque, supprimerCalque, creerAnnotation, supprimerAnnotation,
+} from './annotations.js';
+import { creerPanneauCalques } from './panneau-calques.js';
+import { nomSuivant, empilement } from './ordre-calques.js';
 import {
   COULEURS, TAILLE_TEXTE, TEXTE_MAX, reference, versRelatif, simplifier, pointeFleche, tropPetit, valider,
   contenuTrait, contenuFleche, contenuRect, contenuTexte, cheminTrait,
@@ -18,7 +22,7 @@ export const OUTILS = [
   { cle: 'pinceau', touche: 'b', libelle: 'Pinceau', icone: '✎' },
   { cle: 'fleche', touche: 'a', libelle: 'Flèche', icone: '↗' },
   { cle: 'rect', touche: 'r', libelle: 'Rectangle', icone: '▭' },
-  { cle: 'texte', touche: 't', libelle: 'Texte', icone: 'T' },
+  { cle: 'texte', touche: 'x', libelle: 'Texte', icone: 'T' },
   { cle: 'gomme', touche: 'e', libelle: 'Gomme (ses annotations)', icone: '⌫' },
 ];
 
@@ -52,15 +56,20 @@ function couleurDeTouche(ev) {
 
 /**
  * Ouvre la visionneuse dans `zone`.
- * @returns {{ idFichier: string, recharger: () => Promise<void>, detruire: () => void }}
+ * @returns {{ idFichier: string, recharger: () => Promise<void>, changerExercice, attendre, detruire: () => void }}
  */
-export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
+export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, zoneCalques }) {
   const prefs = lirePrefs();
   const etat = {
     outil: OUTILS.some((o) => o.cle === prefs.outil) ? prefs.outil : 'deplacer',
     couleur: COULEURS.some((c) => c.hex === prefs.couleur) ? prefs.couleur : COULEURS[0].hex,
     annotations: [],
-    profsMasques: new Set(),
+    exerciceId: exercice?.id ?? null, // les calques appartiennent à un exercice
+    lecture: 0, // dernière lecture des calques demandée
+    charge: false, // calques lus : on peut dessiner
+    calques: [],
+    actif: null, // calque qui reçoit les dessins
+    vus: new Map(), // calques des autres profs : affichés ou non, pour cette ouverture
     toutMasque: false,
     l: 0, // taille réelle de l'image
     h: 0,
@@ -92,8 +101,6 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
   const btnMasquer = h('button', { type: 'button', class: 'secondaire', title: 'Masquer / afficher les annotations (H)', onclick: () => basculerMasque() }, 'Masquer');
   const btnAjuster = h('button', { type: 'button', class: 'secondaire', title: 'Ajuster à la zone (F)', onclick: () => ajuster() }, 'Ajuster');
   const etatEnregistrement = h('span', { class: 'vi-enregistrement', 'aria-live': 'polite' });
-  const legende = h('div', { class: 'vi-legende' });
-
   const image = h('img', { class: 'vi-image', alt: fichier.name, draggable: 'false' });
   const calque = svg('svg', { class: 'vi-calque' });
   const gFormes = svg('g');
@@ -115,7 +122,6 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
       h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Couleurs' }, boutonsCouleurs),
       h('div', { class: 'vi-groupe' }, btnAnnuler, btnMasquer, btnAjuster),
       etatEnregistrement),
-    legende,
     scene));
 
   // --- Affichage --------------------------------------------------------------
@@ -207,9 +213,15 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
   }
 
   function dessiner() {
-    const visibles = etat.toutMasque ? [] : etat.annotations.filter((a) => !etat.profsMasques.has(a.profId));
-    gFormes.replaceChildren(...visibles.map((a) => elementForme(a)));
-    majLegende();
+    const parCalque = new Map();
+    for (const a of etat.annotations) parCalque.set(a.calqueId, [...(parCalque.get(a.calqueId) ?? []), a]);
+    const visibles = etat.toutMasque ? [] : empilement(etat.calques, prof.id).filter(estVisible);
+    gFormes.replaceChildren(...visibles.map((c) => {
+      const g = svg('g', { 'data-dessin-calque': c.id, opacity: c.opacite / 100 });
+      g.append(...(parCalque.get(c.id) ?? []).map((a) => elementForme(a)));
+      return g;
+    }));
+    panneau.afficher();
   }
 
   function dessinerApercu() {
@@ -223,32 +235,99 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
     if (contenu) gApercu.append(elementForme({ contenu, profId: prof.id }, true));
   }
 
-  function majLegende() {
-    const parProf = new Map();
-    for (const a of etat.annotations) {
-      const p = parProf.get(a.profId) ?? { nom: a.profNom, nombre: 0 };
-      p.nombre += 1;
-      parProf.set(a.profId, p);
+  // --- Calques ------------------------------------------------------------------
+  const superviseur = prof.role === 'superviseur';
+  const estMien = (c) => c.profId === prof.id;
+  const mesCalques = () => etat.calques.filter(estMien).sort((a, b) => b.ordre - a.ordre); // du dessus au dessous
+  const calqueActif = () => mesCalques().find((c) => c.id === etat.actif) ?? null;
+  /** Les miens : leur œil est enregistré. Ceux des autres : masqués au départ, sauf pour le superviseur. */
+  const estVisible = (c) => (estMien(c) ? c.visible : etat.vus.get(c.id) ?? (superviseur && c.visible));
+
+  function groupesDesAutres() {
+    const groupes = new Map();
+    for (const c of etat.calques.filter((x) => !estMien(x)).sort((a, b) => b.ordre - a.ordre)) {
+      if (!groupes.has(c.profId)) groupes.set(c.profId, { id: c.profId, nom: c.profNom, calques: [] });
+      groupes.get(c.profId).calques.push(c);
     }
-    if (!parProf.size) {
-      vider(legende, h('span', { class: 'discret' }, 'Aucune annotation sur cette image.'));
-      return;
-    }
-    vider(legende,
-      h('span', { class: 'discret' }, etat.toutMasque ? 'Annotations masquées (H) :' : 'Annotations :'),
-      [...parProf].map(([idProf, p]) => h('label', { class: 'vi-prof' },
-        h('input', {
-          type: 'checkbox',
-          checked: !etat.profsMasques.has(idProf),
-          onchange: (ev) => {
-            if (ev.target.checked) etat.profsMasques.delete(idProf);
-            else etat.profsMasques.add(idProf);
-            dessiner();
-          },
-        }),
-        ` ${p.nom}${idProf === prof.id ? ' (moi)' : ''} `,
-        h('span', { class: 'discret' }, `(${p.nombre})`))));
+    return [...groupes.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   }
+
+  /** Crée un calque au-dessus des miens, et l'active. */
+  function nouveauCalque() {
+    if (!etat.charge || !etat.exerciceId) return null;
+    const miens = mesCalques();
+    const { exerciceId } = etat;
+    const c = {
+      id: crypto.randomUUID(), profId: prof.id, profNom: prof.nom, visible: true, opacite: 100,
+      nom: nomSuivant(miens.map((x) => x.nom)), ordre: (miens[0]?.ordre ?? -1) + 1,
+    };
+    etat.calques.push(c);
+    etat.actif = c.id;
+    dessiner();
+    enregistrer(
+      () => creerCalque({ id: c.id, driveFileId: fichier.id, eleveId: eleve.id, exerciceId, nom: c.nom, ordre: c.ordre }),
+      () => oublierCalque(c.id),
+    );
+    return c;
+  }
+
+  function oublierCalque(id) {
+    etat.calques = etat.calques.filter((c) => c.id !== id);
+    etat.annotations = etat.annotations.filter((a) => a.calqueId !== id);
+    etat.historique = etat.historique.filter((e) => e.annotation.calqueId !== id);
+    if (etat.actif === id) etat.actif = mesCalques()[0]?.id ?? null;
+    dessiner();
+  }
+
+  /** Change un de mes calques à l'écran, puis en base ; en cas d'échec, l'ancien état revient. */
+  function changerCalque(c, champs) {
+    const ancien = Object.fromEntries(Object.keys(champs).map((k) => [k, c[k]]));
+    Object.assign(c, champs);
+    dessiner();
+    enregistrer(() => modifierCalque(c.id, champs), () => { Object.assign(c, ancien); dessiner(); });
+  }
+
+  const groupeSvg = (c) => gFormes.querySelector(`[data-dessin-calque="${c.id}"]`);
+  const panneau = creerPanneauCalques(zoneCalques, {
+    etat: () => ({
+      miens: mesCalques(),
+      groupes: groupesDesAutres(),
+      actif: etat.actif,
+      estVisible,
+      nombre: (c) => etat.annotations.filter((a) => a.calqueId === c.id).length,
+    }),
+    gestes: {
+      creer: () => nouveauCalque(),
+      activer(id) { etat.actif = id; panneau.afficher(); },
+      renommer: (c, nom) => changerCalque(c, { nom }),
+      montrer(c, visible) {
+        if (estMien(c)) { changerCalque(c, { visible }); return; }
+        etat.vus.set(c.id, visible);
+        dessiner();
+      },
+      montrerGroupe(g, visible) {
+        for (const c of g.calques) etat.vus.set(c.id, visible);
+        dessiner();
+      },
+      apercuOpacite: (c, opacite) => groupeSvg(c)?.setAttribute('opacity', opacite / 100),
+      opacite: (c, opacite) => changerCalque(c, { opacite }),
+      ordonner(liste) { // du dessus au dessous
+        liste.forEach((c, i) => {
+          const ordre = liste.length - 1 - i;
+          if (c.ordre !== ordre) changerCalque(c, { ordre });
+        });
+        dessiner();
+      },
+      supprimer(c) {
+        const n = etat.annotations.filter((a) => a.calqueId === c.id).length;
+        if (!window.confirm(`Supprimer le calque « ${c.nom} »${n ? ` et ${n > 1 ? `ses ${n} dessins` : 'son dessin'}` : ''} ?`)) return;
+        oublierCalque(c.id);
+        enregistrer(() => supprimerCalque(c.id), () => chargerLesAnnotations());
+      },
+    },
+  });
+
+  panneau.afficher();
 
   // --- Outils -----------------------------------------------------------------
   function choisirOutil(cle) {
@@ -304,13 +383,20 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
 
   function ajouterForme(contenu) {
     if (!valider(contenu)) return;
-    const a = { id: crypto.randomUUID(), profId: prof.id, profNom: prof.nom, contenu, creeLe: new Date().toISOString() };
+    if (!etat.charge) {
+      afficherEnregistrement('Dessin non gardé : calques pas encore chargés. Réessaie, ou clique « Actualiser ».', true);
+      return;
+    }
+    const calque = calqueActif() ?? nouveauCalque(); // premier trait : « Calque 1 »
+    if (!calque) return;
+    if (!calque.visible) changerCalque(calque, { visible: true }); // on voit toujours ce qu'on dessine
+    const a = { id: crypto.randomUUID(), calqueId: calque.id, profId: prof.id, profNom: prof.nom, contenu, creeLe: new Date().toISOString() };
     etat.annotations.push(a);
     etat.historique.push({ type: 'creation', annotation: a });
     dessiner();
     // En cas d'échec la forme disparaît : on ne laisse jamais croire qu'elle est enregistrée.
     enregistrer(
-      () => creerAnnotation({ id: a.id, driveFileId: fichier.id, eleveId: eleve.id, contenu }),
+      () => creerAnnotation({ id: a.id, driveFileId: fichier.id, eleveId: eleve.id, calqueId: calque.id, contenu }),
       () => { retirer(a.id); oublier(a.id); },
     );
   }
@@ -336,7 +422,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
     } else {
       remettre(a);
       enregistrer(
-        () => creerAnnotation({ id: a.id, driveFileId: fichier.id, eleveId: eleve.id, contenu: a.contenu }),
+        () => creerAnnotation({ id: a.id, driveFileId: fichier.id, eleveId: eleve.id, calqueId: a.calqueId, contenu: a.contenu }),
         () => retirer(a.id),
       );
     }
@@ -542,9 +628,18 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
 
   // --- Chargement ---------------------------------------------------------------
   async function chargerLesAnnotations() {
+    etat.lecture += 1;
+    const { lecture } = etat;
     try {
-      etat.annotations = await chargerAnnotations(fichier.id);
-      if (etat.detruit) return;
+      await file.catch(() => {}); // ce qui vient d'être dessiné doit être en base avant de relire
+      const { calques, annotations } = etat.exerciceId
+        ? await chargerCalques({ driveFileId: fichier.id, exerciceId: etat.exerciceId })
+        : { calques: [], annotations: [] };
+      if (etat.detruit || lecture !== etat.lecture || etat.enCours) return; // dépassée entre-temps
+      etat.calques = calques;
+      etat.annotations = annotations;
+      etat.charge = true;
+      if (!calqueActif()) etat.actif = mesCalques()[0]?.id ?? null;
       dessiner();
     } catch (err) {
       afficherEnregistrement(`Annotations non chargées : ${err.message}`, true);
@@ -562,6 +657,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
         ? "Image illisible : ce fichier n'est pas une image JPG ou PNG valide. Ouvre-le dans le Drive pour vérifier."
         : `Impossible de charger l'image : ${err.message}`;
       message.classList.add('erreur');
+      zoneCalques.hidden = true; // rien à annoter
       return;
     }
     if (etat.detruit) return;
@@ -584,6 +680,20 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
   return {
     idFichier: fichier.id,
     recharger: () => chargerLesAnnotations(),
+    /** Montre les calques d'un autre exercice. */
+    changerExercice(nouveau) {
+      abandonnerGeste();
+      etat.exerciceId = nouveau.id;
+      etat.charge = false;
+      etat.calques = [];
+      etat.annotations = [];
+      etat.historique = [];
+      etat.actif = null;
+      etat.vus.clear();
+      afficherEnregistrement('');
+      dessiner();
+      return chargerLesAnnotations();
+    },
     /** Promesse résolue quand les annotations en cours d'enregistrement sont écrites. */
     attendre: () => file,
     detruire() {
@@ -593,6 +703,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier }) {
       window.removeEventListener('blur', surPerteFocus);
       window.removeEventListener('beforeunload', avantDepart);
       observateur.disconnect();
+      panneau.detruire();
     },
   };
 }

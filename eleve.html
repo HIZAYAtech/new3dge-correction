@@ -15,35 +15,44 @@
         <a href="promo.html" class="retour">← Promo</a>
         <h1 id="titre"></h1>
         <span id="departement"></span>
-        <button id="btn-livraison" type="button" class="bouton-livraison" aria-haspopup="dialog"
-          title="Arborescence complète de la livraison">Livraison…</button>
       </div>
       <div class="actions">
+        <div class="bascule" id="bascule-vue" role="group" aria-label="Fichiers montrés">
+          <button type="button" data-vue="exercice" title="Fichiers de l’exercice (T pour basculer)">Exercice</button>
+          <button type="button" data-vue="rendu" title="Toute la livraison (T pour basculer)">Tout le rendu</button>
+        </div>
+        <button id="btn-comparer" type="button" class="secondaire" aria-haspopup="dialog" title="Comparer deux fichiers" disabled>Comparer…</button>
         <label class="choix-exercice">Exercice <select id="choix-exercice" aria-label="Exercice"></select></label>
         <button id="btn-precedent" type="button" class="secondaire" title="Élève précédent (K)">← K</button>
         <button id="btn-suivant" type="button" class="secondaire" title="Élève suivant (J)">J →</button>
-        <span id="etat-drive" class="discret" aria-live="polite"></span>
         <button id="btn-actualiser" type="button" class="secondaire">Actualiser</button>
+        <span id="etat-drive" class="discret" aria-live="polite"></span>
       </div>
     </div>
 
-    <div class="colonnes">
+    <div class="colonnes sans-fichier">
       <aside class="panneau-gauche">
-        <section class="section-exercice">
-          <div class="section-tete">
-            <h2 id="titre-exercice">Fichiers de l’exercice</h2>
-            <span id="compte-exercice" class="discret"></span>
-          </div>
-          <p id="note-exercice" class="note" hidden></p>
-          <div id="fichiers-exercice"><p class="discret">Lecture du Drive…</p></div>
-        </section>
-        <section class="section-reste">
-          <h2 id="titre-reste">Reste de la livraison</h2>
-          <div id="reste-livraison"></div>
-        </section>
+        <div class="fichiers">
+          <section id="vue-exercice">
+            <div class="section-tete">
+              <h2 id="titre-exercice">Fichiers de l’exercice</h2>
+              <span id="compte-exercice" class="discret"></span>
+            </div>
+            <p id="note-exercice" class="note" hidden></p>
+            <div id="fichiers-exercice"><p class="discret">Lecture du Drive…</p></div>
+          </section>
+          <section id="vue-rendu" hidden>
+            <div class="section-tete">
+              <h2>Tout le rendu</h2>
+              <span id="compte-rendu" class="discret"></span>
+            </div>
+            <div id="planche"><p class="discret">Lecture du Drive…</p></div>
+          </section>
+        </div>
+        <section id="calques" class="calques" aria-label="Calques" hidden></section>
       </aside>
 
-      <section class="visionneuse" id="visionneuse" aria-live="polite"></section>
+      <section class="visionneuse" id="visionneuse" aria-live="polite" hidden></section>
 
       <aside class="panneau-grille" id="panneau-grille">
         <div class="panneau-grille-tete">
@@ -55,13 +64,7 @@
     </div>
   </main>
 
-  <dialog id="dialogue-livraison" class="dialogue" aria-labelledby="titre-livraison">
-    <div class="dialogue-tete">
-      <h2 id="titre-livraison">Livraison</h2>
-      <button id="fermer-livraison" type="button" class="secondaire">Fermer</button>
-    </div>
-    <div id="arborescence"></div>
-  </dialog>
+  <dialog id="dialogue-comparer" class="dialogue" aria-labelledby="titre-comparer"></dialog>
 
   <script type="module" src="js/eleve.js"></script>
 </body>

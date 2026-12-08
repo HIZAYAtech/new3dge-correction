@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 5** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, visionneuse d'image et annotations, review vidéo et commentaires sur une image précise, notation par curseur, export. Pas encore de comparaison.
+État : **étape 6** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, annotations d'image en calques, review vidéo et commentaires sur une image précise, comparaison de deux fichiers, notation par curseur, export.
 
 ## Structure
 
@@ -14,12 +14,16 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/livraison.js` | **Quels fichiers pour quel exercice** : dossiers, captures, tri des dossiers partagés (fonctions pures, testées) |
 | `js/drive.js` | Lecture du Drive (dossiers, images, morceaux de vidéo) + cache de session |
 | `js/acces-drive.js`, `supabase/functions/jeton-drive/` | Jeton Google temporaire, en lecture seule, pour les profs connectés |
-| `js/visionneuse-video.js`, `js/commentaires-video.js` | Review vidéo ; lecture et écriture de `commentaires_video` |
+| `js/lecteur-video.js`, `js/panneau-video.js` | Lecture image par image ; commandes, raccourcis et commentaires |
+| `js/visionneuse-video.js`, `js/commentaires-video.js`, `js/filtre-auteurs.js` | Review d'une vidéo ; lecture et écriture de `commentaires_video` ; qui voit quoi |
+| `js/comparaison.js`, `js/lecteur-double.js` | Comparaison de deux fichiers ; deux vidéos lues ensemble |
+| `js/dialogue-comparer.js`, `js/choix-comparaison.js` | Choix des deux fichiers ; proposition par défaut (fonctions pures, testées) |
 | `js/mp4.js`, `js/temps-video.js` | Cadence et instant exact de chaque image d'un MP4 (fonctions pures, testées) |
 | `js/octets-video.js`, `js/flux-video.js`, `sw-video.js` | Lecture progressive des vidéos du Drive |
 | `js/visionneuse-image.js` | Visionneuse JPG/PNG : zoom, déplacement, outils d'annotation, raccourcis |
 | `js/formes.js` | Géométrie et validation des annotations (fonctions pures, testées) |
-| `js/annotations.js` | Lecture et écriture de la table `annotations` |
+| `js/panneau-calques.js`, `js/ordre-calques.js` | Panneau des calques ; noms et ordre (fonctions pures, testées) |
+| `js/annotations.js` | Lecture et écriture des tables `calques` et `annotations` |
 | `js/grille.js` | Critères actifs, avancement, texte d'export (fonctions pures, testées) |
 | `js/evaluations.js` | Exercices, notes, commentaire général, critères actifs (Supabase) |
 | `js/panneau-grille.js` | Grille de notation de l'écran Élève |
@@ -27,7 +31,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
 | `scripts/serveur-local.sh` | Site en local, sur ce Mac uniquement |
-| `tests/` | Tests de la livraison, des formes, de l'export et de la vidéo (`node --test tests/*.test.mjs`) |
+| `tests/` | Tests de la livraison, des formes, des calques, de l'export, de la vidéo et de la comparaison (`node --test tests/*.test.mjs`) |
 | `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS)  ; ni clé Google ni identifiant de dossier |
 | `js/supabase.js`, `js/auth.js` | Client Supabase, connexion, garde de page |
 | `supabase/migrations/` | Tables, règles RLS, hook de refus des emails inconnus |
@@ -42,7 +46,7 @@ Seuls les emails présents **et actifs** dans la table `profs`.
 - Côté Supabase, le hook *Before User Created* (`hook_before_user_created`) refuse toute création de compte pour un email hors `profs`, même par appel direct à l'API.
 - Un prof passé à `actif = false` perd immédiatement l'accès aux données (RLS) et est déconnecté à l'ouverture de la page.
 
-Règles d'accès : tout prof actif lit tout. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. Tout prof actif note ou corrige `evaluations` (`prof_id` = dernier correcteur). Chacun ne modifie que ses propres `annotations` et `commentaires_video`.
+Règles d'accès : tout prof actif lit tout. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. Tout prof actif note ou corrige `evaluations` (`prof_id` = dernier correcteur). Chacun ne modifie que ses propres `calques`, `annotations` et `commentaires_video`. Ne montrer à un prof que ses retours est un choix d'affichage : la base laisse tout prof actif lire ceux des autres.
 
 ## Ajouter ou désactiver un prof
 
@@ -114,6 +118,15 @@ Les élèves nomment leurs fichiers chacun à sa façon : l'outil se fie aux **d
 
 Ajouter un mot-clé : `TRIS` dans `js/livraison.js`, puis `node --test tests/*.test.mjs`.
 
+## Écran Élève : deux vues
+
+Boutons en haut, ou touche **T** (inactive pendant la saisie) ; choix gardé d'un élève à l'autre.
+
+- **Exercice** (par défaut) : les seuls fichiers de l'exercice ouvert, en grandes vignettes ; captures repliées dessous.
+- **Tout le rendu** : toute la livraison, dossier par dossier ; les fichiers de l'exercice ressortent, les autres sont atténués.
+
+Un clic ouvre le fichier, sans changer d'exercice ni de grille. Aucun fichier ouvert : les vignettes prennent toute la largeur. Les miniatures Drive expirent au bout de quelques heures : une vignette devenue illisible affiche l'extension ; « Actualiser » renouvelle les liens.
+
 ## Visionneuse et annotations
 
 Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouvre dans la visionneuse vidéo (ci-dessous). Les autres fichiers affichent leurs infos et un bouton « Ouvrir dans Drive ».
@@ -124,7 +137,7 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouv
 | B | Pinceau |
 | A | Flèche |
 | R | Rectangle |
-| T | Texte (clic, saisie, Entrée valide, Échap annule) |
+| X | Texte (clic, saisie, Entrée valide, Échap annule) |
 | E | Gomme (seulement ses propres annotations) |
 | 1 à 6 | Couleur : rouge, orange, jaune, vert, bleu, blanc |
 | F | Ajuster l'image à la zone |
@@ -135,11 +148,19 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouv
 | J / K | Élève suivant / précédent |
 
 - Pendant la saisie d'un texte (et dans tout champ de saisie), aucun raccourci ne se déclenche.
-- L'image n'est jamais modifiée : les annotations sont un calque SVG par-dessus.
+- L'image n'est jamais modifiée : les annotations sont dessinées par-dessus (SVG).
 - Une ligne de `annotations` par forme ; coordonnées relatives à l'image (0..1), épaisseur et taille du texte relatives au plus grand côté : rendu identique quels que soient le zoom et l'écran. Format : `js/formes.js`.
-- Survol d'une forme : nom du prof et date. Légende : nombre d'annotations par prof, case pour masquer celles d'un prof.
+- Survol d'une forme : nom du prof et date.
 - Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ✓ ») ; en cas d'erreur elle est retirée de l'écran.
-- Les annotations des autres profs apparaissent au chargement de l'image ou avec « Actualiser ».
+
+### Calques
+
+En bas à gauche quand une image est ouverte ; le premier de la liste est au-dessus.
+
+- **+ Calque** en crée un ; le premier trait crée « Calque 1 » tout seul. Les dessins vont sur le calque **actif** (un clic pour le choisir).
+- Double-clic : renommer. Glisser : réordonner. Œil : afficher ou masquer. Curseur : opacité du calque actif. × : supprimer, avec ses dessins (confirmation).
+- Un calque appartient à un élève, un fichier, un **exercice** et un **prof** : la même image ouverte dans un autre exercice a d'autres calques.
+- Ceux des autres profs sont groupés par prof, verrouillés, et masqués à chaque ouverture ; l'œil les affiche. Le superviseur les voit d'emblée, sans pouvoir les modifier.
 
 ## Review vidéo
 
@@ -155,10 +176,19 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 
 - **Numéro d'image** : la première est la 0. La cadence et l'instant de chaque image sont **lus dans le fichier** (les élèves livrent en 24, 25 ou 30 i/s) ; à défaut, la cadence de l'exercice (24).
 - Un commentaire garde le numéro de l'image. Pour l'afficher, la vidéo est amenée au milieu de cette image : même résultat sur tous les postes. Après chaque saut, l'outil vérifie l'image affichée (Safari se trompe parfois) et recommence si besoin.
+- Un commentaire appartient à un élève, un fichier, un **exercice** et un **prof**. Chacun ne voit que les siens ; la case « Voir les commentaires des autres profs », décochée à chaque ouverture, montre les autres en lecture seule. Le superviseur voit tout, avec un filtre par prof.
 - Un clic sur un commentaire, ou sur son repère, met en pause et y va. Chacun ne modifie et ne supprime que les siens (RLS).
 - Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Un curseur de note atteint avec Tab les garde.
 - **Lecture progressive** : `<video>` ne sait pas envoyer le jeton Google. Elle lit une adresse du site que `sw-video.js` (service worker) intercepte ; il demande les octets à la page, qui les lit chez Google par morceaux de 2 Mo et les garde en mémoire. Sans service worker : téléchargement complet.
 - .mov, MP4 abîmé ou faux : message et lien Drive.
+
+## Comparaison
+
+« Comparer… » (en haut de l'écran Élève) : deux images, ou deux vidéos, du même élève. Proposés d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu ; un autre fichier déjà ouvert passe devant.
+
+- **Côte à côte** ou **volet** (curseur vertical à glisser, avant à gauche, après à droite) ; **M** bascule, **Échap** quitte, ⇄ inverse.
+- Vidéos : mêmes raccourcis que la review. Elles sont calées sur le **temps** : exactement en pause, à une image près en lecture. Avertissement si les cadences ou les durées diffèrent.
+- **C** commente le fichier « après », à l'image affichée. Pas de dessin en comparaison.
 
 ## Exercices, grille de notation et export
 
@@ -178,7 +208,7 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 | 10 | Animation | aucun (hors Drive) | — | chara + enviro | OBSERVATION, RIG/ANIMATION |
 
 - **Dossiers** : zéro, un ou plusieurs par exercice ; le superviseur les coche dans « Réglages de l'exercice » (Promo), avec les critères actifs. **Aucun dossier = rendu hors Drive** : pas de vignettes, la grille seule ; colonne Livraison « hors Drive ».
-- **Tri** : quand deux exercices partagent un dossier, chacun ne garde que ses fichiers (voir « Fichiers livrés »). Ceux de l'exercice voisin restent dans « Reste de la livraison ».
+- **Tri** : quand deux exercices partagent un dossier, chacun ne garde que ses fichiers (voir « Fichiers livrés »). Ceux de l'exercice voisin restent dans « Tout le rendu ».
 - **Sélecteur d'exercice** en haut de Promo et de l'écran Élève ; choix mémorisé dans le navigateur. Tout suit l'exercice : grille, fichiers mis en avant, colonnes Livraison et Correction, export.
 - **Critères actifs par exercice** : réglés par le superviseur (« Réglages de l'exercice » sur Promo). Même grille de niveaux pour tous.
 - **Non concerné** : un exercice réservé à un département affiche « Non concerné » pour les élèves de l'autre département (grille, Promo). Département vide : l'élève est traité comme concerné.
@@ -191,13 +221,6 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - Clavier sur un curseur sélectionné : ← → (enregistré après une courte pause), Début / Fin, Suppr pour effacer.
 - Commentaire général enregistré automatiquement ; « Tout en Non rendu » (confirmation s'il y a déjà des notes) ; survol du nom d'un critère : dernier correcteur et date.
 - Grille repliable (bouton ou **G**), état mémorisé ; J / K attendent la fin des enregistrements.
-
-**Colonne de gauche**
-
-- En haut, **les rendus de l'exercice** en vignettes (miniatures Drive), puis « Captures (n) » replié.
-- **Reste de la livraison** : tout ce qui n'est pas montré en haut, dossiers repliés ; un clic pour déplier et ouvrir un fichier. Exercice hors Drive : toute la livraison, sous le titre « Livraison ».
-- **Livraison (n)** (en-tête) : ouvre l'arborescence complète (Échap ou clic à côté pour fermer ; aucun raccourci ne s'active derrière).
-- Les miniatures Drive expirent au bout de quelques heures : une vignette devenue illisible affiche l'extension ; « Actualiser » renouvelle les liens.
 
 **Promo et export**
 

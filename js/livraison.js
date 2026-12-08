@@ -93,6 +93,24 @@ export function tousLesFichiers(arbre) {
 }
 
 /**
+ * « Tout le rendu » : les fichiers regroupés par dossier, dans l'ordre de l'arborescence.
+ * @returns {{ groupes: { chemin: string, fichiers: object[] }[], vides: string[] }}
+ */
+export function planche(arbre) {
+  const aplatir = (n) => [n, ...n.dossiers.flatMap(aplatir)];
+  const rang = (chemin) => {
+    const i = ARBORESCENCE.findIndex((d) => dansDossier(chemin, d));
+    return i < 0 ? ARBORESCENCE.length : i; // dossiers imprévus à la fin
+  };
+  const noeuds = aplatir(arbre).sort((a, b) => rang(a.chemin) - rang(b.chemin)
+    || a.chemin.localeCompare(b.chemin, 'fr', { numeric: true }));
+  return {
+    groupes: noeuds.filter((n) => n.fichiers.length).map(({ chemin, fichiers }) => ({ chemin, fichiers })),
+    vides: noeuds.filter((n) => n.chemin && !n.fichiers.length && !n.dossiers.length).map((n) => n.chemin),
+  };
+}
+
+/**
  * Fichiers d'un élève pour un exercice.
  * @param arbre     { fichiers: [{ id, name, chemin, mimeType }], dossiers: [arbre…] }
  * @param exercice  { dossiers: string[], elements?: string[] }

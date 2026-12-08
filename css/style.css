@@ -166,45 +166,29 @@ tr.cliquable a { text-decoration: none; font-weight: 600; }
 .eleve-identite { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
 .eleve-identite h1 { margin: 0; }
 .retour { text-decoration: none; color: var(--texte-doux); }
-.colonnes { display: grid; grid-template-columns: minmax(22rem, 30rem) 1fr; gap: 1.25rem; align-items: start; }
-@media (max-width: 900px) { .colonnes { grid-template-columns: 1fr; } }
 .panneau-gauche, .visionneuse { background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 1rem; }
-.panneau-gauche { max-height: calc(100vh - 9rem); overflow: auto; }
-.panneau-gauche section + section { margin-top: 1.25rem; }
 .visionneuse { min-height: 20rem; position: sticky; top: 1rem; }
-.visionneuse .centre { text-align: center; margin-top: 8rem; }
 h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0.9rem 0 0.3rem; color: var(--texte-doux); }
 
-ul.arbre { list-style: none; margin: 0; padding: 0; }
-
-ul.arbre ul.arbre { padding-left: 1rem; border-left: 1px solid var(--bord); margin-left: 0.3rem; }
-.nom-dossier { font-weight: 600; font-size: 0.9rem; }
-
-button.fichier {
-  display: flex; gap: 0.4rem; align-items: baseline; width: 100%; text-align: left;
-  padding: 0.15rem 0.35rem; font-size: 0.85rem; font-weight: 400;
-  color: var(--texte); background: transparent; border: none; border-radius: 4px; cursor: pointer;
-}
-button.fichier:hover { background: var(--fond); }
-button.fichier.selectionne { background: var(--selection); }
 .nom-fichier { overflow-wrap: anywhere; }
 
 
 /* ---------- Étape 3 : visionneuse d'image ---------- */
 .visionneuse.avec-image {
   display: flex; flex-direction: column; gap: 0.5rem;
-  height: calc(100vh - 8.5rem); padding: 0.75rem;
+  height: calc(100vh - 8.75rem); padding: 0.75rem;
 }
 .vis-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .vis-entete h2 { margin: 0; }
 .vis-corps { flex: 1; min-height: 0; }
 
 .vi { display: flex; flex-direction: column; gap: 0.4rem; height: 100%; }
-.vi-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.vi-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.vi-barre button.secondaire { padding: 0.3rem 0.5rem; font-size: 0.82rem; }
 .vi-groupe { display: flex; gap: 0.25rem; align-items: center; }
 .vi-outil {
-  width: 2.1rem; height: 2.1rem; padding: 0; font-size: 1rem; font-weight: 600;
+  width: 1.95rem; height: 1.95rem; padding: 0; font-size: 1rem; font-weight: 600;
   color: var(--texte); background: transparent; border: 1px solid var(--bord); border-radius: 6px;
 }
 .vi-outil[aria-pressed="true"] { color: var(--fond); background: var(--accent); border-color: var(--accent); }
@@ -215,9 +199,6 @@ button.fichier.selectionne { background: var(--selection); }
 .vi-couleur[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .vi-enregistrement { font-size: 0.85rem; color: var(--texte-doux); margin-left: auto; }
 .vi-enregistrement.erreur { color: var(--erreur-texte); }
-.vi-legende { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; align-items: center; font-size: 0.85rem; }
-.vi-prof { display: inline-flex; align-items: center; gap: 0.2rem; cursor: pointer; }
-
 .vi-scene {
   position: relative; flex: 1; min-height: 12rem; overflow: hidden;
   background: #262321; border-radius: 6px; touch-action: none; user-select: none; outline: none;
@@ -251,23 +232,28 @@ button.fichier.selectionne { background: var(--selection); }
 /* ---------- Étape 4 : grille de notation, export ---------- */
 :root { --nr: #78716c; --triche: #7c2d12; }
 
-/* Écran Élève : 3 colonnes, grille repliable */
+/* Écran Élève : fichiers, visionneuse, grille repliable.
+   Sans fichier ouvert, les vignettes prennent toute la place ; en comparaison, elles s'effacent. */
 .colonnes {
-  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr) minmax(17rem, 21rem);
+  --gauche: 16rem; --grille: 19rem;
+  display: grid; grid-template-columns: var(--gauche) minmax(0, 1fr) var(--grille); gap: 1rem; align-items: start;
 }
-.colonnes.grille-repliee { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr) 2.75rem; }
-@media (min-width: 1700px) {
-  .colonnes { grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr) 23rem; }
-}
+@media (min-width: 1700px) { .colonnes { --gauche: minmax(20rem, 26rem); --grille: 23rem; } }
+.colonnes.grille-repliee { --grille: 2.75rem; }
+.colonnes.sans-fichier, .colonnes.en-comparaison { grid-template-columns: minmax(0, 1fr) var(--grille); }
+.en-comparaison .panneau-gauche { display: none; }
 @media (max-width: 1100px) {
-  .colonnes, .colonnes.grille-repliee { grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr); }
+  .colonnes, .colonnes.grille-repliee { grid-template-columns: var(--gauche) minmax(0, 1fr); }
+  .colonnes.sans-fichier, .colonnes.en-comparaison { grid-template-columns: minmax(0, 1fr); }
   .panneau-grille { grid-column: 1 / -1; }
 }
-@media (max-width: 900px) { .colonnes, .colonnes.grille-repliee { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .colonnes, .colonnes.grille-repliee { grid-template-columns: minmax(0, 1fr); } }
+.panneau-gauche { display: flex; flex-direction: column; max-height: calc(100vh - 8.75rem); padding: 0; overflow: hidden; }
+.fichiers { flex: 1; min-height: 6rem; padding: 0.75rem; overflow: auto; }
 
 .panneau-grille {
   background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 0.75rem;
-  max-height: calc(100vh - 8.5rem); overflow: auto; position: sticky; top: 1rem;
+  max-height: calc(100vh - 8.75rem); overflow: auto; position: sticky; top: 1rem;
 }
 .panneau-grille-tete { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
 .panneau-grille-tete h2 { margin: 0; }
@@ -319,11 +305,6 @@ button.grille-niveau.niveau-triche[aria-pressed="true"] { background: var(--tric
   font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--texte);
   padding: 0.3rem 0.4rem; background: var(--surface); border: 1px solid var(--bord); border-radius: 6px;
 }
-.bouton-livraison {
-  padding: 0.25rem 0.75rem; font-size: 0.875rem; font-weight: 500;
-  color: var(--texte); background: transparent; border: 1px solid var(--bord); border-radius: 999px;
-}
-.bouton-livraison:hover { border-color: var(--texte-doux); }
 .non-concerne { font-style: italic; }
 
 /* Curseur de notation */
@@ -370,10 +351,15 @@ button.grille-effacer:hover { color: var(--erreur-texte); border-color: var(--er
 .grille-non-concerne { padding: 0.9rem; border: 1px dashed var(--bord); border-radius: 6px; font-size: 0.9rem; }
 .grille-non-concerne p { margin: 0.4rem 0 0; }
 
-/* Colonne de gauche : fichiers de l'exercice en vignettes */
+/* Fichiers en vignettes */
 .section-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.5rem; margin-bottom: 0.4rem; }
 .section-tete h2 { margin: 0; }
-.vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.9rem, 1fr)); gap: 0.4rem; }
+.vignettes { --large: 6.2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--large), 1fr)); gap: 0.4rem; }
+#planche .vignettes { --large: 4rem; }
+.sans-fichier #fichiers-exercice .vignettes { --large: 16rem; gap: 0.75rem; }
+.sans-fichier #fichiers-exercice .captures .vignettes { --large: 10rem; }
+.sans-fichier #planche .vignettes { --large: 8.5rem; gap: 0.6rem; }
+@media (min-width: 1700px) { .vignettes { --large: 8.5rem; } #planche .vignettes { --large: 6rem; } }
 .vignette {
   display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: 0.3rem; text-align: left;
   font-weight: 400; color: var(--texte); background: var(--surface); border: 1px solid var(--bord); border-radius: 6px; cursor: pointer;
@@ -381,10 +367,10 @@ button.grille-effacer:hover { color: var(--erreur-texte); border-color: var(--er
 button.vignette:hover { border-color: var(--texte-doux); }
 .vignette.selectionne { outline: 2px solid var(--accent); outline-offset: 1px; }
 .vignette-image {
-  aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden;
+  position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden;
   background: #262321; border-radius: 4px; color: #a8a29e; font-size: 0.75rem;
 }
-.vignette-image img { width: 100%; height: 100%; object-fit: contain; }
+.vignette-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .vignette-ext { font-weight: 700; letter-spacing: 0.06em; }
 .vignette-legende { font-size: 0.72rem; font-weight: 600; line-height: 1.2; }
 .vignette-legende { overflow-wrap: anywhere; }
@@ -394,11 +380,7 @@ button.vignette:hover { border-color: var(--texte-doux); }
 }
 .captures { margin-top: 0.6rem; }
 .captures > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; padding: 0.15rem 0 0.4rem; }
-.section-reste { margin-top: 1.25rem; }
-.dossier-reste > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; padding: 0.15rem 0; }
-.dossier-contenu { padding-left: 0.85rem; margin-left: 0.3rem; border-left: 1px solid var(--bord); }
-
-/* Panneau Livraison */
+/* Fenêtres */
 .dialogue {
   width: min(46rem, 92vw); max-height: 85vh; padding: 1rem 1.25rem;
   color: var(--texte); background: var(--surface); border: 1px solid var(--bord); border-radius: 10px;
@@ -452,3 +434,85 @@ button.vv-aller:hover { background: var(--fond); }
 .vv-texte { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vv-actions { display: flex; gap: 0.2rem; padding-top: 0.2rem; }
 .vv-actions button { padding: 0.1rem 0.4rem; font-size: 0.72rem; font-weight: 500; }
+
+/* ---------- Étape 6 : vues, calques, comparaison ---------- */
+.ecran-eleve .eleve-tete { margin-bottom: 0.75rem; }
+.ecran-eleve h1 { font-size: 1.3rem; }
+.choix-exercice select { max-width: 12rem; }
+.bascule { display: inline-flex; }
+.bascule button {
+  padding: 0.35rem 0.75rem; font-size: 0.875rem; color: var(--texte); background: transparent; border-color: var(--bord); border-radius: 0;
+}
+.bascule button:first-child { border-radius: 6px 0 0 6px; }
+.bascule button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.bascule button[aria-pressed="true"], .vi-groupe button.secondaire[aria-pressed="true"] { color: var(--fond); background: var(--accent); border-color: var(--accent); }
+.vis-actions { display: flex; flex: none; gap: 0.4rem; }
+
+/* Tout le rendu */
+#planche .groupe h3 { text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
+#planche .groupe:first-child h3 { margin-top: 0.2rem; }
+#planche .vignette-legende { font-size: 0.68rem; font-weight: 500; }
+.vignette.de-exercice { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.vignette.attenue { opacity: 0.4; }
+.vignette.attenue:hover, .vignette.attenue:focus-visible, .vignette.attenue.selectionne { opacity: 1; }
+.dossiers-vides { margin: 1rem 0 0; font-size: 0.78rem; }
+
+/* Calques */
+.calques { flex: none; max-height: 40vh; padding: 0.6rem 0.75rem; overflow: auto; border-top: 1px solid var(--bord); font-size: 0.85rem; }
+.calques-tete { display: flex; justify-content: space-between; align-items: center; }
+.calques-tete h2 { margin: 0; }
+.calques-tete button { padding: 0.15rem 0.55rem; font-size: 0.8rem; }
+.calques-opacite { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0; font-size: 0.78rem; font-weight: 400; color: var(--texte-doux); }
+.calques-opacite input { flex: 1; min-width: 0; padding: 0; accent-color: var(--accent); }
+.calque-pourcent { min-width: 3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.calques-vide { margin: 0.2rem 0; font-size: 0.8rem; }
+.calques-liste { list-style: none; margin: 0; padding: 0; }
+.calque, .calques-groupe-tete { display: flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.3rem; border-radius: 4px; }
+.calque.mien { cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+.calque.mien:hover { background: var(--fond); }
+.calque.actif, .calque.actif:hover { background: var(--selection); font-weight: 600; }
+.calque.masque .calque-nom { color: var(--texte-doux); }
+.calque.glisse { outline: 2px solid var(--accent); cursor: grabbing; }
+.calque-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calque-nombre { font-size: 0.75rem; font-weight: 400; }
+.calque-champ { flex: 1; min-width: 0; padding: 0 0.25rem; font-size: 0.85rem; }
+button.calque-oeil, button.calque-supprimer {
+  flex: none; width: 1.5rem; height: 1.5rem; padding: 0; line-height: 1; font-size: 0.85rem; font-weight: 400;
+  color: var(--texte-doux); background: transparent; border: 1px solid transparent; border-radius: 4px;
+}
+button.calque-oeil:hover, button.calque-supprimer:hover { border-color: var(--bord); }
+.calques-groupe { margin-top: 0.4rem; padding-top: 0.3rem; border-top: 1px dashed var(--bord); }
+.calques-groupe .calques-liste { padding-left: 1rem; }
+
+/* Commentaires vidéo : qui voit quoi */
+.filtre-auteurs { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 400; color: var(--texte-doux); }
+.filtre-auteurs input { margin: 0; padding: 0; }
+.filtre-auteurs select { font: inherit; color: var(--texte); background: var(--surface); border: 1px solid var(--bord); border-radius: 4px; }
+.vv-ecran { position: absolute; inset: 0; }
+
+/* Comparaison */
+.cmp-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; flex: none; }
+.cmp-tete button { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
+.cmp-noms { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.85rem; }
+.cmp-nom { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-note { font-size: 0.78rem; color: var(--alerte); }
+.cmp-cadre { position: absolute; inset: 0; background: #000; overflow: hidden; }
+.cmp-scene[data-mode="cote-a-cote"] .cmp-avant { right: calc(50% + 1px); }
+.cmp-scene[data-mode="cote-a-cote"] .cmp-apres { left: calc(50% + 1px); }
+.cmp-scene[data-mode="cote-a-cote"] .cmp-poignee { display: none; }
+.cmp-scene[data-mode="volet"] .cmp-avant { z-index: 1; clip-path: inset(0 calc(100% - var(--volet)) 0 0); }
+.cmp-poignee { position: absolute; z-index: 2; top: 0; bottom: 0; left: var(--volet); width: 1.6rem; margin-left: -0.8rem; cursor: ew-resize; touch-action: none; }
+.cmp-poignee::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: #fff; box-shadow: 0 0 3px #000; }
+.cmp-poignee::after {
+  content: "⇔"; position: absolute; top: 50%; left: 0; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; display: grid; place-items: center;
+  color: #000; background: #fff; border-radius: 50%; box-shadow: 0 0 4px #000; font-size: 0.9rem;
+}
+.cmp-images { cursor: default; }
+#dialogue-comparer { width: min(58rem, 94vw); }
+.cmp-formulaire { display: block; }
+.cmp-paire { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.75rem; align-items: center; }
+.cmp-choix { display: grid; gap: 0.4rem; }
+.cmp-choix select { width: 100%; padding: 0.4rem; font: inherit; font-size: 0.85rem; font-weight: 400; color: var(--texte); background: var(--fond); border: 1px solid var(--bord); border-radius: 6px; }
+.cmp-choix .vignette-image { aspect-ratio: 16 / 9; padding: 0.3rem; text-align: center; overflow-wrap: anywhere; font-weight: 400; }
+.cmp-valider { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 0.75rem; }
+.cmp-valider p { margin: 0; }
