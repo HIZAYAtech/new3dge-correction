@@ -3,23 +3,42 @@
 // ne touche jamais au département.
 //
 // Usage :
-//   set -a; . ./.env.local; set +a          # GOOGLE_API_KEY
-//   node scripts/sync-eleves.mjs > supabase/eleves.local.sql
+//   node scripts/sync-eleves.mjs <id du dossier> <clé JSON du compte de service> > supabase/eleves.local.sql
 //   supabase db query --linked -f supabase/eleves.local.sql
 //
-// Le fichier généré contient les noms des élèves : il est ignoré par git.
+// L'id du dossier est à la fin de son adresse dans le Drive ; il ne doit jamais être commité
+// (dépôt public), pas plus que la clé. Le fichier généré contient les noms des élèves :
+// il est ignoré par git.
 
-const KEY = process.env.GOOGLE_API_KEY;
-const RACINE = process.argv[2] ?? '1PyPVhA3jP1ZW9xXKvC69ok2p7ACV9O2Q';
-// La clé est restreinte par domaine : on se présente comme l'outil.
-const REFERER = 'https://hizayatech.github.io/new3dge-correction/';
+import { createSign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
-if (!KEY) {
-  console.error('GOOGLE_API_KEY manquante (voir .env.local).');
+const [RACINE, FICHIER_CLE] = process.argv.slice(2);
+if (!RACINE || !FICHIER_CLE) {
+  console.error('Usage : node scripts/sync-eleves.mjs <id du dossier> <clé JSON du compte de service>');
   process.exit(1);
 }
 
+/** Jeton Google d'une heure, en lecture seule. */
+async function jeton() {
+  const compte = JSON.parse(readFileSync(FICHIER_CLE, 'utf8'));
+  const b64 = (objet) => Buffer.from(JSON.stringify(objet)).toString('base64url');
+  const maintenant = Math.floor(Date.now() / 1000);
+  const corps = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: compte.client_email, scope: 'https://www.googleapis.com/auth/drive.readonly',
+    aud: 'https://oauth2.googleapis.com/token', iat: maintenant, exp: maintenant + 3600,
+  })}`;
+  const signature = createSign('RSA-SHA256').update(corps).sign(compte.private_key, 'base64url');
+  const reponse = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${corps}.${signature}` }),
+  });
+  if (!reponse.ok) throw new Error(`Google a refusé la clé (${reponse.status})`);
+  return (await reponse.json()).access_token;
+}
+
 async function listerSousDossiers(id) {
+  const headers = { Authorization: `Bearer ${await jeton()}` };
   const dossiers = [];
   let pageToken;
   do {
@@ -29,10 +48,9 @@ async function listerSousDossiers(id) {
       pageSize: '1000',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
-      key: KEY,
     });
     if (pageToken) params.set('pageToken', pageToken);
-    const reponse = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, { headers: { Referer: REFERER } });
+    const reponse = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, { headers });
     const corps = await reponse.json();
     if (!reponse.ok) throw new Error(`Drive ${reponse.status} : ${corps?.error?.message}`);
     dossiers.push(...corps.files);

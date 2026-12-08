@@ -1,10 +1,11 @@
 import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
-import { arbreEleve, heureLecture, estImage, urlVignette } from './drive.js';
+import { arbreEleve, heureLecture, estImage, estVideo, urlVignette } from './drive.js';
 import { vueExercice, statut, tousLesFichiers, sansPrefixe } from './livraison.js';
 import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
+import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
@@ -19,7 +20,7 @@ const extension = (nom) => (nom.includes('.') ? nom.split('.').pop().toUpperCase
 function explication(nom) {
   if (/\.mov$/i.test(nom)) return 'Format .mov non lisible dans le navigateur : demander un MP4.';
   if (/\.exr$/i.test(nom)) return 'Format EXR non affichable : demander un JPG.';
-  if (/\.(mp4|m4v|webm)$/i.test(nom)) return 'La lecture vidéo arrive à l’étape 5 : en attendant, ouvre-la dans le Drive.';
+  if (/\.(avi|mkv)$/i.test(nom)) return 'Format vidéo non lisible dans le navigateur : demander un MP4.';
   return 'Ce type de fichier s’ouvre dans le Drive.';
 }
 
@@ -52,13 +53,13 @@ async function demarrer(prof) {
   let selection = null; // id du fichier affiché au centre
   let arbre = null;
   let fichiers = []; // tous les fichiers de la livraison
-  let visionneuse = null; // visionneuse d'image ouverte
+  let visionneuse = null; // visionneuse ouverte (image ou vidéo)
   let panneau = null; // grille de notation
   const dossiersOuverts = new Set(); // « Reste de la livraison » : dossiers dépliés
 
   // Avant de changer d'élève ou d'exercice : attendre la fin des enregistrements.
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
-  installerNavigation(eleves, eleve, terminerEcritures);
+  installerNavigation(eleves, eleve, terminerEcritures, () => visionneuse?.peutFermer?.() ?? true);
   installerRepli();
   installerDialogue();
 
@@ -84,6 +85,7 @@ async function demarrer(prof) {
   // --- Fichiers -----------------------------------------------------------------
   function selectionner(idFichier) {
     if (idFichier === selection && visionneuse) return; // déjà ouvert
+    if (visionneuse?.peutFermer?.() === false) return; // commentaire vidéo non enregistré
     selection = idFichier;
     for (const el of document.querySelectorAll('[data-fichier]')) {
       el.classList.toggle('selectionne', el.dataset.fichier === idFichier);
@@ -205,14 +207,15 @@ async function demarrer(prof) {
     const zone = $('visionneuse');
     visionneuse?.detruire();
     visionneuse = null;
-    zone.classList.toggle('avec-image', Boolean(f && estImage(f.name)));
+    const lisible = Boolean(f && (estImage(f.name) || estVideo(f.name)));
+    zone.classList.toggle('avec-image', lisible);
     if (!f) {
-      vider(zone, h('p', { class: 'discret centre' }, 'Choisis un fichier à gauche. Les images JPG et PNG s’ouvrent ici.'));
+      vider(zone, h('p', { class: 'discret centre' }, 'Choisis un fichier à gauche. Les images JPG et PNG et les vidéos MP4 s’ouvrent ici.'));
       return;
     }
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
     const ouvrirDrive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'bouton secondaire' }, 'Ouvrir dans Drive');
-    if (estImage(f.name)) {
+    if (lisible) {
       const corps = h('div', { class: 'vis-corps' });
       vider(zone,
         h('div', { class: 'vis-entete' },
@@ -221,7 +224,9 @@ async function demarrer(prof) {
             h('span', { class: 'discret' }, f.chemin || 'racine du dossier')),
           ouvrirDrive),
         corps);
-      visionneuse = ouvrirVisionneuseImage(corps, { prof, eleve, fichier: f });
+      visionneuse = estImage(f.name)
+        ? ouvrirVisionneuseImage(corps, { prof, eleve, fichier: f })
+        : ouvrirVisionneuseVideo(corps, { prof, eleve, fichier: f, cadence: exercice?.cadence });
       return;
     }
 
@@ -248,7 +253,7 @@ async function demarrer(prof) {
       afficherGauche();
       if (selection && !fichiers.some((f) => f.id === selection)) selection = null;
       if (visionneuse && visionneuse.idFichier === selection) {
-        visionneuse.recharger(); // même image : on garde zoom et outil, on relit les annotations
+        visionneuse.recharger(); // même fichier : on relit seulement annotations ou commentaires
       } else {
         afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null);
       }
@@ -296,7 +301,7 @@ function installerRepli() {
 }
 
 /** J / K : élève suivant / précédent, dans l'ordre du filtre choisi sur Promo. */
-function installerNavigation(eleves, eleve, terminerEcritures) {
+function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
   const filtre = filtreCourant();
   let ordre = eleves.filter(filtre.garde);
   if (!ordre.some((e) => e.id === eleve.id)) ordre = eleves;
@@ -306,7 +311,7 @@ function installerNavigation(eleves, eleve, terminerEcritures) {
 
   let enPartance = false;
   const aller = async (cible) => {
-    if (!cible || enPartance) return;
+    if (!cible || enPartance || !peutQuitter()) return;
     enPartance = true;
     $('etat-drive').textContent = 'Enregistrement…';
     await terminerEcritures().catch(() => {});

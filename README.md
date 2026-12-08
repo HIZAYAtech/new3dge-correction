@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 4** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, visionneuse d'image et annotations, notation par curseur, export. Pas encore de vidéo ni de comparaison.
+État : **étape 5** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, visionneuse d'image et annotations, review vidéo et commentaires sur une image précise, notation par curseur, export. Pas encore de comparaison.
 
 ## Structure
 
@@ -12,7 +12,11 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `promo.html`, `js/promo.js` | Promo : liste des élèves, filtre par département, livraison, correction, export |
 | `eleve.html`, `js/eleve.js` | Élève : fichiers de l'exercice, visionneuse, grille, J/K pour naviguer |
 | `js/livraison.js` | **Quels fichiers pour quel exercice** : dossiers, captures, tri des dossiers partagés (fonctions pures, testées) |
-| `js/drive.js` | Lecture du Drive par clé API + cache de session + téléchargement des images |
+| `js/drive.js` | Lecture du Drive (dossiers, images, morceaux de vidéo) + cache de session |
+| `js/acces-drive.js`, `supabase/functions/jeton-drive/` | Jeton Google temporaire, en lecture seule, pour les profs connectés |
+| `js/visionneuse-video.js`, `js/commentaires-video.js` | Review vidéo ; lecture et écriture de `commentaires_video` |
+| `js/mp4.js`, `js/temps-video.js` | Cadence et instant exact de chaque image d'un MP4 (fonctions pures, testées) |
+| `js/octets-video.js`, `js/flux-video.js`, `sw-video.js` | Lecture progressive des vidéos du Drive |
 | `js/visionneuse-image.js` | Visionneuse JPG/PNG : zoom, déplacement, outils d'annotation, raccourcis |
 | `js/formes.js` | Géométrie et validation des annotations (fonctions pures, testées) |
 | `js/annotations.js` | Lecture et écriture de la table `annotations` |
@@ -22,8 +26,9 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/curseur.js` | Curseur de notation à 6 crans (souris, clavier, accessible) |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
-| `tests/` | Tests de la livraison, des formes et de l'export (`node --test tests/*.test.mjs`) |
-| `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS) ; clé Google (publique, restreinte à l'API Drive et à nos domaines) et id du dossier LIVRAISON_VFX1 |
+| `scripts/serveur-local.sh` | Site en local, sur ce Mac uniquement |
+| `tests/` | Tests de la livraison, des formes, de l'export et de la vidéo (`node --test tests/*.test.mjs`) |
+| `js/config.js` | URL Supabase + clé *publishable* (publique, la sécurité repose sur les RLS)  ; ni clé Google ni identifiant de dossier |
 | `js/supabase.js`, `js/auth.js` | Client Supabase, connexion, garde de page |
 | `supabase/migrations/` | Tables, règles RLS, hook de refus des emails inconnus |
 | `supabase/config.toml` | Réglages Auth (URLs de redirection, hook, modèles de mail, SMTP) |
@@ -60,10 +65,11 @@ Alternative sans CLI : coller le contenu de `seed_profs.sql` dans le SQL Editor 
 Les noms des élèves ne sont jamais commités (`supabase/*.local.sql` est dans `.gitignore`).
 
 ```sh
-set -a; . ./.env.local; set +a                         # GOOGLE_API_KEY
-node scripts/sync-eleves.mjs > supabase/eleves.local.sql
+node scripts/sync-eleves.mjs <id du dossier> <clé JSON du compte de service> > supabase/eleves.local.sql
 supabase db query --linked -f supabase/eleves.local.sql
 ```
+
+L'id du dossier est à la fin de son adresse dans le Drive. Il n'est pas dans le code : ce dépôt est public.
 
 Ré-exécutable : ajoute les nouveaux dossiers, met à jour nom et prénom, ne touche pas au département.
 
@@ -78,7 +84,7 @@ Garder ces lignes dans un fichier `supabase/*.local.sql` (ignoré par git). Tant
 
 ### Élève de test
 
-Un élève de test sert à vérifier l'outil sans toucher aux dossiers des élèves : nom `TEST`, département `chara`, dossier Drive personnel partagé par lien (hors LIVRAISON_VFX1, donc ignoré par `sync-eleves.mjs`).
+Un élève de test sert à vérifier l'outil sans toucher aux dossiers des élèves : nom `TEST`, département `chara`, dossier Drive personnel partagé avec le compte de service (hors LIVRAISON_VFX1, donc ignoré par `sync-eleves.mjs`).
 
 **Avant la mise en service (étape 7)**, le retirer :
 
@@ -110,7 +116,7 @@ Ajouter un mot-clé : `TRIS` dans `js/livraison.js`, puis `node --test tests/*.t
 
 ## Visionneuse et annotations
 
-Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres fichiers (vidéos comprises, jusqu'à l'étape 5) affichent leurs infos et un bouton « Ouvrir dans Drive ».
+Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouvre dans la visionneuse vidéo (ci-dessous). Les autres fichiers affichent leurs infos et un bouton « Ouvrir dans Drive ».
 
 | Touche | Action |
 |---|---|
@@ -134,6 +140,25 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres f
 - Survol d'une forme : nom du prof et date. Légende : nombre d'annotations par prof, case pour masquer celles d'un prof.
 - Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ✓ ») ; en cas d'erreur elle est retirée de l'écran.
 - Les annotations des autres profs apparaissent au chargement de l'image ou avec « Actualiser ».
+
+## Review vidéo
+
+Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran Élève.
+
+| Touche | Action |
+|---|---|
+| Espace | Lecture / pause |
+| ← → | Image précédente / suivante |
+| Maj + ← → | Reculer / avancer d'une seconde |
+| L | Boucle |
+| C | Commenter l'image (Entrée enregistre, Maj+Entrée va à la ligne, Échap annule) |
+
+- **Numéro d'image** : la première est la 0. La cadence et l'instant de chaque image sont **lus dans le fichier** (les élèves livrent en 24, 25 ou 30 i/s) ; à défaut, la cadence de l'exercice (24).
+- Un commentaire garde le numéro de l'image. Pour l'afficher, la vidéo est amenée au milieu de cette image : même résultat sur tous les postes. Après chaque saut, l'outil vérifie l'image affichée (Safari se trompe parfois) et recommence si besoin.
+- Un clic sur un commentaire, ou sur son repère, met en pause et y va. Chacun ne modifie et ne supprime que les siens (RLS).
+- Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Un curseur de note atteint avec Tab les garde.
+- **Lecture progressive** : `<video>` ne sait pas envoyer le jeton Google. Elle lit une adresse du site que `sw-video.js` (service worker) intercepte ; il demande les octets à la page, qui les lit chez Google par morceaux de 2 Mo et les garde en mémoire. Sans service worker : téléchargement complet.
+- .mov, MP4 abîmé ou faux : message et lien Drive.
 
 ## Exercices, grille de notation et export
 
@@ -183,9 +208,9 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Les autres f
 ## Lecture du Drive
 
 - LIVRAISON_VFX1 est sur un **Drive partagé** : chaque appel passe `supportsAllDrives=true` et `includeItemsFromAllDrives=true`.
-- Avec une clé API, Drive n'accepte qu'un dossier parent par requête : ~10 requêtes par élève, ~340 pour la promo (≈ 4 s, 24 en parallèle, réessai automatique si Drive limite le débit).
+- **Accès** : un compte de service Google, Lecteur sur LIVRAISON_VFX1 et sur le dossier de test. Sa clé est un secret Supabase ; la fonction `jeton-drive` en tire un jeton **en lecture seule**, valable une heure au plus, et ne le remet qu'à un prof connecté et actif. Le navigateur lit ensuite Google directement : rien ne transite par Supabase. Ni clé API, ni lien public. Un prof désactivé peut garder jusqu'à une heure un jeton déjà reçu.
+- Google bloque les réseaux qui font trop de requêtes : les dossiers demandés ensemble sont lus ensemble (jusqu'à 40 par requête), soit une quinzaine de requêtes pour la promo.
 - Cache de session (`sessionStorage`) partagé par Promo et Élève : changer de page ou d'élève (J/K) ne relit pas le Drive. Le bouton **Actualiser** relit tout (Promo) ou l'élève affiché (Élève). Un nouvel onglet relit le Drive.
-- La clé Google est restreinte par domaine : en local, `http://localhost:8000` doit figurer dans ses restrictions pour que le Drive se lise.
 
 ## Mise en place (une seule fois)
 
@@ -199,6 +224,16 @@ supabase config push                 # Auth : redirections, hook, mails, SMTP
 
 Le mot de passe de la base est dans `.env.local` (non commité). Si Docker n'est pas lancé et que la CLI s'en plaint, préfixer par `DOCKER_CONTEXT=default`.
 
+### Accès au Drive (compte de service)
+
+Clé JSON gardée **hors du dépôt** (`cle.json` ci-dessous). À refaire seulement si on change de clé :
+
+```sh
+umask 077; printf 'GOOGLE_COMPTE_SERVICE=%s\n' "$(base64 -i cle.json | tr -d '\n')" > secret.tmp
+supabase secrets set --env-file secret.tmp; rm secret.tmp
+supabase functions deploy jeton-drive --use-api --no-verify-jwt
+```
+
 ### Mail (SMTP Resend)
 
 Le SMTP par défaut de Supabase n'envoie qu'aux membres de l'équipe du projet. Les mails partent donc par Resend, expéditeur `correction@send.hizaya.io` (domaine `send.hizaya.io`, déjà vérifié dans Resend). La clé Resend n'est jamais commitée : `config.toml` la lit dans la variable `RESEND_SMTP_KEY`.
@@ -211,9 +246,10 @@ supabase config push
 ## Développement local
 
 ```sh
-python3 -m http.server 8000
-# puis http://localhost:8000
+scripts/serveur-local.sh      # puis http://localhost:8000
 ```
+
+Sert une copie des seuls fichiers publics, sur 127.0.0.1. Ne jamais lancer un serveur à la racine du projet : il exposerait `.env.local` au réseau.
 
 `http://localhost:8000/**` est dans les URLs de redirection autorisées.
 

@@ -1,19 +1,20 @@
-// Lecture du Drive LIVRAISON_VFX1 par clé API (lecture seule).
+// Lecture du Drive avec un jeton temporaire en lecture seule (voir acces-drive.js).
 //
 // - Drive PARTAGÉ : chaque appel passe supportsAllDrives et includeItemsFromAllDrives.
-// - Avec une clé API, Drive n'accepte qu'UN dossier parent par requête : l'arbre
-//   d'un élève coûte ~10 requêtes. Elles sont limitées à MAX_PARALLELE en même temps
-//   et réessayées en cas de limite de débit.
+// - Les dossiers demandés au même moment sont lus ensemble (une requête pour 40 dossiers) :
+//   une quinzaine de requêtes pour toute la promo. Google bloque les réseaux qui en font trop.
 // - Cache de session (sessionStorage) partagé par Promo et Élève : on ne relit le
 //   Drive que sur « Actualiser » ou à l'ouverture d'un nouvel onglet.
 
-import { GOOGLE_API_KEY } from './config.js';
+import { DRIVE_API } from './config.js';
+import { jetonDrive } from './acces-drive.js';
 
-const API = 'https://www.googleapis.com/drive/v3/files';
-const CHAMPS = 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink)';
+const CHAMPS = 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink,parents)';
 const TYPE_DOSSIER = 'application/vnd.google-apps.folder';
-const MAX_PARALLELE = 24;
-const CLE_CACHE = 'drive:v2:'; // v2 : avec les liens de vignettes
+const MAX_PARALLELE = 12;
+const DOSSIERS_PAR_REQUETE = 40;
+const ATTENTE_LOT = 15; // ms pendant lesquelles on regroupe les dossiers demandés
+const CLE_CACHE = 'drive:v3:'; // v3 : liens de vignettes obtenus avec le jeton
 
 export class ErreurDrive extends Error {
   constructor(message, statut) {
@@ -40,42 +41,81 @@ async function avecLimite(fn) {
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function requete(params, essai = 0) {
-  const url = `${API}?${new URLSearchParams({
-    ...params,
-    supportsAllDrives: 'true',
-    includeItemsFromAllDrives: 'true',
-    key: GOOGLE_API_KEY,
+/** Appel à l'API Drive : jeton, renouvellement s'il a expiré, réessai si Google limite le débit. */
+async function appeler(chemin, params, entetes = {}) {
+  const url = `${DRIVE_API}${chemin}?${new URLSearchParams({
+    ...params, supportsAllDrives: 'true', includeItemsFromAllDrives: 'true',
   })}`;
-  // Referer complet (et pas seulement l'origine) : la clé est restreinte par domaine.
-  const reponse = await avecLimite(() => fetch(url, { referrerPolicy: 'no-referrer-when-downgrade' }));
-  if (reponse.ok) return reponse.json();
-
-  const corps = await reponse.json().catch(() => ({}));
-  const raison = corps?.error?.errors?.[0]?.reason;
-  const reessayable = reponse.status === 429 || reponse.status >= 500
-    || raison === 'rateLimitExceeded' || raison === 'userRateLimitExceeded';
-  if (reessayable && essai < 4) {
+  let jeton = await jetonDrive();
+  let renouvele = false;
+  for (let essai = 0; ; essai += 1) {
+    let reponse;
+    try {
+      reponse = await avecLimite(() => fetch(url, { headers: { ...entetes, Authorization: `Bearer ${jeton}` } }));
+    } catch {
+      throw new ErreurDrive('Google ne répond pas : connexion coupée, ou réseau bloqué quelques heures par Google', 0);
+    }
+    if (reponse.ok) return reponse;
+    if (reponse.status === 401 && !renouvele) {
+      renouvele = true;
+      jeton = await jetonDrive({ perime: jeton });
+      continue;
+    }
+    const corps = await reponse.json().catch(() => ({}));
+    const raison = corps?.error?.errors?.[0]?.reason;
+    const reessayable = reponse.status === 429 || reponse.status >= 500
+      || raison === 'rateLimitExceeded' || raison === 'userRateLimitExceeded';
+    if (!reessayable || essai >= 4) {
+      throw new ErreurDrive(corps?.error?.message || `Drive : erreur ${reponse.status}`, reponse.status);
+    }
     await pause(400 * 2 ** essai + Math.random() * 300);
-    return requete(params, essai + 1);
   }
-  throw new ErreurDrive(corps?.error?.message || `Drive : erreur ${reponse.status}`, reponse.status);
 }
 
-/** Contenu direct d'un dossier (toutes les pages). */
-export async function listerDossier(idDossier) {
+// --- Contenu des dossiers ----------------------------------------------------
+async function lireDossiers(ids) {
   const elements = [];
   let pageToken;
   do {
-    const page = await requete({
-      q: `'${idDossier}' in parents and trashed=false`,
+    const reponse = await appeler('', {
+      q: `(${ids.map((id) => `'${id}' in parents`).join(' or ')}) and trashed=false`,
       fields: CHAMPS,
       pageSize: '1000',
       ...(pageToken ? { pageToken } : {}),
     });
+    const page = await reponse.json();
     elements.push(...(page.files ?? []));
     pageToken = page.nextPageToken;
   } while (pageToken);
+  return elements;
+}
+
+let lot = null; // dossiers demandés, en attente d'être lus ensemble
+
+async function traiterLot(demandes) {
+  try {
+    const elements = await lireDossiers([...new Set(demandes.map((d) => d.id))]);
+    for (const { id, ok } of demandes) ok(elements.filter((e) => e.parents?.includes(id)));
+  } catch (err) {
+    // Un dossier introuvable ne doit pas emporter les autres : on les relit un par un.
+    if (demandes.length > 1 && err.statut === 404) for (const d of demandes) traiterLot([d]);
+    else for (const { ko } of demandes) ko(err);
+  }
+}
+
+/** Contenu direct d'un dossier. */
+export async function listerDossier(idDossier) {
+  const elements = await new Promise((ok, ko) => {
+    if (!lot) {
+      lot = [];
+      setTimeout(() => {
+        const demandes = lot;
+        lot = null;
+        for (let i = 0; i < demandes.length; i += DOSSIERS_PAR_REQUETE) traiterLot(demandes.slice(i, i + DOSSIERS_PAR_REQUETE));
+      }, ATTENTE_LOT);
+    }
+    lot.push({ id: idDossier, ok, ko });
+  });
   return elements.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
 }
 
@@ -138,17 +178,7 @@ const IMAGES_EN_MEMOIRE = 8;
 const images = new Map(); // id → Promise<string> (URL blob)
 
 async function telechargerImage(idFichier) {
-  const url = `${API}/${idFichier}?${new URLSearchParams({
-    alt: 'media',
-    supportsAllDrives: 'true',
-    includeItemsFromAllDrives: 'true',
-    key: GOOGLE_API_KEY,
-  })}`;
-  const reponse = await avecLimite(() => fetch(url, { referrerPolicy: 'no-referrer-when-downgrade' }));
-  if (!reponse.ok) {
-    const corps = await reponse.json().catch(() => ({}));
-    throw new ErreurDrive(corps?.error?.message || `Drive : erreur ${reponse.status}`, reponse.status);
-  }
+  const reponse = await appeler(`/${idFichier}`, { alt: 'media' });
   return URL.createObjectURL(await reponse.blob());
 }
 
@@ -171,7 +201,15 @@ export function urlImage(idFichier) {
   return promesse;
 }
 
+/** Octets `debut` à `fin` (compris) d'un fichier. */
+export async function lirePlage(idFichier, debut, fin) {
+  const reponse = await appeler(`/${idFichier}`, { alt: 'media' }, { Range: `bytes=${debut}-${fin}` });
+  const octets = new Uint8Array(await reponse.arrayBuffer());
+  return reponse.status === 206 ? octets : octets.slice(debut, fin + 1);
+}
+
 export const estImage = (nomFichier) => /\.(jpe?g|png)$/i.test(nomFichier);
+export const estVideo = (nomFichier) => /\.(mp4|m4v|webm)$/i.test(nomFichier);
 
 /**
  * Vignette Drive (≈ 320 px). Ces liens expirent au bout de quelques heures :

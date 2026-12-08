@@ -61,6 +61,7 @@ export async function exigerProf() {
     .maybeSingle();
 
   if (error || !prof) {
+    oublierDrive();
     await supabase.auth.signOut();
     window.location.replace('index.html?motif=refus');
     return null;
@@ -68,7 +69,13 @@ export async function exigerProf() {
   return prof;
 }
 
+/** Efface de l'onglet le jeton Google et la liste des fichiers. */
+function oublierDrive() {
+  for (const cle of Object.keys(sessionStorage)) if (cle.startsWith('drive:')) sessionStorage.removeItem(cle);
+}
+
 export async function deconnecter() {
+  oublierDrive();
   await supabase.auth.signOut();
   window.location.replace('index.html');
 }
