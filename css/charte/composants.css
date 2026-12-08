@@ -490,3 +490,103 @@ body { margin: 0; font-family: var(--font-sans); background: var(--surface); col
 .hz-scale-bar:hover i { height: 6px; }
 .hz-scale-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { .hz-scale-bar i, .hz-scale-word { transition: none; } }
+
+/* ───────────────────────── Formes, gouttes et surfaces flottantes ─────────────────────────
+   Le verre a été essayé sur les panneaux, les barres et le lecteur, puis retiré : sur ces
+   surfaces, il alourdit et date l'interface. On garde :
+   1. Formes concentriques : tout ce qu'on presse est une capsule ; un champ a 12 px ;
+      un menu 20 px ; une feuille 28 px.
+   2. Les contrôles ont une goutte : pleine au repos, elle devient du verre le temps
+      d'un geste, courbe ce qu'il y a dessous, puis revient pleine en rebondissant.
+   3. Ce qui flotte sur une image (.hz-glass) est translucide : environ 72 % d'opacité et
+      un flou, sans reflet, sans bord, sans biseau.
+   Tout le reste (barre latérale, inspecteur, barre d'outils, menus, toasts, feuilles)
+   suit le socle : surfaces pleines, filets d'un seul côté, aucun cadre. */
+:root { --spring: cubic-bezier(.3, 1.4, .5, 1); --spring-soft: cubic-bezier(.3, 1.2, .5, 1); }
+
+/* Surface flottante translucide : un peu de l'image passe à travers, floutée.
+   Pas de reflet, pas de bord clair, pas de biseau : seulement la transparence et le flou. */
+.hz-glass { position: relative; border: 0; background: var(--surface-float); color: var(--ink);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+.hz-glass.is-capsule { border-radius: var(--radius-pill); }
+.hz-glass.is-panel { border-radius: var(--radius-float); }
+.hz-glass.is-button { cursor: pointer; transition: background-color var(--duration-1) var(--ease-out), transform 320ms var(--spring); }
+.hz-glass.is-button:hover { background: var(--surface-float-hover); }
+.hz-glass.is-button:active { transform: scale(0.94); transition-duration: var(--duration-1); }
+.hz-glass .hz-iconbtn { background: transparent; }
+.hz-glass .hz-iconbtn:hover { background: var(--fill-hover); }
+
+/* ── Formes : tout ce qu'on presse est une capsule ── */
+.hz-btn, .hz-iconbtn, .hz-stepper, .hz-stepper-btn, .hz-tag, .hz-badge, .hz-bulk, .hz-toast, .hz-progress-track, .hz-progress-bar { border-radius: var(--radius-pill); }
+.hz-btn { padding: 0 var(--space-4); }
+.hz-btn.hz-btn-sm { padding: 0 var(--space-3); }
+.hz-btn, .hz-iconbtn { transition: background-color var(--duration-1) var(--ease-out), opacity var(--duration-1) var(--ease-out), transform 320ms var(--spring); }
+.hz-btn:active, .hz-iconbtn:active, .hz-btn.is-active { transform: scale(.94); transition-duration: var(--duration-1); }
+.hz-input-wrap { border-radius: var(--radius-field); }
+.hz-check-box { border-radius: 6px; }
+.hz-nav-item, .hz-menu-pop .hz-menu-item { border-radius: var(--radius-field); }
+.hz-menu-pop { border-radius: var(--radius-float); padding: var(--space-2); }
+.hz-confirm { border-radius: var(--radius-sheet); }
+
+/* ── La goutte : recette commune ── */
+.hz-switch-knob, .hz-range-drop, .hz-seg-drop { will-change: transform; }
+.hz-liquid, .hz-switch-knob.is-liquid, .hz-range-drop.is-liquid, .hz-seg-drop.is-liquid,
+.hz-switch:active .hz-switch-knob, .hz-switch-row.is-active .hz-switch-knob, .hz-slider.is-active .hz-range-drop {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(255, 255, 255, 0.5),
+    inset 0 0 8px rgba(255, 255, 255, 0.28), inset 0 -6px 10px -6px rgba(0, 0, 0, 0.16), 0 8px 20px -6px rgba(0, 0, 0, 0.3);
+  backdrop-filter: saturate(115%) brightness(1.05) var(--hz-lens,);
+}
+
+/* Jamais une goutte sur une goutte : deux gouttes ne se superposent pas, et une goutte n'est jamais posée dans une autre. */
+
+/* Interrupteur : la goutte glisse, s'étire quand on la tient */
+.hz-switch { width: 46px; height: 26px; border-radius: 13px; background: var(--fill-hover); transition: background-color var(--duration-2) var(--ease-out); }
+.hz-switch::after { display: none; }
+.hz-switch[aria-checked="true"] { background: var(--accent); }
+.hz-switch:hover, .hz-switch-row.is-hover .hz-switch { background: var(--line-control); }
+.hz-switch[aria-checked="true"]:hover, .hz-switch-row.is-hover .hz-switch[aria-checked="true"] { background: var(--accent); filter: brightness(1.06); }
+.hz-switch-knob { position: absolute; top: 3px; left: 3px; width: 28px; height: 20px; border-radius: 10px; background: var(--drop);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 3px 8px -2px rgba(0, 0, 0, 0.18);
+  transition: transform 360ms var(--spring), width 360ms var(--spring), background-color 90ms linear, box-shadow 90ms linear; }
+.hz-switch[aria-checked="true"] .hz-switch-knob { transform: translateX(12px); }
+.hz-switch:active .hz-switch-knob, .hz-switch-row.is-active .hz-switch-knob { width: 32px; transform: scale(1.3); }
+.hz-switch[aria-checked="true"]:active .hz-switch-knob, .hz-switch-row.is-active .hz-switch[aria-checked="true"] .hz-switch-knob { transform: translateX(8px) scale(1.3); }
+.hz-switch:disabled .hz-switch-knob { box-shadow: none; }
+
+/* Curseur : une poignée-goutte posée sur la piste */
+.hz-range-wrap { position: relative; height: 28px; display: flex; align-items: center; }
+.hz-range { height: 28px; }
+.hz-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; }
+.hz-range::-moz-range-track { height: 6px; border-radius: 3px; }
+.hz-range::-moz-range-progress { height: 6px; border-radius: 3px; }
+.hz-range::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -11px; background: transparent; box-shadow: none; opacity: 0; transform: none !important; }
+.hz-range::-moz-range-thumb { width: 28px; height: 28px; background: transparent; box-shadow: none; opacity: 0; }
+.hz-range-drop { position: absolute; top: 50%; left: calc(14px + (100% - 28px) * var(--p, .5)); width: 30px; height: 20px; border-radius: 10px; pointer-events: none;
+  background: var(--drop); transform: translate(-50%, -50%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 3px 8px -2px rgba(0, 0, 0, 0.18);
+  transition: transform 360ms var(--spring), background-color 90ms linear, box-shadow 90ms linear; }
+.hz-range:hover + .hz-range-drop, .hz-slider.is-hover .hz-range-drop { transform: translate(-50%, -50%) scale(1.08); }
+.hz-range-wrap.is-dragging .hz-range-drop, .hz-slider.is-active .hz-range-drop {
+  transform: translate(-50%, -50%) scale(calc(1.6 * var(--sx, 1)), calc(1.5 * var(--sy, 1)));
+  transition: transform 220ms var(--spring), background-color 90ms linear, box-shadow 90ms linear; }
+.hz-range:focus-visible + .hz-range-drop, .hz-slider.is-focus .hz-range-drop { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus); }
+.hz-range:disabled + .hz-range-drop { opacity: .4; box-shadow: none; }
+
+/* Sélecteur segmenté : la goutte glisse d'une option à l'autre */
+.hz-seg { position: relative; isolation: isolate; background: var(--fill); border-radius: var(--radius-pill); padding: 3px; gap: 0; }
+.hz-seg button { position: relative; z-index: 1; border-radius: var(--radius-pill); padding: 6px var(--space-4); font-size: 13px; line-height: 18px; }
+.hz-seg-sm button { padding: 4px var(--space-3); }
+.hz-seg button[aria-pressed="true"] { background: transparent; color: var(--ink); }
+.hz-seg-drop { position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0; border-radius: var(--radius-pill); background: var(--seg-drop); opacity: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px -4px rgba(0, 0, 0, 0.16); }
+.hz-seg-drop.is-ready { opacity: 1; transition: background-color 90ms linear, box-shadow 90ms linear; }
+
+@media (prefers-reduced-transparency: reduce) {
+  .hz-glass { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hz-liquid, .hz-switch-knob.is-liquid, .hz-range-drop.is-liquid, .hz-seg-drop.is-liquid, .hz-switch:active .hz-switch-knob { background: var(--drop); backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hz-glass.is-button, .hz-glass.is-button:hover, .hz-glass.is-button:active { transform: none; }
+  .hz-switch-knob, .hz-range-drop, .hz-seg-drop.is-ready { transition: none; }
+}

@@ -8,29 +8,10 @@ import { supabase } from './supabase.js';
 import { listerExercices } from './evaluations.js';
 import { nomProf, estSuperviseur } from './droits.js';
 import { h, vider, messageChargement } from './dom.js';
+import { svg, boutonIcone, segmente, messages } from './charte.js';
 
-const DUREE_AVIS = 6000;
 const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const $ = (id) => document.getElementById(id);
-
-const TRACES = {
-  fermer: ['M6 6l12 12', 'M18 6L6 18'],
-  annuler: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
-};
-function svg(attributs, traces) {
-  const creer = (nom, props) => {
-    const el = document.createElementNS('http://www.w3.org/2000/svg', nom);
-    for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);
-    return el;
-  };
-  const el = creer('svg', attributs);
-  el.append(...traces.map((d) => creer('path', { d })));
-  return el;
-}
-const icone = (nom, taille = 18) => svg({
-  class: 'hz-icon', width: taille, height: taille, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-  'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
-}, TRACES[nom]);
 
 function dateConnexion(iso) {
   if (!iso) return 'jamais';
@@ -79,21 +60,8 @@ async function demarrer() {
   }
   const trouver = (id) => profs.find((p) => p.id === id);
 
-  // --- Confirmations -------------------------------------------------------------
-  let minuterie = null;
-  function fermerAvis() {
-    clearTimeout(minuterie);
-    vider($('avis'));
-  }
-  function annoncer(message, action = null) {
-    fermerAvis();
-    $('avis').append(h('div', { class: 'hz-toast' },
-      h('span', { class: 'hz-toast-msg' }, message),
-      action ? h('button', { type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm', onclick: () => { fermerAvis(); action.faire(); } },
-        action.icone === false ? null : icone('annuler', 16), action.libelle ?? 'Annuler') : null,
-      h('button', { type: 'button', class: 'hz-iconbtn', 'aria-label': 'Fermer', title: 'Fermer', onclick: fermerAvis }, icone('fermer'))));
-    minuterie = setTimeout(fermerAvis, DUREE_AVIS);
-  }
+  const { annoncer } = messages($('avis'));
+  const alerter = (message) => annoncer(message, null, 'alerte');
 
   // --- Liste -----------------------------------------------------------------------
   function ligne(p) {
@@ -196,10 +164,11 @@ async function demarrer() {
     const erreurGenerale = h('div', { class: 'hz-field-msg is-error', role: 'alert' });
 
     // Rôle
-    const roles = [['prof', 'Prof'], ['superviseur', 'Superviseur']].map(([code, libelle]) => h('button', {
-      type: 'button', 'data-role': code, disabled: soi || p?.compte_test,
-      onclick: () => { f.saisie.role = code; maj(); },
-    }, libelle));
+    const roles = segmente({
+      libelle: 'Rôle', desactive: soi || p?.compte_test, valeur: f.saisie.role,
+      options: [{ id: 'prof', libelle: 'Prof' }, { id: 'superviseur', libelle: 'Superviseur' }],
+      surChoix: (code) => { f.saisie.role = code; roles.definir(code); maj(); },
+    });
     const aideExercices = h('div', { class: 'hz-field-msg' });
 
     // Exercices
@@ -228,7 +197,6 @@ async function demarrer() {
     const emailChange = () => p && f.saisie.email.trim().toLowerCase() !== p.email;
 
     function maj() {
-      for (const b of roles) b.setAttribute('aria-pressed', String(b.dataset.role === f.saisie.role));
       aideExercices.textContent = f.saisie.role === 'superviseur'
         ? 'Un superviseur note tous les exercices ; ceux-ci s’ouvrent en premier.'
         : 'Les seuls que ce prof peut noter ; ils s’ouvrent en premier.';
@@ -284,7 +252,7 @@ async function demarrer() {
         await ecrire(valeurs);
         if (fiche?.id === id) { montrerFiche(id); afficherListe(); }
         annoncer('Fiche remise comme avant');
-      } catch (error) { annoncer(enClair(error)); }
+      } catch (error) { alerter(enClair(error)); }
     }
 
     // Accès
@@ -295,7 +263,7 @@ async function demarrer() {
       const { ok, message } = await envoyerLien(cible.email);
       noteLien.textContent = ok ? '' : message;
       noteLien.classList.toggle('is-error', !ok);
-      annoncer(ok ? `Lien envoyé à ${cible.email}` : message);
+      if (ok) annoncer(`Lien envoyé à ${cible.email}`); else alerter(message);
       maj();
     }
     function lien() { return envoyer(p); }
@@ -303,7 +271,7 @@ async function demarrer() {
     async function changerActif(actif) {
       const { data, error } = await supabase.from('profs').update({ actif }).eq('id', id).select('id');
       const refus = error ? enClair(error) : data.length ? null : 'Réservé au superviseur.';
-      if (refus) { annoncer(refus); return; }
+      if (refus) { alerter(refus); return; }
       await rafraichir().catch(() => {});
       if (fiche?.id === id) montrerFiche(id, fiche.estModifiee() ? fiche.saisie : null);
       annoncer(`Compte de ${nomProf(p)} ${actif ? 'réactivé' : 'désactivé'}`, { faire: () => changerActif(!actif) });
@@ -321,13 +289,13 @@ async function demarrer() {
     const titre = h('h2', { id: 'fiche-titre', tabindex: '-1' }, p ? nomProf(p) : 'Nouveau prof');
     vider($('fiche'),
       h('div', { class: 'fiche-tete' }, titre,
-        h('button', { type: 'button', class: 'hz-iconbtn', 'aria-label': 'Fermer la fiche', title: 'Fermer la fiche (Échap)', onclick: fermerFiche }, icone('fermer'))),
+        boutonIcone('fermer', 'Fermer la fiche (Échap)', fermerFiche)),
       h('form', { class: 'fiche-form', novalidate: true, onsubmit: soumettre },
         h('div', { class: 'fiche-identite' }, champs.prenom.element, champs.nom.element),
         champs.email.element,
         h('div', { class: 'hz-field' },
           h('span', { class: 'hz-field-label' }, 'Rôle'),
-          h('div', { class: 'hz-seg', role: 'group', 'aria-label': 'Rôle' }, roles)),
+          roles.element),
         h('div', { class: 'hz-field' },
           h('span', { class: 'hz-field-label' }, 'Exercices assignés'),
           aideExercices,
@@ -350,7 +318,7 @@ async function demarrer() {
   document.addEventListener('avant-rechargement', (ev) => {
     if (!fiche?.occupee && !fiche?.estModifiee()) return;
     ev.preventDefault();
-    annoncer('Enregistre ou ferme la fiche avant de recharger');
+    alerter('Enregistre ou ferme la fiche avant de recharger');
   });
 
   afficherListe();

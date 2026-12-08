@@ -1,0 +1,53 @@
+/* Écrans passés à la charte Hizaya : la couleur des outils New3dge et ce qu'ils partagent.
+   Après css/charte/ (copie telle quelle de la charte, à ne pas modifier). */
+
+/* Accent : framboise du logo New3dge. Éclairci en sombre, où il serait illisible. */
+html:root:root {
+  color-scheme: light dark;
+  --accent: #77123d;
+  --accent-ink: #77123d;
+  --accent-wash: rgba(0, 0, 0, 0.05);
+  --on-accent: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  html:root:root {
+    --accent: #b83f6b;
+    --accent-ink: #e090a6;
+    --accent-wash: rgba(255, 255, 255, 0.06);
+  }
+}
+/* Ce qui flotte sur une image est sombre quel que soit le thème. */
+html [data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #b83f6b;
+  --accent-ink: #e090a6;
+  --accent-wash: rgba(255, 255, 255, 0.06);
+  --on-accent: #ffffff;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.erreur { color: var(--danger); }
+
+/* Messages (js/charte.js), en bas de l'écran */
+.avis { position: fixed; left: var(--space-6); right: var(--space-6); bottom: var(--space-6); z-index: 40; display: flex; justify-content: center; pointer-events: none; }
+.avis .hz-toast { pointer-events: auto; padding-block: var(--space-1); }
+.avis .hz-toast-icon { flex: none; }
+
+/* Confirmation (js/charte.js) : fenêtre du navigateur, donc au-dessus de tout et sans raccourcis derrière */
+dialog.hz-confirm-scrim { position: fixed; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: var(--ink); }
+dialog.hz-confirm-scrim:not([open]) { display: none; }
+dialog.hz-confirm-scrim::backdrop { background: none; }
+
+/* Nouvelle version du site (js/version.js) */
+.bandeau-version {
+  position: fixed; top: var(--space-2); left: 50%; transform: translateX(-50%); z-index: 50; white-space: nowrap;
+  display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2) 0 var(--space-4);
+  color: var(--on-ink); background: var(--ink); border-radius: var(--radius-pill);
+}
+.bandeau-version button { font: inherit; font-size: 13px; font-weight: 500; height: 28px; padding: 0 var(--space-3); color: inherit; background: transparent; border: 0; border-radius: var(--radius-pill); cursor: pointer; }
+.bandeau-version button:hover { background: var(--ink-hover); }
+.bandeau-version button:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+
+/* Titre d'un groupe dans un menu */
+.hz-menu-titre { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 13px; line-height: 18px; color: var(--on-ink-2); }
