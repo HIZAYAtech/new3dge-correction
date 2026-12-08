@@ -14,7 +14,7 @@
 
 /* Tableau : les noms s'alignent sur le titre, le survol déborde d'autant */
 .tableau { margin-inline: calc(-1 * var(--space-3)); }
-.tableau a { color: inherit; text-decoration: none; font-weight: 500; border-radius: 2px; }
+.tableau a { color: inherit; text-decoration: none; border-radius: 2px; }
 .tableau a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tableau .erreur { font-size: 13px; }
 th[data-colonne="livraison"] { width: 184px; }
