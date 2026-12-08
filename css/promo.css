@@ -14,6 +14,7 @@
 
 /* Tableau : les noms s'alignent sur le titre, le survol déborde d'autant */
 .tableau { margin-inline: calc(-1 * var(--space-3)); }
+.tableau td { border-bottom: 0; } /* pas de filet entre les élèves : le survol suffit */
 .tableau a { color: inherit; text-decoration: none; border-radius: 2px; }
 .tableau a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tableau .erreur { font-size: 13px; }
