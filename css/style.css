@@ -249,7 +249,8 @@ h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; margi
 }
 @media (max-width: 900px) { .colonnes, .colonnes.grille-repliee { grid-template-columns: minmax(0, 1fr); } }
 .panneau-gauche { display: flex; flex-direction: column; max-height: calc(100vh - 8.75rem); padding: 0; overflow: hidden; }
-.fichiers { flex: 1; min-height: 6rem; padding: 0.75rem; overflow: auto; }
+/* Défilement compensé par liste-fichiers.js ; place de l'ascenseur réservée : rien ne bouge. */
+.fichiers { flex: 1; min-height: 6rem; padding: 0.75rem; overflow: auto; overflow-anchor: none; scrollbar-gutter: stable; }
 
 .panneau-grille {
   background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; padding: 0.75rem;
@@ -516,3 +517,22 @@ button.calque-oeil:hover, button.calque-supprimer:hover { border-color: var(--bo
 .cmp-choix .vignette-image { aspect-ratio: 16 / 9; padding: 0.3rem; text-align: center; overflow-wrap: anywhere; font-weight: 400; }
 .cmp-valider { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 0.75rem; }
 .cmp-valider p { margin: 0; }
+
+/* Nouveaux dépôts */
+#fichiers-exercice [data-liste]:has(.vignette) > [data-vide] { display: none; }
+.vignette-nouveau {
+  position: absolute; top: 4px; left: 4px; padding: 0 6px; font-size: 0.75rem; font-weight: 500; line-height: 1.35;
+  color: var(--fond); background: var(--texte); border-radius: 4px;
+}
+.vignette.retiree { opacity: 0.3; cursor: default; }
+
+/* Nouvelle version du site : flotte au milieu de la barre du haut, ne déplace rien */
+.bandeau-version {
+  position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 12px;
+  font-size: 0.8125rem; color: var(--fond); background: var(--texte); border-radius: 6px;
+}
+.bandeau-version button {
+  min-height: 32px; padding: 0 12px; font-size: 0.8125rem; font-weight: 500;
+  color: var(--texte); background: var(--fond); border: none; border-radius: 4px;
+}

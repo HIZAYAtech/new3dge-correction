@@ -23,6 +23,9 @@ export const niveauParCode = (grille, code) => grille.niveaux.find((n) => n.code
 /** Convention : un élève de test a le nom « TEST » (exclu de l'export). */
 export const estEleveTest = (eleve) => eleve.nom === 'TEST';
 
+/** Notes sans celles du compte prof de test (ignorées par Promo et par l'export). */
+export const sansCompteTest = (evaluations) => evaluations.filter((ev) => !ev.prof?.compte_test);
+
 /** Tri NOM puis Prénom, ordre alphabétique français (celui du fichier d'évaluation). */
 export function trierEleves(eleves) {
   const cmp = (a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' });

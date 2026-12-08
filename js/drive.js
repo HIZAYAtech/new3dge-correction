@@ -210,6 +210,12 @@ export function urlImage(idFichier) {
   return promesse;
 }
 
+/** Fichier remplacé sur le Drive : sa copie en mémoire ne vaut plus. */
+export function oublierImage(idFichier) {
+  images.get(idFichier)?.then((url) => URL.revokeObjectURL(url)).catch(() => {});
+  images.delete(idFichier);
+}
+
 /** Octets `debut` à `fin` (compris) d'un fichier. */
 export async function lirePlage(idFichier, debut, fin) {
   const reponse = await appeler(`/${idFichier}`, { alt: 'media' }, { Range: `bytes=${debut}-${fin}` });

@@ -10,7 +10,9 @@ const lecteurs = new Map(); // id → lecteur, du plus ancien au plus récent
 
 /** Lecteur d'octets d'un fichier du Drive (le même tant qu'il reste en mémoire). */
 export function octetsVideo(fichier) {
-  const lecteur = lecteurs.get(fichier.id) ?? creer(fichier.id, Number(fichier.size) || 0);
+  const taille = Number(fichier.size) || 0;
+  let lecteur = lecteurs.get(fichier.id);
+  if (lecteur?.taille !== taille) lecteur = creer(fichier.id, taille); // jamais lue, ou remplacée sur le Drive
   lecteurs.delete(fichier.id);
   lecteurs.set(fichier.id, lecteur);
   while (lecteurs.size > FICHIERS_EN_MEMOIRE) lecteurs.delete(lecteurs.keys().next().value);

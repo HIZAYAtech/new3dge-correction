@@ -1,0 +1,6 @@
+#!/bin/sh
+# Chaque mise en ligne porte sa version : voir scripts/versionner.mjs.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+node scripts/versionner.mjs
+git add index.html promo.html eleve.html version.json

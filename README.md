@@ -13,6 +13,8 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `eleve.html`, `js/eleve.js` | Élève : fichiers de l'exercice, visionneuse, grille, J/K pour naviguer |
 | `js/livraison.js` | **Quels fichiers pour quel exercice** : dossiers, captures, tri des dossiers partagés (fonctions pures, testées) |
 | `js/drive.js` | Lecture du Drive (dossiers, images, morceaux de vidéo) + cache de session |
+| `js/liste-fichiers.js`, `js/periodique.js` | Nouveaux dépôts ajoutés sans saut d'affichage ; tâches de fond toutes les 3 minutes |
+| `js/version.js`, `scripts/versionner.mjs`, `version.json` | Nouvelle version du site : adresses versionnées, bandeau « Recharger » |
 | `js/vignettes.js` | Vignettes : lien expiré redemandé automatiquement, puis repli sur l'extension |
 | `js/acces-drive.js`, `supabase/functions/jeton-drive/` | Jeton Google temporaire, en lecture seule, pour les profs connectés |
 | `js/lecteur-video.js`, `js/panneau-video.js` | Lecture image par image ; commandes, raccourcis et commentaires |
@@ -234,7 +236,18 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - LIVRAISON_VFX1 est sur un **Drive partagé** : chaque appel passe `supportsAllDrives=true` et `includeItemsFromAllDrives=true`.
 - **Accès** : un compte de service Google, Lecteur sur LIVRAISON_VFX1 et sur le dossier de test. Sa clé est un secret Supabase ; la fonction `jeton-drive` en tire un jeton **en lecture seule**, valable une heure au plus, et ne le remet qu'à un prof connecté et actif. Le navigateur lit ensuite Google directement : rien ne transite par Supabase. Ni clé API, ni lien public. Un prof désactivé peut garder jusqu'à une heure un jeton déjà reçu.
 - Google bloque les réseaux qui font trop de requêtes : les dossiers demandés ensemble sont lus ensemble (jusqu'à 40 par requête), soit une quinzaine de requêtes pour la promo.
-- Cache de session (`sessionStorage`) partagé par Promo et Élève : changer de page ou d'élève (J/K) ne relit pas le Drive. Le bouton **Actualiser** relit tout (Promo) ou l'élève affiché (Élève). Un nouvel onglet relit le Drive ; une lecture de plus de 30 minutes aussi, pour ne jamais garder de lien de miniature expiré.
+- **Nouveaux dépôts** : le Drive est relu en arrière-plan toutes les 3 minutes (Promo et Élève) et à chaque ouverture d'élève. Les nouveaux fichiers s'ajoutent au bout de leur dossier, marqués « Nouveau » ; rien ne bouge sous la souris (au besoin ils attendent qu'elle s'écarte) et la visionneuse n'est pas touchée. Un fichier retiré du Drive reste grisé à sa place jusqu'au prochain affichage.
+- Cache de session (`sessionStorage`) partagé par Promo et Élève : changer de page ou d'élève (J/K) affiche tout de suite la dernière lecture. Le bouton **Actualiser** relit tout (Promo) ou l'élève affiché (Élève). Un nouvel onglet relit le Drive ; une lecture de plus de 30 minutes aussi, pour ne jamais garder de lien de miniature expiré.
+
+## Versions du site
+
+Chaque commit passe par `.githooks/pre-commit`, qui lance `scripts/versionner.mjs` : une empreinte de tous les fichiers est ajoutée à leurs adresses (`?v=…`, via une *import map* dans chaque page) et écrite dans `version.json`. Plus besoin de vider le cache. Une page ouverte depuis une copie ancienne se recharge seule, avant que le prof n'ait rien touché ; une page déjà en service affiche « Nouvelle version — Recharger » et attend la fin des enregistrements.
+
+À faire une fois par copie du dépôt : `git config core.hooksPath .githooks`.
+
+## Compte prof de test
+
+Une ligne de `profs` avec `compte_test = true` : simple prof, en `.invalid` (aucun mail possible), jamais supprimable (la base refuse), désactivable avec `actif = false`. La base ne le laisse écrire que sur l'élève TEST ; Promo et l'export ignorent ses notes.
 
 ## Mise en place (une seule fois)
 

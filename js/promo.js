@@ -5,9 +5,11 @@ import { arbreEleve, viderCache, heureLecture } from './drive.js';
 import { ARBORESCENCE, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
 import { progression } from './vues.js';
+import { toutesLes } from './periodique.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
-import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne } from './grille.js';
+import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne, sansCompteTest } from './grille.js';
 
+const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
 const $ = (id) => document.getElementById(id);
 
 const prof = await exigerProf();
@@ -84,10 +86,12 @@ async function demarrer(prof) {
 
   // Lecture du Drive (cache de session, sauf « Actualiser »)
   let generation = 0;
-  async function charger(forcer) {
+  async function charger(forcer, { discret = false } = {}) { // discret : rien ne change avant la réponse
     const gen = ++generation;
-    btnActualiser.disabled = true;
-    etat.textContent = 'Lecture du Drive…';
+    if (!discret) {
+      btnActualiser.disabled = true;
+      etat.textContent = 'Lecture du Drive…';
+    }
     const lus = [];
     let erreurs = 0;
 
@@ -97,7 +101,7 @@ async function demarrer(prof) {
         vider(livraison, h('span', { class: 'discret' }, 'pas de dossier Drive'));
         return;
       }
-      if (forcer || !livraison.hasChildNodes()) vider(livraison, h('span', { class: 'discret' }, '…'));
+      if ((forcer && !discret) || !livraison.hasChildNodes()) vider(livraison, h('span', { class: 'discret' }, '…'));
       try {
         const { arbre, lu } = await arbreEleve(e.drive_folder_id, { forcer });
         if (gen !== generation) return;
@@ -107,12 +111,14 @@ async function demarrer(prof) {
       } catch (err) {
         if (gen !== generation) return;
         erreurs += 1;
+        if (discret && arbres.has(e.id)) return; // on garde la dernière lecture
         vider(livraison, h('span', { class: 'erreur', title: err.message }, 'Drive illisible'));
       }
     }));
 
     if (gen !== generation) return;
     btnActualiser.disabled = false;
+    if (discret && erreurs) return; // prochain essai dans trois minutes
     etat.textContent = erreurs
       ? `${erreurs} dossier(s) illisible(s) : Actualiser pour réessayer`
       : lus.length ? `Drive lu à ${heureLecture(Math.min(...lus))}` : '';
@@ -125,7 +131,7 @@ async function demarrer(prof) {
       return;
     }
     try {
-      const index = indexerNotes(await chargerNotes(exercice.id));
+      const index = indexerNotes(sansCompteTest(await chargerNotes(exercice.id)));
       const actifs = criteresActifs(exercice.grille, exercice);
       for (const e of eleves) {
         if (!estConcerne(exercice, e)) { vider(lignes.get(e.id).correction, nonConcerne()); continue; }
@@ -208,7 +214,7 @@ async function demarrer(prof) {
       const [elevesAJour, notesAJour] = await Promise.all([listerEleves(), chargerNotes(exercice.id)]);
       const texte = texteExport({
         eleves: elevesAJour,
-        evaluations: notesAJour,
+        evaluations: sansCompteTest(notesAJour),
         grille: exercice.grille,
         exercice,
         enTete: $('export-entete').checked,
@@ -239,4 +245,5 @@ async function demarrer(prof) {
   });
   charger(false);
   chargerCorrections();
+  toutesLes(PERIODE_DRIVE, () => { if (!btnActualiser.disabled) charger(true, { discret: true }); });
 }

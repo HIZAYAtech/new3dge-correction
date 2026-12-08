@@ -1,7 +1,7 @@
 // Lancer : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { criteresActifs, trierEleves, avancementCorrection, indexerNotes, texteExport, estEleveTest, COMMENTAIRE } from '../js/grille.js';
+import { criteresActifs, trierEleves, avancementCorrection, indexerNotes, texteExport, estEleveTest, sansCompteTest, COMMENTAIRE } from '../js/grille.js';
 
 const GRILLE = {
   criteres: [
@@ -104,4 +104,9 @@ test('export d\'un exercice réservé : une ligne par élève, cases vides pour 
   const evals = [{ eleve_id: 'a', critere: 'global', niveau: 'excellent' }, { eleve_id: 'b', critere: 'global', niveau: 'excellent' }];
   const exercice = { criteres_actifs: ['global'], departements: ['chara'] };
   assert.equal(texteExport({ eleves, evaluations: evals, grille: GRILLE, exercice }), 'Excellent\n');
+});
+
+test('les notes du compte prof de test sont ignorées', () => {
+  const notes = [{ critere: 'cfx', prof: { nom: 'A', compte_test: false } }, { critere: 'fx', prof: { nom: 'Test', compte_test: true } }, { critere: 'global' }];
+  assert.deepEqual(sansCompteTest(notes).map((n) => n.critere), ['cfx', 'global']);
 });

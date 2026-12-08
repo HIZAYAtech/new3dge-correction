@@ -1,7 +1,9 @@
 import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
-import { arbreEleve, heureLecture, estImage, estVideo } from './drive.js';
+import { arbreEleve, heureLecture, estImage, estVideo, oublierImage } from './drive.js';
+import { completer, sansSaut } from './liste-fichiers.js';
+import { toutesLes } from './periodique.js';
 import { fabriqueVignettes } from './vignettes.js';
 import { vueExercice, statut, planche, tousLesFichiers, sansPrefixe } from './livraison.js';
 import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
@@ -16,6 +18,8 @@ import { estConcerne } from './grille.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 const CLE_VUE = 'eleve:vue'; // 'exercice' ou 'rendu', gardée d'un élève à l'autre
+const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
+const LECTURE_RECENTE = 20 * 1000; // à l'ouverture, pas de relecture si le Drive vient d'être lu
 
 const $ = (id) => document.getElementById(id);
 
@@ -69,6 +73,13 @@ async function demarrer(prof) {
   installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
   installerRepli(colonnes);
   installerVues(colonnes);
+  // Nouvelle version du site : rien n'est rechargé avant la fin des enregistrements.
+  document.addEventListener('avant-rechargement', (ev) => {
+    if (!peutFermer()) { ev.preventDefault(); return; }
+    ev.detail.attentes.push(terminerEcritures().then(() => {
+      if (document.querySelector('.grille-etat.erreur, .vi-enregistrement.erreur')) throw new Error('enregistrement en échec');
+    }));
+  });
 
   // --- Exercice -----------------------------------------------------------------
   const choix = $('choix-exercice');
@@ -97,13 +108,18 @@ async function demarrer(prof) {
   const imageVignette = fabriqueVignettes(async () => {
     const lecture = await arbreEleve(eleve.drive_folder_id, { forcer: true });
     retenir(lecture);
+    montrerNouveaux();
     return fichiers;
   });
 
+  let lueA = 0; // heure de la lecture du Drive retenue
   function retenir(lecture) {
-    arbre = lecture.arbre;
-    fichiers = tousLesFichiers(arbre);
-    $('etat-drive').textContent = `Drive lu à ${heureLecture(lecture.lu)}`;
+    if (lecture.lu >= lueA) { // sinon une lecture plus récente est arrivée avant
+      lueA = lecture.lu;
+      arbre = lecture.arbre;
+      fichiers = tousLesFichiers(arbre);
+    }
+    $('etat-drive').textContent = `Drive lu à ${heureLecture(lueA)}`;
   }
 
   /** Ouvre un fichier, ou aucun (null). L'exercice et la grille ne changent pas. */
@@ -117,28 +133,53 @@ async function demarrer(prof) {
     afficherVisionneuse(fichiers.find((f) => f.id === idFichier) ?? null);
   }
 
-  function carteFichier(f, { taille = 640, classe = '' } = {}) {
-    const image = imageVignette(f, taille, h('span', { class: 'vignette-ext' }, extension(f.name)));
+  const imageCarte = (f, taille) => imageVignette(f, taille, h('span', { class: 'vignette-ext' }, extension(f.name)));
+  /** Change si l'élève remplace ou renomme le fichier, ou quand Google a préparé sa miniature. */
+  const etatFichier = (f) => [f.modifiedTime, f.name, Boolean(f.thumbnailLink)].join('|');
+  const titreCarte = (f) => `${f.chemin ? `${f.chemin}/` : ''}${f.name}${f.aTrier ? '\nÀ trier : montré dans tous les exercices de ce dossier' : ''}`;
+
+  function carteFichier(f, { taille = 640, classe = '', nouveau = false } = {}) {
     return h('button', {
       type: 'button',
       class: `vignette ${classe} ${selection === f.id ? 'selectionne' : ''}`,
       'data-fichier': f.id,
-      title: `${f.chemin ? `${f.chemin}/` : ''}${f.name}${f.aTrier ? '\nÀ trier : montré dans tous les exercices de ce dossier' : ''}`,
+      'data-taille': taille,
+      'data-etat': etatFichier(f),
+      title: titreCarte(f),
       onclick: () => selectionner(f.id),
     },
-    h('span', { class: 'vignette-image' }, image),
+    h('span', { class: 'vignette-image' }, imageCarte(f, taille), nouveau ? h('span', { class: 'vignette-nouveau' }, 'Nouveau') : null),
     h('span', { class: 'vignette-legende' }, sansPrefixe(f.name, eleve)),
     f.aTrier ? h('span', { class: 'a-trier' }, 'à trier') : null);
   }
 
   let vue = null; // fichiers de l'exercice choisi
 
+  /** Fichier déjà affiché : remplacé ou renommé par l'élève, sa vignette suit, sans bouger. */
+  function majCarte(carte, f) {
+    carte.disabled = false;
+    carte.classList.remove('retiree');
+    carte.title = titreCarte(f);
+    if (carte.dataset.etat === etatFichier(f)) return;
+    carte.dataset.etat = etatFichier(f);
+    carte.querySelector('.vignette-legende').textContent = sansPrefixe(f.name, eleve);
+    carte.querySelector('.vignette-image').firstChild.replaceWith(imageCarte(f, Number(carte.dataset.taille)));
+    if (visionneuse?.idFichier !== f.id && !visionneuse?.comparaison) oublierImage(f.id);
+  }
+
+  /** Fichier retiré du Drive : la vignette reste à sa place, grisée, jusqu'au prochain affichage. */
+  function retirerCarte(carte) {
+    carte.disabled = true;
+    carte.classList.add('retiree');
+    carte.title = 'Retiré du Drive';
+  }
+
   /** Vue « Exercice » : ses rendus en grandes vignettes, captures repliées dessous. */
-  function afficherFichiersExercice() {
+  function completerExercice(nouveau) {
     $('titre-exercice').textContent = exercice ? exercice.nom : 'Fichiers de l’exercice';
     const note = $('note-exercice');
     const zone = $('fichiers-exercice');
-    if (!exercice || !arbre) return;
+    if (!exercice || !arbre) return [];
     const concerne = estConcerne(exercice, eleve);
     note.hidden = concerne;
     note.textContent = concerne ? '' : `Non concerné : exercice réservé aux ${libelleDepartements(exercice)}.`;
@@ -148,23 +189,30 @@ async function demarrer(prof) {
     if (!exercice.dossiers.length) {
       $('compte-exercice').textContent = 'hors Drive';
       vider(zone, h('p', { class: 'discret' }, 'Rendu hors Drive : aucun fichier à montrer pour cet exercice. Toute la livraison reste dans « Tout le rendu » (T).'));
-      return;
+      return [];
     }
     $('compte-exercice').textContent = etat.vide ? dossiers : `${dossiers} · ${etat.texte}`;
-    vider(zone,
-      vue.rendus.length
-        ? h('div', { class: 'vignettes' }, vue.rendus.map((f) => carteFichier(f)))
-        : h('p', { class: 'discret' }, 'Rien de reconnu pour cet exercice. Toute la livraison reste dans « Tout le rendu » (T).'),
-      vue.captures.length
-        ? h('details', { class: 'captures' },
-          h('summary', null, `Captures (${vue.captures.length})`),
-          h('div', { class: 'vignettes' }, vue.captures.map((f) => carteFichier(f))))
-        : null);
+    const vignettes = () => h('div', { class: 'vignettes' });
+    const ajouts = completer(zone, [
+      { cle: 'rendus', fichiers: vue.rendus },
+      ...(vue.captures.length ? [{ cle: 'captures', fichiers: vue.captures }] : []),
+    ], {
+      creerListe: ({ cle }) => (cle === 'rendus'
+        ? h('div', null, h('p', { class: 'discret', 'data-vide': true }, 'Rien de reconnu pour cet exercice. Toute la livraison reste dans « Tout le rendu » (T).'), vignettes())
+        : h('details', { class: 'captures' }, h('summary', null), vignettes())),
+      creerCarte: (f) => carteFichier(f, { nouveau }),
+      majCarte,
+      retirerCarte,
+    });
+    const resume = zone.querySelector('.captures > summary');
+    if (resume) resume.textContent = `Captures (${vue.captures.length})`;
+    return ajouts;
   }
 
   /** Vue « Tout le rendu » : la livraison entière par dossier, l'exercice mis en avant. */
-  function afficherPlanche() {
-    if (!arbre) return;
+  function completerPlanche(nouveau) {
+    if (!arbre) return [];
+    const zone = $('planche');
     const { groupes, vides } = planche(arbre);
     const deExercice = vue?.affiches ?? new Set();
     const classe = (f) => {
@@ -172,17 +220,56 @@ async function demarrer(prof) {
       return deExercice.has(f.id) ? 'de-exercice' : 'attenue';
     };
     $('compte-rendu').textContent = `${fichiers.length} fichier${fichiers.length > 1 ? 's' : ''}`;
-    vider($('planche'),
-      groupes.map((g) => h('section', { class: 'groupe', 'data-chemin': g.chemin },
-        h('h3', null, g.chemin || 'racine du dossier', ' ', h('span', { class: 'discret' }, g.fichiers.length)),
-        h('div', { class: 'vignettes' }, g.fichiers.map((f) => carteFichier(f, { taille: 320, classe: classe(f) }))))),
-      groupes.length ? null : h('p', { class: 'discret' }, 'Aucun fichier livré.'),
-      vides.length ? h('p', { class: 'discret dossiers-vides' }, `Dossiers vides : ${vides.join(', ')}`) : null);
+    const ajouts = completer(zone, groupes.map((g) => ({ cle: g.chemin, fichiers: g.fichiers })), {
+      creerListe: ({ cle }) => h('section', { class: 'groupe', 'data-chemin': cle },
+        h('h3', null, cle || 'racine du dossier', ' ', h('span', { class: 'discret' })),
+        h('div', { class: 'vignettes' })),
+      creerCarte: (f) => carteFichier(f, { taille: 320, classe: classe(f), nouveau }),
+      majCarte,
+      retirerCarte,
+    });
+    for (const g of groupes) zone.querySelector(`[data-chemin="${CSS.escape(g.chemin)}"] h3 span`).textContent = g.fichiers.length;
+    zone.querySelector('.dossiers-vides')?.remove();
+    const pied = !groupes.length ? 'Aucun fichier livré.' : vides.length ? `Dossiers vides : ${vides.join(', ')}` : '';
+    if (pied) zone.append(h('p', { class: 'discret dossiers-vides' }, pied));
+    return ajouts;
   }
 
+  /** Affiche tout, à neuf. */
   function afficherFichiers() {
-    afficherFichiersExercice();
-    afficherPlanche();
+    vider($('fichiers-exercice'));
+    vider($('planche'));
+    completerExercice(false);
+    completerPlanche(false);
+    aMontrer = false;
+  }
+
+  // --- Nouveaux dépôts ----------------------------------------------------------
+  const defileur = document.querySelector('.fichiers');
+  let aMontrer = false; // des ajouts attendent que la souris s'écarte
+
+  /** Ajoute ce qui vient d'arriver, sans saut. */
+  function montrerNouveaux() {
+    if (!$('fichiers-exercice').querySelector('[data-liste]') && !$('planche').querySelector('[data-liste]')) {
+      afficherFichiers(); // rien d'affiché jusqu'ici : message d'erreur ou dossier vide
+      return;
+    }
+    aMontrer = !sansSaut(defileur, () => [...completerExercice(true), ...completerPlanche(true)]);
+  }
+  for (const type of ['pointerleave', 'pointerover']) defileur.addEventListener(type, () => { if (aMontrer) requestAnimationFrame(() => { if (aMontrer) montrerNouveaux(); }); });
+
+  /** Relit le Drive en arrière-plan ; la visionneuse et la grille ne sont pas touchées. */
+  let relecture = false;
+  async function chercherNouveaux() {
+    if (!eleve.drive_folder_id || relecture || $('btn-actualiser').disabled) return;
+    relecture = true;
+    try {
+      retenir(await arbreEleve(eleve.drive_folder_id, { forcer: true }));
+      montrerNouveaux();
+      $('btn-comparer').disabled = false;
+    } catch { /* Drive injoignable : prochain essai dans trois minutes */ } finally {
+      relecture = false;
+    }
   }
 
   // --- Visionneuse -----------------------------------------------------------------
@@ -277,6 +364,8 @@ async function demarrer(prof) {
   ouvrirGrille();
   afficherVisionneuse(null);
   await charger(false);
+  if (Date.now() - lueA > LECTURE_RECENTE) chercherNouveaux();
+  toutesLes(PERIODE_DRIVE, chercherNouveaux);
 }
 
 /** Vues « Exercice » et « Tout le rendu » : boutons et touche T (jamais pendant une saisie). */

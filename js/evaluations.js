@@ -7,7 +7,7 @@ import { COMMENTAIRE } from './grille.js';
 
 const CLE_EXERCICE = 'exercice:courant';
 const CONFLIT = 'eleve_id,exercice_id,critere';
-const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:profs(nom)';
+const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:profs(nom, compte_test)';
 
 /** Exercices avec leur grille, dans l'ordre d'affichage. */
 export async function listerExercices() {
