@@ -4,6 +4,7 @@
 // relâchement ; « Non rendu » et « Triche » à part ; recliquer sur le bouton actif ou
 // sur × retire la note. Un critère non noté est grisé (« non noté »).
 // Commentaire général enregistré automatiquement.
+// Exercice non assigné au prof : tout est affiché, rien n'est modifiable.
 
 import { h, vider } from './dom.js';
 import {
@@ -13,6 +14,7 @@ import {
   chargerNotes, noter, effacerNote, noterPlusieurs, enregistrerCommentaire, libelleDepartements,
 } from './evaluations.js';
 import { creerCurseur } from './curseur.js';
+import { nomProf } from './droits.js';
 
 const DELAI_COMMENTAIRE = 1000;
 
@@ -25,7 +27,7 @@ const panneauVide = () => ({ recharger: async () => {}, attendre: async () => {}
 /**
  * @returns {{ recharger: () => Promise<void>, attendre: () => Promise<void>, detruire: () => void }}
  */
-export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
+export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = false }) {
   const grille = exercice.grille;
 
   if (!estConcerne(exercice, eleve)) {
@@ -50,7 +52,8 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
   const liste = h('div', { class: 'grille-criteres' });
   const commentaire = h('textarea', {
     id: 'commentaire-general', class: 'grille-commentaire', rows: '4',
-    placeholder: 'Commentaire général pour cet élève…', 'aria-label': 'Commentaire général',
+    placeholder: lectureSeule ? 'Aucun commentaire' : 'Commentaire général pour cet élève…', 'aria-label': 'Commentaire général',
+    readonly: lectureSeule,
   });
   const btnNonRendu = h('button', { type: 'button', class: 'secondaire', onclick: () => toutNonRendu() }, 'Tout en Non rendu');
 
@@ -58,10 +61,11 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
     h('div', { class: 'grille-tete' },
       h('span', { class: 'discret' }, eleve.departement ? '' : 'Département non renseigné'),
       etat),
+    lectureSeule ? h('p', { class: 'discret grille-lecture-seule' }, 'Lecture seule : cet exercice ne t’est pas assigné.') : null,
     actifs.length ? liste : h('p', { class: 'discret' }, 'Aucun critère actif pour cet exercice.'),
     h('label', { class: 'grille-label', for: 'commentaire-general' }, 'Commentaire général'),
     commentaire,
-    h('div', { class: 'grille-actions' }, btnNonRendu));
+    lectureSeule ? null : h('div', { class: 'grille-actions' }, btnNonRendu));
 
   function afficherEtat(texte, erreur = false) {
     etat.textContent = texte;
@@ -109,7 +113,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
     const btnT = bouton(niveauT);
     const bloc = h('div', { class: 'grille-critere', 'data-critere': c.code },
       h('div', { class: 'grille-critere-tete' }, nom, h('span', { class: 'grille-critere-valeur' }, choisi, effacer)),
-      h('div', { class: 'grille-ligne' }, curseur.element, btnNR, btnT),
+      h('div', { class: 'grille-ligne', inert: lectureSeule }, curseur.element, btnNR, btnT),
       description);
     blocs.set(c.code, { bloc, nom, choisi, effacer, description, curseur, btnNR, btnT });
     liste.append(bloc);
@@ -125,7 +129,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
     b.choisi.textContent = niveau?.libelle ?? 'non noté';
     b.choisi.title = niveau?.description ?? '';
     b.choisi.classList.toggle('vide', !niveau);
-    b.effacer.hidden = !niveau;
+    b.effacer.hidden = !niveau || lectureSeule;
     b.btnNR.setAttribute('aria-pressed', String(note?.niveau === NON_RENDU));
     b.btnT.setAttribute('aria-pressed', String(note?.niveau === TRICHE));
     b.bloc.classList.toggle('est-note', Boolean(niveau));
@@ -184,7 +188,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
   function appliquer(lignes) {
     for (const l of lignes) {
       if (l.critere === COMMENTAIRE) continue;
-      notes.set(l.critere, { niveau: l.niveau, profNom: l.prof?.nom ?? '?', majLe: l.updated_at });
+      notes.set(l.critere, { niveau: l.niveau, profNom: nomProf(l.prof), majLe: l.updated_at });
       if (!detruit) majCritere(l.critere);
     }
   }
@@ -193,6 +197,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice }) {
   function enregistrerCommentaireMaintenant() {
     clearTimeout(minuterie);
     minuterie = null;
+    if (lectureSeule) return file;
     const texte = commentaire.value;
     if (texte.trim() === commentaireEnregistre.trim()) return file;
     const precedent = commentaireEnregistre;

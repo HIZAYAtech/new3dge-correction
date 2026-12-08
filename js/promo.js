@@ -4,7 +4,7 @@ import { listerEleves, FILTRES, filtreCourant, choisirFiltre, nomComplet } from 
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
 import { ARBORESCENCE, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
-import { progression } from './vues.js';
+import { progression, remplirMenuExercices } from './vues.js';
 import { toutesLes } from './periodique.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne, sansCompteTest } from './grille.js';
@@ -37,7 +37,7 @@ async function demarrer(prof) {
     vider(corps, h('tr', null, h('td', { colspan: 4, class: 'discret' }, 'Aucun élève dans la base.')));
     return;
   }
-  const exercice = exerciceCourant(exercices);
+  const exercice = exerciceCourant(exercices, prof);
   const arbres = new Map(); // élève → arbre de son dossier Drive
   const nonConcerne = () => h('span', { class: 'discret non-concerne', title: exercice ? `Exercice réservé aux ${libelleDepartements(exercice)}` : '' }, 'non concerné');
 
@@ -147,8 +147,9 @@ async function demarrer(prof) {
   $('nom-exercice').textContent = exercice ? `— ${exercice.nom}` : '';
   if (exercices.length) {
     const choix = $('choix-exercice');
-    vider(choix, exercices.map((x) => h('option', { value: x.id, selected: x.id === exercice.id },
-      x.departements.length === 1 ? `${x.nom} (${libelleDepartements(x)})` : x.nom)));
+    remplirMenuExercices(choix, {
+      exercices, prof, choisi: exercice, libelle: (x) => (x.departements.length === 1 ? `${x.nom} (${libelleDepartements(x)})` : x.nom),
+    });
     choix.hidden = false;
     // Le Drive est en cache : recharger la page est instantané et repart d'un état propre.
     choix.addEventListener('change', () => { choisirExercice(choix.value); window.location.reload(); });

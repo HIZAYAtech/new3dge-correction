@@ -1,8 +1,5 @@
--- Modèle : copier en supabase/seed_profs.sql (non commité), remplir, puis
---   supabase db push --include-seed
--- Ré-exécutable sans risque : met à jour les profs déjà présents.
-insert into public.profs (email, nom, role, actif) values
-  ('prenom.nom@exemple.com', 'Prénom Nom', 'superviseur', true),
-  ('autre.prof@exemple.com', 'Autre Prof', 'prof',        true)
-on conflict (email) do update
-  set nom = excluded.nom, role = excluded.role, actif = excluded.actif;
+-- Première installation seulement : le premier superviseur. Ensuite, tout passe par l'écran Profs.
+-- Modèle : copier en supabase/seed_profs.sql (non commité), remplir, coller dans le SQL Editor.
+insert into public.profs (email, prenom, nom, role) values
+  ('prenom.nom@exemple.com', 'Prénom', 'Nom', 'superviseur')
+on conflict (email) do nothing;

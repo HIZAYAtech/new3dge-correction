@@ -1,13 +1,15 @@
 // Exercices, notes et commentaires (Supabase).
-// Droits (règles RLS) : tout prof actif note et corrige ; prof_id = dernier correcteur ;
+// Droits (règles RLS) : un prof note et corrige ses exercices assignés, le superviseur tous ;
+// prof_id = dernier correcteur ;
 // seul le superviseur modifie les critères actifs d'un exercice.
 
 import { supabase } from './supabase.js';
 import { COMMENTAIRE } from './grille.js';
+import { exerciceParDefaut } from './droits.js';
 
 const CLE_EXERCICE = 'exercice:courant';
 const CONFLIT = 'eleve_id,exercice_id,critere';
-const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:profs(nom, compte_test)';
+const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:profs(prenom, nom, compte_test)';
 
 /** Exercices avec leur grille, dans l'ordre d'affichage. */
 export async function listerExercices() {
@@ -19,15 +21,25 @@ export async function listerExercices() {
   return data.filter((e) => e.grille);
 }
 
-/** Exercice choisi, mémorisé dans le navigateur (par défaut le premier). */
-export function exerciceCourant(exercices) {
-  let id = null;
-  try { id = localStorage.getItem(CLE_EXERCICE); } catch { /* navigation privée */ }
-  return exercices.find((e) => e.id === id) ?? exercices[0] ?? null;
+/** Exercice à ouvrir : choisi dans l'onglet, sinon selon les exercices assignés au prof. */
+export function exerciceCourant(exercices, prof) {
+  const memoire = {};
+  try {
+    memoire.onglet = sessionStorage.getItem(CLE_EXERCICE);
+    memoire.dernier = localStorage.getItem(CLE_EXERCICE);
+  } catch { /* navigation privée */ }
+  return exerciceParDefaut(exercices, prof, memoire);
 }
 export function choisirExercice(id) {
-  try { localStorage.setItem(CLE_EXERCICE, id); } catch { /* navigation privée */ }
+  try {
+    sessionStorage.setItem(CLE_EXERCICE, id);
+    localStorage.setItem(CLE_EXERCICE, id);
+  } catch { /* navigation privée */ }
 }
+
+/** Refus des règles d'accès : exercice retiré au prof pendant que la page était ouverte. */
+const NON_ASSIGNE = 'cet exercice ne t’est pas assigné';
+const lisible = (error) => (error.code === '42501' ? new Error(NON_ASSIGNE) : error);
 
 export const libelleDepartements = (exercice) => (exercice.departements?.length === 1
   ? `${exercice.departements[0]}s`
@@ -48,14 +60,18 @@ export async function noter(eleveId, exerciceId, critere, niveau) {
     .upsert({ eleve_id: eleveId, exercice_id: exerciceId, critere, niveau }, { onConflict: CONFLIT })
     .select(CHAMPS_NOTE)
     .single();
-  if (error) throw error;
+  if (error) throw lisible(error);
   return data;
 }
 
 export async function effacerNote(eleveId, exerciceId, critere) {
-  const { error } = await supabase.from('evaluations').delete()
-    .eq('eleve_id', eleveId).eq('exercice_id', exerciceId).eq('critere', critere);
-  if (error) throw error;
+  const viser = (requete) => requete.eq('eleve_id', eleveId).eq('exercice_id', exerciceId).eq('critere', critere);
+  const { data, error } = await viser(supabase.from('evaluations').delete()).select('critere');
+  if (error) throw lisible(error);
+  if (data.length) return;
+  // Rien d'effacé : déjà parti, ou suppression refusée (les règles d'accès la taisent).
+  const { data: reste } = await viser(supabase.from('evaluations').select('critere'));
+  if (reste?.length) throw new Error(NON_ASSIGNE);
 }
 
 /** Met plusieurs critères au même niveau (« Tout en Non rendu »). */
@@ -64,7 +80,7 @@ export async function noterPlusieurs(eleveId, exerciceId, criteres, niveau) {
     .from('evaluations')
     .upsert(criteres.map((critere) => ({ eleve_id: eleveId, exercice_id: exerciceId, critere, niveau })), { onConflict: CONFLIT })
     .select(CHAMPS_NOTE);
-  if (error) throw error;
+  if (error) throw lisible(error);
   return data;
 }
 
@@ -75,7 +91,7 @@ export async function enregistrerCommentaire(eleveId, exerciceId, texte) {
   const { error } = await supabase
     .from('evaluations')
     .upsert({ eleve_id: eleveId, exercice_id: exerciceId, critere: COMMENTAIRE, niveau: null, commentaire: propre }, { onConflict: CONFLIT });
-  if (error) throw error;
+  if (error) throw lisible(error);
   return null;
 }
 

@@ -4,6 +4,7 @@
 
 import { supabase } from './supabase.js';
 import { valider } from './formes.js';
+import { nomProf } from './droits.js';
 
 /**
  * Calques d'une image dans un exercice (de tous les profs), avec leurs annotations.
@@ -12,7 +13,7 @@ import { valider } from './formes.js';
 export async function chargerCalques({ driveFileId, exerciceId }) {
   const { data, error } = await supabase
     .from('calques')
-    .select('id, prof_id, nom, visible, opacite, ordre, profs(nom), annotations(id, contenu, created_at)')
+    .select('id, prof_id, nom, visible, opacite, ordre, profs(prenom, nom), annotations(id, contenu, created_at)')
     .eq('drive_file_id', driveFileId)
     .eq('exercice_id', exerciceId)
     .order('ordre');
@@ -20,7 +21,7 @@ export async function chargerCalques({ driveFileId, exerciceId }) {
   const calques = data.map((c) => ({
     id: c.id,
     profId: c.prof_id,
-    profNom: c.profs?.nom ?? 'Prof inconnu',
+    profNom: nomProf(c.profs),
     nom: c.nom,
     visible: c.visible,
     opacite: c.opacite,
@@ -30,7 +31,7 @@ export async function chargerCalques({ driveFileId, exerciceId }) {
     id: a.id,
     calqueId: c.id,
     profId: c.prof_id,
-    profNom: c.profs?.nom ?? 'Prof inconnu',
+    profNom: nomProf(c.profs),
     contenu: a.contenu,
     creeLe: a.created_at,
   }))).sort((a, b) => a.creeLe.localeCompare(b.creeLe));

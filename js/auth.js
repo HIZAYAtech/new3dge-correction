@@ -1,28 +1,38 @@
 import { supabase } from './supabase.js';
+import { nomProf } from './droits.js';
+import { h, messageChargement } from './dom.js';
+import { toutesLes } from './periodique.js';
 
 export const MSG_REFUS =
   "Cet email n'est pas autorisé. Demande au superviseur de t'ajouter.";
+export const MSG_DESACTIVE = 'Compte désactivé';
 
+const PERIODE_COMPTE = 3 * 60 * 1000;
 const PROMO_URL = () => new URL('promo.html', window.location.href).href;
 
 /**
  * Demande un lien de connexion.
  * Refuse avant tout envoi si l'email n'est pas un prof actif ; le hook
  * « Before User Created » côté Supabase refuse aussi en dernier recours.
- * @returns {{ ok: boolean, message: string }}
+ * @returns {{ ok: boolean, message: string, desactive?: boolean }}
  */
 export async function demanderLien(emailBrut) {
   const email = emailBrut.trim().toLowerCase();
   if (!email) return { ok: false, message: 'Saisis ton email.' };
 
-  const { data: autorise, error: errCheck } = await supabase.rpc('prof_autorise', {
+  const { data: etat, error: errCheck } = await supabase.rpc('etat_prof', {
     p_email: email,
   });
   if (errCheck) {
     return { ok: false, message: 'Erreur technique, réessaie dans un instant.' };
   }
-  if (!autorise) return { ok: false, message: MSG_REFUS };
+  if (etat === 'desactive') return { ok: false, message: MSG_DESACTIVE, desactive: true };
+  if (!etat) return { ok: false, message: MSG_REFUS };
+  return envoyerLien(email);
+}
 
+/** Envoie le mail de connexion d'un prof. */
+export async function envoyerLien(email) {
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { emailRedirectTo: PROMO_URL() },
@@ -42,7 +52,7 @@ export async function demanderLien(emailBrut) {
 
 /**
  * Garde de page : renvoie le prof connecté et actif, sinon redirige vers la connexion.
- * @returns {Promise<{ id: string, nom: string, role: string } | null>}
+ * @returns {Promise<{ id: string, nom: string, role: string, exercices: string[] } | null>}
  */
 export async function exigerProf() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -52,21 +62,28 @@ export async function exigerProf() {
     return null;
   }
 
-  // Les RLS ne renvoient la ligne que si le prof est présent et actif.
-  const { data: prof, error } = await supabase
-    .from('profs')
-    .select('id, nom, role')
-    .eq('email', session.user.email.toLowerCase())
-    .eq('actif', true)
-    .maybeSingle();
-
-  if (error || !prof) {
-    oublierDrive();
-    await supabase.auth.signOut();
-    window.location.replace('index.html?motif=refus');
+  // Null si l'email n'est pas (ou plus) celui d'un prof.
+  const { data: prof, error } = await supabase.rpc('moi');
+  if (error) { // panne passagère : on ne déconnecte personne pour autant
+    document.body.prepend(h('p', { class: 'erreur', role: 'alert', style: 'padding: 24px' }, messageChargement('ton compte', error)));
     return null;
   }
-  return prof;
+  if (!prof || prof.desactive) {
+    await congedier(prof ? 'desactive' : 'refus');
+    return null;
+  }
+  // Désactivé pendant que la page est ouverte.
+  toutesLes(PERIODE_COMPTE, async () => {
+    const { data, error: panne } = await supabase.rpc('moi');
+    if (!panne && data?.desactive) congedier('desactive');
+  });
+  return { ...prof, nom: nomProf(prof) };
+}
+
+async function congedier(motif) {
+  oublierDrive();
+  await supabase.auth.signOut();
+  window.location.replace(`index.html?motif=${motif}`);
 }
 
 /** Efface de l'onglet le jeton Google et la liste des fichiers. */

@@ -10,13 +10,13 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const RACINE = new URL('../', import.meta.url);
 const lire = (f) => { try { return readFileSync(new URL(f, RACINE), 'utf8'); } catch { return ''; } };
-const PAGES = ['index.html', 'promo.html', 'eleve.html'];
+const PAGES = ['index.html', 'promo.html', 'eleve.html', 'profs.html'];
 const MODULES = readdirSync(new URL('js/', RACINE)).filter((f) => f.endsWith('.js')).sort();
 
 /** Page sans rien de ce que ce script y met. */
 const nue = (html) => html
   .replace(/[ \t]*<!-- version[^]*?<!-- \/version -->\n/, '')
-  .replace(/(href="css\/[\w-]+\.css|src="js\/[\w-]+\.js)\?v=\w+"/g, '$1"');
+  .replace(/(href="css\/[\w/-]+\.css|src="js\/[\w-]+\.js)\?v=\w+"/g, '$1"');
 
 function versionnee(html, version) {
   const imports = Object.fromEntries(MODULES.map((m) => [`./js/${m}`, `./js/${m}?v=${version}`]));
@@ -28,12 +28,12 @@ function versionnee(html, version) {
 `;
   return nue(html)
     .replace(/(<meta name="viewport"[^\n]*\n)/, `$1${bloc}`)
-    .replace(/((?:href="css\/[\w-]+\.css|src="js\/[\w-]+\.js))"/g, `$1?v=${version}"`);
+    .replace(/((?:href="css\/[\w/-]+\.css|src="js\/[\w-]+\.js))"/g, `$1?v=${version}"`);
 }
 
 const empreinte = createHash('sha256');
 for (const p of PAGES) empreinte.update(nue(lire(p)));
-for (const f of [...MODULES.map((m) => `js/${m}`), ...readdirSync(new URL('css/', RACINE)).sort().map((f) => `css/${f}`), 'sw-video.js']) empreinte.update(f).update(lire(f));
+for (const f of [...MODULES.map((m) => `js/${m}`), ...readdirSync(new URL('css/', RACINE), { recursive: true }).filter((f) => f.endsWith('.css')).sort().map((f) => `css/${f}`), 'sw-video.js']) empreinte.update(f).update(lire(f));
 const version = empreinte.digest('hex').slice(0, 10);
 
 const sorties = new Map([...PAGES.map((p) => [p, versionnee(lire(p), version)]), ['version.json', `${JSON.stringify({ version })}\n`]]);

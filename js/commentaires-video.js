@@ -3,13 +3,14 @@
 // chacun ne crée, modifie et supprime que les siens.
 
 import { supabase } from './supabase.js';
+import { nomProf } from './droits.js';
 
-const CHAMPS = 'id, prof_id, frame, texte, created_at, updated_at, profs(nom)';
+const CHAMPS = 'id, prof_id, frame, texte, created_at, updated_at, profs(prenom, nom)';
 
 const versCommentaire = (c) => ({
   id: c.id,
   profId: c.prof_id,
-  profNom: c.profs?.nom ?? 'Prof inconnu',
+  profNom: nomProf(c.profs),
   image: c.frame,
   texte: c.texte,
   creeLe: c.created_at,

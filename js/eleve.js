@@ -15,6 +15,8 @@ import { propositionComparaison } from './choix-comparaison.js';
 import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
+import { remplirMenuExercices } from './vues.js';
+import { peutNoter } from './droits.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 const CLE_VUE = 'eleve:vue'; // 'exercice' ou 'rendu', gardée d'un élève à l'autre
@@ -58,7 +60,7 @@ async function demarrer(prof) {
     : h('span', { class: 'discret' }, 'département non renseigné'));
   $('page').hidden = false;
 
-  let exercice = exerciceCourant(exercices);
+  let exercice = exerciceCourant(exercices, prof);
   let selection = null; // id du fichier affiché au centre
   let arbre = null;
   let fichiers = []; // tous les fichiers de la livraison
@@ -83,8 +85,9 @@ async function demarrer(prof) {
 
   // --- Exercice -----------------------------------------------------------------
   const choix = $('choix-exercice');
-  vider(choix, exercices.map((x) => h('option', { value: x.id, selected: x.id === exercice?.id },
-    estConcerne(x, eleve) ? x.nom : `${x.nom} (non concerné)`)));
+  remplirMenuExercices(choix, {
+    exercices, prof, choisi: exercice, libelle: (x) => (estConcerne(x, eleve) ? x.nom : `${x.nom} (non concerné)`),
+  });
   choix.addEventListener('change', async () => {
     if (!peutFermer()) { choix.value = exercice.id; return; }
     choix.blur(); // J, K, T et les outils répondent tout de suite
@@ -99,7 +102,7 @@ async function demarrer(prof) {
   function ouvrirGrille() {
     panneau?.detruire();
     panneau = exercice
-      ? ouvrirPanneauGrille($('grille'), { eleve, exercice })
+      ? ouvrirPanneauGrille($('grille'), { eleve, exercice, lectureSeule: !peutNoter(prof, exercice) })
       : (vider($('grille'), h('p', { class: 'discret' }, 'Aucun exercice.')), null);
   }
 

@@ -285,6 +285,10 @@ button.grille-niveau.niveau-triche[aria-pressed="true"] { background: var(--tric
   color: inherit; background: var(--fond); border: 1px solid var(--bord); border-radius: 6px;
 }
 .grille-actions { margin-top: 0.6rem; }
+/* Exercice non assigné : notes visibles, non modifiables */
+.grille-lecture-seule { margin: 0 0 0.5rem; }
+.grille-ligne[inert] { opacity: 0.55; }
+.grille-commentaire[readonly] { cursor: default; opacity: 0.75; }
 
 /* Promo : exercice, export, réglages */
 .sous-titre-h1 { font-weight: 500; color: var(--texte-doux); font-size: 1.1rem; }

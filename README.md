@@ -45,25 +45,23 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 
 Seuls les emails présents **et actifs** dans la table `profs`.
 
-- La page vérifie l'email avant d'envoyer quoi que ce soit (`prof_autorise`).
+- La page vérifie l'email avant d'envoyer quoi que ce soit (`etat_prof`).
 - Côté Supabase, le hook *Before User Created* (`hook_before_user_created`) refuse toute création de compte pour un email hors `profs`, même par appel direct à l'API.
-- Un prof passé à `actif = false` perd immédiatement l'accès aux données (RLS) et est déconnecté à l'ouverture de la page.
+- Un prof désactivé perd l'accès aussitôt : toutes les règles d'accès (RLS) et la fonction du jeton Drive exigent un prof actif, et ses sessions sont fermées par la base (`profs_fermer_sessions`). S'il revient, le site n'affiche que « Compte désactivé ». Un jeton Drive déjà remis expire dans l'heure.
+- Aucun hook n'intervient à la connexion ni au renouvellement des sessions : rien ne peut bloquer tous les profs d'un coup.
 
-Règles d'accès : tout prof actif lit tout. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. Tout prof actif note ou corrige `evaluations` (`prof_id` = dernier correcteur). Chacun ne modifie que ses propres `calques`, `annotations` et `commentaires_video`. Ne montrer à un prof que ses retours est un choix d'affichage : la base laisse tout prof actif lire ceux des autres.
+Règles d'accès : tout prof actif lit tout. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. Noter (grille et commentaire général, table `evaluations`, `prof_id` = dernier correcteur) : le superviseur partout, un prof dans ses exercices assignés (`prof_exercices`, fonction `peut_noter`) ; les autres sont en lecture seule. Chacun ne modifie que ses propres `calques`, `annotations` et `commentaires_video`. Ne montrer à un prof que ses retours est un choix d'affichage : la base laisse tout prof actif lire ceux des autres.
 
-## Ajouter ou désactiver un prof
+## Gérer les profs
 
-Les vrais emails ne sont jamais commités : `supabase/seed_profs.sql` est dans `.gitignore`.
+Écran **Profs** (lien en haut à droite, superviseur seulement) : ajouter, modifier, assigner des exercices, envoyer le lien de connexion, désactiver ou réactiver.
 
-1. Copier `supabase/seed_profs.example.sql` en `supabase/seed_profs.sql` (s'il n'existe pas déjà).
-2. Ajouter ou modifier les lignes (email en minuscules, rôle `prof` ou `superviseur`, `actif` à `false` pour désactiver).
-3. Appliquer :
-   ```sh
-   supabase db push --include-seed -p "$SUPABASE_DB_PASSWORD"
-   ```
-   Le fichier est ré-exécutable : les profs existants sont mis à jour.
+- Un prof ne se supprime jamais : désactivé, il garde ses notes, commentaires et calques.
+- Désactiver un prof ou changer son email ferme ses sessions en cours.
+- Garde-fous, dans la base : un superviseur ne peut ni se désactiver, ni changer son propre rôle ou email ; il reste toujours au moins un superviseur actif.
+- Les comptes de test (`compte_test`) n'écrivent que sur l'élève TEST et sont ignorés par Promo et l'export.
 
-Alternative sans CLI : coller le contenu de `seed_profs.sql` dans le SQL Editor du dashboard Supabase.
+Première installation seulement (aucun superviseur en base) : copier `supabase/seed_profs.example.sql` en `supabase/seed_profs.sql` (jamais commité : vrais emails), le remplir et le coller dans le SQL Editor du tableau de bord Supabase.
 
 ## Élèves
 
@@ -255,7 +253,7 @@ Prérequis : [Supabase CLI](https://supabase.com/docs/guides/cli) connectée (`s
 
 ```sh
 supabase link --project-ref psehrxczkttyzezdesvx
-supabase db push --include-seed      # tables, RLS, hook, profs
+supabase db push                     # tables, RLS, hook de création de compte
 supabase config push                 # Auth : redirections, hook, mails, SMTP
 ```
 
