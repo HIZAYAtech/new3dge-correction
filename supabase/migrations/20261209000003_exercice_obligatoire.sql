@@ -7,8 +7,8 @@ set exercice_id = (select id from public.exercices where nom = 'Comp')
 where exercice_id is null;
 alter table public.commentaires_video alter column exercice_id set not null;
 
--- Annotations sans calque : il n'y en avait aucune le 8 décembre 2026.
-delete from public.annotations where calque_id is null;
+-- Aucune annotation sans calque au 8 décembre 2026 ; s'il y en avait une, la migration échouerait
+-- sans rien perdre.
 alter table public.annotations alter column calque_id set not null;
 
 alter policy "annotations: creation par soi" on public.annotations
