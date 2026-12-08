@@ -13,7 +13,7 @@ const adresse = () => champ.value.trim().toLowerCase();
 /** Seul écran visible : 'formulaire', 'envoye' ou 'desactive' (alors rien d'autre dans la page). */
 function montrer(ecran) {
   for (const id of ['formulaire', 'envoye', 'desactive']) $(id).hidden = id !== ecran;
-  $('nom-outil').hidden = ecran === 'desactive';
+  $('haut').hidden = ecran === 'desactive';
 }
 
 function probleme() {
@@ -103,6 +103,15 @@ $('btn-changer').addEventListener('click', () => {
   champ.focus();
   champ.select();
 });
+
+// --- Interrupteur « Sombre » -------------------------------------------------------
+// Chargé à part : s'il manque, la connexion marche quand même.
+import('./charte.js').then(({ interrupteur }) => {
+  const { theme } = window; // js/theme.js
+  const sombre = interrupteur({ libelle: 'Sombre', allume: theme.estSombre(), surChangement: theme.choisir });
+  document.addEventListener('theme', () => sombre.definir(theme.estSombre()));
+  $('haut').append(sombre.element);
+}).catch(() => {});
 
 // --- Arrivée -----------------------------------------------------------------------
 const motif = new URLSearchParams(window.location.search).get('motif');
