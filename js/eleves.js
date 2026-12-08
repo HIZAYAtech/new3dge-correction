@@ -31,3 +31,17 @@ export function filtreCourant() {
 export function choisirFiltre(cle) {
   sessionStorage.setItem(CLE_FILTRE, cle);
 }
+
+// Ordre du tableau Promo (filtre et tri), suivi par J/K sur l'écran Élève.
+const CLE_ORDRE = 'promo:ordre';
+
+export function retenirOrdre(eleves) {
+  sessionStorage.setItem(CLE_ORDRE, JSON.stringify(eleves.map((e) => e.id)));
+}
+
+/** Les élèves dans l'ordre de Promo ; selon le seul filtre si Promo n'a pas été vu dans cet onglet. */
+export function ordrePromo(eleves) {
+  const ids = JSON.parse(sessionStorage.getItem(CLE_ORDRE) ?? 'null');
+  if (!ids) return eleves.filter(filtreCourant().garde);
+  return ids.map((id) => eleves.find((e) => e.id === id)).filter(Boolean);
+}

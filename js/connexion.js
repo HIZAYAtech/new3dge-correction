@@ -106,12 +106,7 @@ $('btn-changer').addEventListener('click', () => {
 
 // --- Interrupteur « Sombre » -------------------------------------------------------
 // Chargé à part : s'il manque, la connexion marche quand même.
-import('./charte.js').then(({ interrupteur }) => {
-  const { theme } = window; // js/theme.js
-  const sombre = interrupteur({ libelle: 'Sombre', allume: theme.estSombre(), surChangement: theme.choisir });
-  document.addEventListener('theme', () => sombre.definir(theme.estSombre()));
-  $('haut').append(sombre.element);
-}).catch(() => {});
+import('./charte.js').then(({ interrupteurSombre }) => $('haut').append(interrupteurSombre())).catch(() => {});
 
 // --- Arrivée -----------------------------------------------------------------------
 const motif = new URLSearchParams(window.location.search).get('motif');

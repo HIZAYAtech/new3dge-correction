@@ -45,9 +45,16 @@ dialog.hz-confirm-scrim::backdrop { background: none; }
 .bandeau-version button:hover { background: var(--ink-hover); }
 .bandeau-version button:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 
-/* Interrupteur « Sombre » de la barre : discret, ce n'est qu'un réglage */
-.barre .hz-switch-row, .haut .hz-switch-row { gap: var(--space-2); font-size: 13px; line-height: 18px; min-height: 28px; }
-.barre .hz-switch, .haut .hz-switch { zoom: 0.6; }
+/* Interrupteurs hors des réglages : discrets */
+:is(.barre, .haut, .filtres) .hz-switch-row { gap: var(--space-2); font-size: 13px; line-height: 18px; min-height: 28px; font-weight: 400; letter-spacing: 0; }
+:is(.barre, .haut, .filtres) .hz-switch { zoom: 0.6; }
+
+/* Tableau (js/charte.js) : colonnes de détail, ou leur aperçu au survol */
+.hz-table:not(.avec-details) .est-detail, .hz-table.avec-details :is(.hz-th-peek, .hz-td-peek) { display: none; }
+.hz-table .hz-td-peek { color: var(--ink-3); }
+
+/* Menu : sur une ligne tant que possible ; long, il défile */
+.hz-menu-pop { width: max-content; max-width: 320px; max-height: 70vh; overflow: auto; }
 
 /* Titre d'un groupe dans un menu */
 .hz-menu-titre { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 13px; line-height: 18px; color: var(--on-ink-2); }

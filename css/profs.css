@@ -1,51 +1,16 @@
-/* Écran Profs : charte Hizaya (css/charte/ et commun.css), sans style.css qui habille les autres écrans. */
+/* Écran Profs : ce qui s'ajoute à css/ecran.css. */
 
-body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.fiche { scroll-padding-bottom: var(--space-16); }
+.contenu .hz-section-head .hz-list-meta { padding-right: var(--space-2); }
 
-/* Barre du haut, commune à l'outil */
-.barre {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6);
-  padding: var(--space-2) var(--space-6); border-bottom: 1px solid var(--rule);
-}
-.barre a { color: inherit; text-decoration: none; border-radius: var(--radius-1); }
-.barre a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.barre a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.barre .titre-app, .barre a[aria-current="page"] { font-weight: 500; color: var(--ink); }
-.utilisateur { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); color: var(--ink-2); }
-
-/* Liste, et fiche à droite quand un prof est choisi */
-.ecran { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.ecran:has(.fiche:not([hidden])) { grid-template-columns: minmax(0, 1fr) var(--inspector-width); }
-.liste-profs { min-height: 0; overflow: auto; }
-.liste-profs .hz-toolbar { padding-inline: max(var(--space-6), (100% - 720px) / 2); } /* titre et liste centrés, même bord gauche */
-.contenu { max-width: calc(720px + 2 * var(--space-6)); margin-inline: auto; padding: var(--space-12) var(--space-6); display: flex; flex-direction: column; gap: var(--space-8); }
-.fiche { min-height: 0; overflow: auto; scroll-padding-bottom: var(--space-16); border-left: 1px solid var(--rule); padding: var(--space-4) var(--space-6) 0; display: flex; flex-direction: column; gap: var(--space-8); }
-.fiche > :last-child { padding-bottom: var(--space-12); } /* pas sur .fiche : la barre d'enregistrement se colle au bord */
-@media (max-width: 900px) {
-  .ecran:has(.fiche:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
-  .ecran:has(.fiche:not([hidden])) .liste-profs { display: none; }
-  .fiche { border-left: 0; }
-}
-
-/* Fiche */
-.fiche-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.fiche-tete h2 { margin: 0; padding: var(--space-1) 0; min-width: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; overflow-wrap: break-word; outline: none; }
-.fiche-tete .hz-iconbtn { flex: none; margin-right: calc(-1 * var(--space-2)); }
+/* Fiche d'un prof */
 .fiche-form { display: flex; flex-direction: column; gap: var(--space-6); }
 .fiche-identite { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .fiche-actions { position: sticky; bottom: 0; z-index: 1; padding: var(--space-3) 0; background: var(--surface); border-top: 1px solid var(--rule); } /* toujours à portée */
-.contenu .hz-section-head .hz-list-meta { padding-right: var(--space-2); }
-.fiche .hz-field-msg:empty { display: none; }
 .fiche .hz-seg { align-self: flex-start; }
 .fiche .hz-seg:has(:disabled) { opacity: .4; }
 .fiche .hz-seg button:disabled { cursor: default; }
-.exercices { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-1); }
 .fiche-acces { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .fiche-acces > .hz-section-head { padding-bottom: 0; }
 .fiche-acces.hz-section { width: 100%; }
 .fiche-note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
-
-/* Fiche ouverte : les messages restent sous la liste, jamais sur « Enregistrer » */
-@media (min-width: 901px) {
-  .ecran:has(.fiche:not([hidden])) ~ .avis { right: calc(var(--inspector-width) + var(--space-6)); }
-}

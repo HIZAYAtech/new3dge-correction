@@ -1,6 +1,6 @@
 import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
-import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
+import { listerEleves, ordrePromo, nomComplet } from './eleves.js';
 import { arbreEleve, heureLecture, estImage, estVideo, oublierImage } from './drive.js';
 import { completer, sansSaut } from './liste-fichiers.js';
 import { toutesLes } from './periodique.js';
@@ -411,10 +411,9 @@ function installerRepli(colonnes) {
   });
 }
 
-/** J / K : élève suivant / précédent, dans l'ordre du filtre choisi sur Promo. */
+/** J / K : élève suivant / précédent, dans l'ordre du tableau Promo (filtre et tri). */
 function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
-  const filtre = filtreCourant();
-  let ordre = eleves.filter(filtre.garde);
+  let ordre = ordrePromo(eleves);
   if (!ordre.some((e) => e.id === eleve.id)) ordre = eleves;
   const index = ordre.findIndex((e) => e.id === eleve.id);
   const precedent = ordre[index - 1];

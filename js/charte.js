@@ -11,6 +11,9 @@ const TRACES = {
   droite: ['M9 6l6 6-6 6'],
   fermer: ['M6 6l12 12', 'M18 6L6 18'],
   gauche: ['M15 6l-6 6 6 6'],
+  personnes: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6', 'M16 4.5a3.5 3.5 0 0 1 0 6.5', 'M18 14.5c1.8.8 3 2.8 3 5.5'],
+  recherche: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M20 20l-4-4'],
+  revue: ['M4 5h16v11H9l-5 4z', 'M8.5 10.5l2 2 4-4'],
   options: ['M4.1 12a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0', 'M11.1 12a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0', 'M18.1 12a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0'],
 };
 
@@ -124,12 +127,102 @@ export function interrupteur({ libelle, allume = false, desactive = false, surCh
   return { element: h('label', { class: 'hz-switch-row' }, bouton, h('span', null, libelle)), definir };
 }
 
+/** Interrupteur « Sombre » de l'outil (js/theme.js). */
+export function interrupteurSombre() {
+  const { theme } = window;
+  const sombre = interrupteur({ libelle: 'Sombre', allume: theme.estSombre(), surChangement: theme.choisir });
+  document.addEventListener('theme', () => sombre.definir(theme.estSombre()));
+  return sombre.element;
+}
+
+// --- Petits éléments -----------------------------------------------------------------
+/** Checkbox : un choix dans une sélection multiple. */
+export const caseACocher = ({ libelle, valeur, cochee, surChangement }) => h('label', { class: 'hz-check' },
+  h('input', { type: 'checkbox', class: 'hz-check-input', value: valeur, checked: cochee, onchange: surChangement }),
+  h('span', { class: 'hz-check-box', 'aria-hidden': 'true' }, svg({ viewBox: '0 0 16 16', width: 16, height: 16 }, ['M3.5 8.5l3 3 6-6.5'])),
+  h('span', { class: 'hz-check-text' }, libelle));
+
+/** Tag : un filtre qu'on active. */
+export const pastille = ({ libelle, compte, active, surClic }) => h('button', {
+  type: 'button', class: 'hz-tag', 'aria-pressed': String(active), onclick: surClic,
+}, active ? icone('coche', 14) : null, libelle, h('span', { class: 'hz-tag-count' }, compte));
+
+/** Status : l'état d'un objet. @param ton 'ok' | 'warn' | 'danger' | 'idle' */
+export const etat = (ton, mot, valeur) => h('span', { class: `hz-status hz-status-${ton}` },
+  h('span', { class: 'hz-status-dot', 'aria-hidden': 'true' }), mot, h('span', { class: 'hz-status-value' }, valeur));
+
+/** Field de recherche ; Échap ou la croix l'effacent. @param surSaisie appelé avec le texte */
+export function recherche({ libelle, surSaisie }) {
+  const champ = h('input', { class: 'hz-input', type: 'text', placeholder: libelle, 'aria-label': libelle, autocomplete: 'off', spellcheck: 'false' });
+  const croix = h('button', { type: 'button', class: 'hz-input-clear', 'aria-label': 'Effacer', hidden: true, onclick: () => { changer(''); champ.focus(); } }, icone('fermer', 14));
+  const loupe = icone('recherche', 16);
+  loupe.classList.add('hz-input-icon');
+  function changer(texte) {
+    if (champ.value !== texte) champ.value = texte;
+    croix.hidden = !texte;
+    surSaisie(texte);
+  }
+  champ.addEventListener('input', () => changer(champ.value));
+  champ.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || !champ.value) return;
+    ev.stopPropagation();
+    changer('');
+  });
+  return h('div', { class: 'hz-field' }, h('div', { class: 'hz-input-wrap' }, loupe, champ, croix));
+}
+
+/**
+ * DataTable. Les colonnes `detail` n'apparaissent qu'avec detailler(true) ; sinon la cellule
+ * `apercu` de chaque ligne, visible au survol, les résume.
+ * @param colonnes [{ id, libelle, detail }], la première n'est jamais un détail
+ * @param tri { colonne, descendant } ; surTri reçoit le nouveau, à l'appelant de ranger `corps`
+ * @returns {{ element, corps, ligne: (surClic) => { tr, cellules: object }, detailler: (oui) => void }}
+ */
+export function tableau({ colonnes, tri, surTri }) {
+  let courant = tri;
+  const [premiere, ...suite] = colonnes;
+  const places = [premiere, { id: 'apercu' }, ...suite];
+  const classe = (c) => (c.id === 'apercu' ? 'hz-td-peek' : c.detail ? 'est-detail' : null);
+  const entetes = colonnes.map((c) => {
+    const fleche = icone('bas', 14);
+    fleche.classList.add('hz-th-arrow');
+    const bouton = h('button', {
+      type: 'button', class: 'hz-th-btn',
+      onclick: () => { courant = { colonne: c.id, descendant: courant.colonne === c.id && !courant.descendant }; montrerTri(); surTri(courant); },
+    }, c.libelle, fleche);
+    return { c, bouton, fleche, th: h('th', { class: classe(c), 'data-colonne': c.id }, bouton) };
+  });
+  function montrerTri() {
+    for (const { c, bouton, fleche, th } of entetes) {
+      const actif = c.id === courant.colonne;
+      bouton.classList.toggle('is-on', actif);
+      fleche.classList.toggle('is-up', actif && !courant.descendant);
+      if (actif) th.setAttribute('aria-sort', courant.descendant ? 'descending' : 'ascending'); else th.removeAttribute('aria-sort');
+    }
+  }
+  montrerTri();
+  const [th1, ...ths] = entetes.map((e) => e.th);
+  const corps = h('tbody');
+  const element = h('table', { class: 'hz-table' },
+    h('thead', null, h('tr', null, th1, h('th', { class: 'hz-th-peek', 'aria-hidden': 'true' }), ths)), corps);
+  return {
+    element,
+    corps,
+    ligne(surClic) {
+      const cellules = Object.fromEntries(places.map((c) => [c.id, h('td', { class: classe(c), 'data-colonne': c.id })]));
+      const tr = h('tr', { class: 'is-clickable', onclick: (ev) => { if (!ev.target.closest('a, button')) surClic(); } }, Object.values(cellules));
+      return { tr, cellules };
+    },
+    detailler(oui) { element.classList.toggle('avec-details', oui); },
+  };
+}
+
 // --- Messages ----------------------------------------------------------------------
 const DUREE_AVIS = 6000;
 
 /**
  * Toast, dans `zone` (class="avis" role="status", présente dès le chargement de la page).
- * @returns {{ annoncer: (message, action?: { libelle, icone, faire }, nomIcone?) => void, fermer: () => void }}
+ * @returns {{ annoncer: (message, action?: { libelle, icone, faire }, nomIcone?, duree?) => void, fermer: () => void }}
  */
 export function messages(zone) {
   let minuterie = null;
@@ -137,7 +230,7 @@ export function messages(zone) {
     clearTimeout(minuterie);
     vider(zone);
   }
-  function annoncer(message, action = null, nomIcone = 'coche') {
+  function annoncer(message, action = null, nomIcone = 'coche', duree = DUREE_AVIS) {
     fermer();
     zone.append(h('div', { class: 'hz-toast' },
       h('span', { class: 'hz-toast-icon' }, icone(nomIcone)),
@@ -145,7 +238,7 @@ export function messages(zone) {
       action ? h('button', { type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm', onclick: () => { fermer(); action.faire(); } },
         action.icone === false ? null : icone('annuler', 16), action.libelle ?? 'Annuler') : null,
       boutonIcone('fermer', 'Fermer', fermer)));
-    minuterie = setTimeout(fermer, DUREE_AVIS);
+    minuterie = setTimeout(fermer, duree);
   }
   return { annoncer, fermer };
 }
@@ -177,7 +270,7 @@ export function confirmer({ titre, corps, libelle, danger = true }) {
  * @param options [{ id, libelle, icone, touche, danger, desactive, choisi } | { separateur: true } | { titre }]
  * @returns {{ element: HTMLElement, definir: (options, libelle?) => void }}
  */
-export function menu({ libelle = null, etiquette = 'Plus d’options', aGauche = false, options, surChoix }) {
+export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’options', aGauche = false, options, surChoix }) {
   let liste = options;
   let panneau = null;
   const texte = h('span', null, libelle ?? '');
@@ -185,7 +278,7 @@ export function menu({ libelle = null, etiquette = 'Plus d’options', aGauche =
   const chevron = icone('bas', 16);
   chevron.classList.add('hz-menu-chev');
   const bouton = libelle !== null
-    ? h('button', { ...props, class: 'hz-btn' }, texte, chevron)
+    ? h('button', { ...props, class: classe }, texte, chevron)
     : h('button', { ...props, class: 'hz-iconbtn', 'aria-label': etiquette, title: etiquette }, icone('options'));
   const element = h('span', { class: `hz-menu${aGauche ? ' is-left' : ''}` }, bouton);
   const choix = () => [...panneau.querySelectorAll('.hz-menu-item:not(:disabled)')];

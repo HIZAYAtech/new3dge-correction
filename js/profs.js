@@ -3,12 +3,12 @@
 // (supabase/migrations/20261210000001_profs.sql). L'écran ne fait que les annoncer.
 
 import { exigerProf, envoyerLien } from './auth.js';
-import { afficherEntete } from './entete.js';
+import { afficherCadre } from './entete.js';
 import { supabase } from './supabase.js';
 import { listerExercices } from './evaluations.js';
 import { nomProf, estSuperviseur } from './droits.js';
 import { h, vider, messageChargement } from './dom.js';
-import { svg, boutonIcone, segmente, messages } from './charte.js';
+import { boutonIcone, caseACocher, segmente, messages } from './charte.js';
 
 const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const $ = (id) => document.getElementById(id);
@@ -39,7 +39,7 @@ if (moi && !estSuperviseur(moi)) window.location.replace('promo.html');
 else if (moi) await demarrer();
 
 async function demarrer() {
-  afficherEntete(moi, { page: 'profs', bouton: 'hz-btn hz-btn-sm' });
+  afficherCadre(moi, 'profs');
 
   let profs = [];
   let exercices = [];
@@ -172,17 +172,14 @@ async function demarrer() {
     const aideExercices = h('div', { class: 'hz-field-msg' });
 
     // Exercices
-    const cases = exercices.map((e) => h('label', { class: 'hz-check' },
-      h('input', {
-        type: 'checkbox', class: 'hz-check-input', value: e.id, checked: f.saisie.exercices.includes(e.id),
-        onchange: (ev) => {
-          const garde = f.saisie.exercices.filter((x) => x !== e.id);
-          f.saisie.exercices = ev.target.checked ? [...garde, e.id] : garde;
-          maj();
-        },
-      }),
-      h('span', { class: 'hz-check-box', 'aria-hidden': 'true' }, svg({ viewBox: '0 0 16 16', width: 16, height: 16 }, ['M3.5 8.5l3 3 6-6.5'])),
-      h('span', { class: 'hz-check-text' }, e.nom)));
+    const cases = exercices.map((e) => caseACocher({
+      libelle: e.nom, valeur: e.id, cochee: f.saisie.exercices.includes(e.id),
+      surChangement: (ev) => {
+        const garde = f.saisie.exercices.filter((x) => x !== e.id);
+        f.saisie.exercices = ev.target.checked ? [...garde, e.id] : garde;
+        maj();
+      },
+    }));
 
     /** Ce qui ne va pas dans l'email saisi, ou null. */
     function problemeEmail() {
@@ -299,7 +296,7 @@ async function demarrer() {
         h('div', { class: 'hz-field' },
           h('span', { class: 'hz-field-label' }, 'Exercices assignés'),
           aideExercices,
-          h('div', { class: 'exercices', role: 'group', 'aria-label': 'Exercices assignés' }, cases)),
+          h('div', { class: 'cases', role: 'group', 'aria-label': 'Exercices assignés' }, cases)),
         erreurGenerale,
         h('div', { class: 'fiche-actions' }, enregistrer)),
       acces);

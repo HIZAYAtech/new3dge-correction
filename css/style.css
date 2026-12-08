@@ -82,7 +82,7 @@ button.secondaire { color: var(--texte); background: transparent; border-color: 
 .hz-switch-knob { position: absolute; top: 3px; left: 3px; width: 28px; height: 20px; background: var(--drop); border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22); }
 .hz-switch[aria-checked="true"] .hz-switch-knob { transform: translateX(12px); }
 
-/* ---------- Étape 2 : Promo et Élève ---------- */
+/* ---------- Écran Élève ---------- */
 :root {
   --ok: #047857;
   --manquant: #b91c1c;
@@ -120,33 +120,9 @@ a.bouton {
   border: 1px solid var(--bord); border-radius: 6px;
 }
 
-/* Filtres */
-.filtres { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-button.filtre {
-  padding: 0.3rem 0.8rem; font-size: 0.875rem; font-weight: 500;
-  color: var(--texte); background: transparent; border: 1px solid var(--bord); border-radius: 999px;
-}
-button.filtre[aria-pressed="true"] { color: var(--fond); background: var(--accent); border-color: var(--accent); }
-button.filtre[aria-pressed="true"] .discret { color: inherit; opacity: 0.75; }
-
-/* Tableau Promo */
-table.liste { width: 100%; max-width: 64rem; border-collapse: collapse; background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; overflow: hidden; }
-table.liste th, table.liste td { padding: 0.55rem 0.9rem; text-align: left; border-bottom: 1px solid var(--bord); }
-table.liste th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texte-doux); }
-table.liste tr:last-child td { border-bottom: none; }
-tr.cliquable { cursor: pointer; }
-tr.cliquable:hover { background: var(--fond); }
-tr.cliquable a { text-decoration: none; font-weight: 600; }
-
 .badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; border: 1px solid currentColor; }
 .dept-chara { color: var(--chara); }
 .dept-enviro { color: var(--enviro); }
-
-/* Cellules du tableau : surtout pas display:flex, qui empilerait Livraison et Correction. */
-.livraison > * + * { margin-left: 0.6rem; }
-.compte { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3.2rem; }
-.progression { display: inline-block; width: 8rem; height: 0.45rem; background: var(--fond); border: 1px solid var(--bord); border-radius: 999px; overflow: hidden; }
-.progression > span { display: block; height: 100%; background: var(--ok); }
 
 /* Écran Élève */
 .ecran-eleve #page { padding: 1rem 1.5rem; }
@@ -277,26 +253,12 @@ button.grille-niveau.niveau-triche[aria-pressed="true"] { background: var(--tric
 .grille-ligne[inert] { opacity: 0.55; }
 .grille-commentaire[readonly] { cursor: default; opacity: 0.75; }
 
-/* Promo : exercice, export, réglages */
-.sous-titre-h1 { font-weight: 500; color: var(--texte-doux); font-size: 1.1rem; }
-.outils-promo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 1rem; max-width: 64rem; }
-.outils-promo .filtres { margin-bottom: 0; }
-.export { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; font-size: 0.875rem; }
-.export button { padding: 0.4rem 0.9rem; font-size: 0.875rem; }
-.export-secours { display: block; width: 100%; max-width: 64rem; height: 8rem; margin-bottom: 1rem; font: 0.8rem ui-monospace, monospace; }
-.reglages { max-width: 64rem; margin-bottom: 1rem; padding: 0.6rem 0.9rem; background: var(--surface); border: 1px solid var(--bord); border-radius: 8px; font-size: 0.875rem; }
-.reglages summary { cursor: pointer; font-weight: 600; }
-.reglages-criteres { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.3rem 1rem; margin-top: 0.6rem; }
-.reglage-critere { display: flex; align-items: center; gap: 0.35rem; }
-.progression.complete > span { background: var(--accent); }
-
 /* ---------- Refonte : exercices, curseur, vignettes ---------- */
 .choix-exercice { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--texte-doux); }
 .choix-exercice select {
   font: inherit; font-size: 0.9rem; font-weight: 600; color: var(--texte);
   padding: 0.3rem 0.4rem; background: var(--surface); border: 1px solid var(--bord); border-radius: 6px;
 }
-.non-concerne { font-style: italic; }
 
 /* Curseur de notation */
 .grille-ligne { display: flex; align-items: center; gap: 0.3rem; }

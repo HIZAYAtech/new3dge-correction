@@ -1,0 +1,52 @@
+/* Écrans Promo et Profs (js/entete.js, afficherCadre) : Nav à gauche pour le superviseur, compte en
+   haut à droite, contenu centré, fiche à droite au besoin. Après css/charte/ et commun.css. */
+
+body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: 100vh; height: 100dvh; --rail: 0px; }
+body:has(> .hz-nav-rail:not([hidden])) { grid-template-columns: auto minmax(0, 1fr); --rail: var(--rail-width); }
+.corps { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* Nav */
+a.hz-nav-item { text-decoration: none; }
+.hz-nav-rail { padding-top: var(--space-2); } /* le nom à la hauteur du compte */
+.hz-nav-rail .hz-nav-item { height: 36px; }
+.hz-nav-bar { order: 1; }
+.hz-nav-bar .hz-nav-head { display: none; }
+@media (max-width: 900px) { body { grid-template-rows: minmax(0, 1fr) auto; } }
+
+/* Compte */
+.barre { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); min-height: 56px; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-6); }
+.barre .titre-app { font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; }
+.hz-nav-rail:not([hidden]) + .corps .titre-app { visibility: hidden; } /* déjà dans la Nav */
+.barre .compte { display: flex; align-items: center; gap: var(--space-3); color: var(--ink-2); }
+.barre .hz-menu .hz-btn { color: var(--ink-2); font-weight: 400; }
+@media (max-width: 600px) { .barre .titre-app { visibility: hidden; width: 0; white-space: nowrap; } }
+
+/* Contenu : une colonne de 720 px, au milieu de la fenêtre (et non de ce que laisse la Nav) tant qu'elle
+   y tient. Le titre et le contenu ont le même bord gauche. */
+.ecran { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.liste { min-height: 0; overflow: auto; }
+.liste > .hz-toolbar, .contenu {
+  --gauche: max(var(--space-6), (100% - var(--rail)) / 2 - 360px);
+  padding-left: var(--gauche); padding-right: max(var(--space-6), 100% - var(--gauche) - 720px);
+}
+.hz-toolbar-actions { flex: 0 1 auto; flex-wrap: wrap; }
+.contenu { padding-block: var(--space-12); display: flex; flex-direction: column; gap: var(--space-8); }
+
+/* Fiche à droite */
+.fiche { min-height: 0; overflow: auto; border-left: 1px solid var(--rule); padding: var(--space-4) var(--space-6) 0; display: flex; flex-direction: column; gap: var(--space-8); }
+.fiche > :last-child { padding-bottom: var(--space-12); }
+.ecran:has(.fiche:not([hidden])) { grid-template-columns: minmax(0, 1fr) var(--inspector-width); --rail: 0px; }
+@media (max-width: 900px) {
+  .ecran:has(.fiche:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .ecran:has(.fiche:not([hidden])) .liste { display: none; }
+  .fiche { border-left: 0; }
+}
+.fiche-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.fiche-tete h2 { margin: 0; padding: var(--space-1) 0; min-width: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; overflow-wrap: break-word; outline: none; }
+.fiche-tete .hz-iconbtn { flex: none; margin-right: calc(-1 * var(--space-2)); }
+.fiche .hz-field-msg:empty { display: none; }
+.cases { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-1); }
+
+/* Messages : au-dessus de la Nav du bas ; fiche ouverte, sous la liste */
+@media (max-width: 900px) { body:has(> .hz-nav-bar:not([hidden])) > .avis { bottom: calc(64px + var(--space-4)); } }
+@media (min-width: 901px) { body:has(.fiche:not([hidden])) > .avis { right: calc(var(--inspector-width) + var(--space-6)); } }
