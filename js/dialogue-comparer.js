@@ -1,7 +1,7 @@
 // Fenêtre « Comparer » : choix du fichier « avant » et du fichier « après ».
 
 import { h, vider } from './dom.js';
-import { urlVignette, estImage, estVideo } from './drive.js';
+import { estImage, estVideo } from './drive.js';
 import { sansPrefixe } from './livraison.js';
 
 /** Ce qui empêche de comparer ces deux fichiers, ou ''. */
@@ -16,9 +16,10 @@ function obstacle(avant, apres) {
  * @param dialogue     élément <dialog>
  * @param groupes      [{ chemin, fichiers }] : les fichiers de la livraison, par dossier
  * @param proposition  { avant, apres } : identifiants préremplis, ou null
+ * @param imageVignette  voir vignettes.js
  * @param surChoix     (avant, apres) => void
  */
-export function choisirComparaison(dialogue, { groupes, eleve, proposition, surChoix }) {
+export function choisirComparaison(dialogue, { groupes, eleve, imageVignette, proposition, surChoix }) {
   const lisibles = groupes
     .map((g) => ({ ...g, fichiers: g.fichiers.filter((f) => estImage(f.name) || estVideo(f.name)) }))
     .filter((g) => g.fichiers.length);
@@ -42,11 +43,7 @@ export function choisirComparaison(dialogue, { groupes, eleve, proposition, surC
   function maj() {
     for (const c of [avant, apres]) {
       const f = fichier(c.liste.value);
-      const url = f && urlVignette(f, 480);
-      const nom = f ? h('span', null, sansPrefixe(f.name, eleve)) : '';
-      vider(c.apercu, url
-        ? h('img', { alt: '', referrerpolicy: 'no-referrer', onerror: (ev) => ev.target.replaceWith(nom), src: url }) // `src` en dernier : voir eleve.js
-        : nom);
+      vider(c.apercu, f ? imageVignette(f, 480, h('span', null, sansPrefixe(f.name, eleve))) : '');
     }
     const probleme = obstacle(fichier(avant.liste.value), fichier(apres.liste.value));
     avis.textContent = probleme;

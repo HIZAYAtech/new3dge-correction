@@ -1,7 +1,8 @@
 import { exigerProf } from './auth.js';
 import { afficherEntete } from './entete.js';
 import { listerEleves, filtreCourant, nomComplet } from './eleves.js';
-import { arbreEleve, heureLecture, estImage, estVideo, urlVignette } from './drive.js';
+import { arbreEleve, heureLecture, estImage, estVideo } from './drive.js';
+import { fabriqueVignettes } from './vignettes.js';
 import { vueExercice, statut, planche, tousLesFichiers, sansPrefixe } from './livraison.js';
 import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
@@ -92,6 +93,19 @@ async function demarrer(prof) {
   }
 
   // --- Fichiers -----------------------------------------------------------------
+  /** Une vignette a un lien expiré : relit la livraison, sans redessiner la page. */
+  const imageVignette = fabriqueVignettes(async () => {
+    const lecture = await arbreEleve(eleve.drive_folder_id, { forcer: true });
+    retenir(lecture);
+    return fichiers;
+  });
+
+  function retenir(lecture) {
+    arbre = lecture.arbre;
+    fichiers = tousLesFichiers(arbre);
+    $('etat-drive').textContent = `Drive lu à ${heureLecture(lecture.lu)}`;
+  }
+
   /** Ouvre un fichier, ou aucun (null). L'exercice et la grille ne changent pas. */
   function selectionner(idFichier) {
     if (idFichier === selection && visionneuse) return; // déjà ouvert
@@ -104,17 +118,7 @@ async function demarrer(prof) {
   }
 
   function carteFichier(f, { taille = 640, classe = '' } = {}) {
-    const url = urlVignette(f, taille);
-    const repli = h('span', { class: 'vignette-ext' }, extension(f.name));
-    const image = url
-      ? h('img', {
-        // `src` en DERNIER : Safari lance le chargement dès qu'il le lit, sans attendre
-        // referrerpolicy, et Google refuse alors la miniature.
-        alt: '', loading: 'lazy', referrerpolicy: 'no-referrer',
-        onerror: (ev) => ev.target.replaceWith(repli), // lien expiré : « Actualiser » le renouvelle
-        src: url,
-      })
-      : repli;
+    const image = imageVignette(f, taille, h('span', { class: 'vignette-ext' }, extension(f.name)));
     return h('button', {
       type: 'button',
       class: `vignette ${classe} ${selection === f.id ? 'selectionne' : ''}`,
@@ -233,6 +237,7 @@ async function demarrer(prof) {
   $('btn-comparer').addEventListener('click', () => choisirComparaison($('dialogue-comparer'), {
     groupes: planche(arbre).groupes,
     eleve,
+    imageVignette,
     proposition: comparee ?? propositionComparaison(fichiers, eleve, visionneuse?.idFichier ?? null),
     surChoix: comparer,
   }));
@@ -251,8 +256,7 @@ async function demarrer(prof) {
     $('etat-drive').textContent = 'Lecture du Drive…';
     try {
       const lecture = await arbreEleve(eleve.drive_folder_id, { forcer });
-      arbre = lecture.arbre;
-      fichiers = tousLesFichiers(arbre);
+      retenir(lecture);
       $('btn-comparer').disabled = false;
       if (selection && !fichiers.some((f) => f.id === selection)) selection = null;
       afficherFichiers();
@@ -261,7 +265,6 @@ async function demarrer(prof) {
       } else {
         afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null);
       }
-      $('etat-drive').textContent = `Drive lu à ${heureLecture(lecture.lu)}`;
     } catch (err) {
       $('etat-drive').textContent = '';
       afficherErreurDrive(`Lecture du Drive impossible : ${err.message}`);

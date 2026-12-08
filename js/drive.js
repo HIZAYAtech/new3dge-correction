@@ -4,7 +4,8 @@
 // - Les dossiers demandés au même moment sont lus ensemble (une requête pour 40 dossiers) :
 //   une quinzaine de requêtes pour toute la promo. Google bloque les réseaux qui en font trop.
 // - Cache de session (sessionStorage) partagé par Promo et Élève : on ne relit le
-//   Drive que sur « Actualiser » ou à l'ouverture d'un nouvel onglet.
+//   Drive que sur « Actualiser », dans un nouvel onglet, ou au bout de DUREE_CACHE : la
+//   liste contient les liens des vignettes, que Google coupe au bout de quelques heures.
 
 import { DRIVE_API } from './config.js';
 import { jetonDrive } from './acces-drive.js';
@@ -15,6 +16,7 @@ const MAX_PARALLELE = 12;
 const DOSSIERS_PAR_REQUETE = 40;
 const ATTENTE_LOT = 15; // ms pendant lesquelles on regroupe les dossiers demandés
 const CLE_CACHE = 'drive:v3:'; // v3 : liens de vignettes obtenus avec le jeton
+const DUREE_CACHE = 30 * 60 * 1000; // bien moins que la vie d'un lien de vignette
 
 export class ErreurDrive extends Error {
   constructor(message, statut) {
@@ -135,12 +137,19 @@ export async function lireArbre(idDossier, nom = '', chemin = '') {
 }
 
 // --- Cache de session -------------------------------------------------------
+/** Vrai si une lecture du Drive est assez récente pour que ses liens de vignettes soient bons. */
+export const cacheValable = (lu, maintenant = Date.now()) => {
+  const age = maintenant - lu;
+  return age >= 0 && age < DUREE_CACHE;
+};
+
 function lireCache(idDossier) {
   try {
-    return JSON.parse(sessionStorage.getItem(CLE_CACHE + idDossier));
-  } catch {
-    return null;
-  }
+    const entree = JSON.parse(sessionStorage.getItem(CLE_CACHE + idDossier));
+    if (entree && cacheValable(entree.lu)) return entree;
+    sessionStorage.removeItem(CLE_CACHE + idDossier);
+  } catch { /* cache illisible : on relit le Drive */ }
+  return null;
 }
 
 /**
@@ -211,10 +220,7 @@ export async function lirePlage(idFichier, debut, fin) {
 export const estImage = (nomFichier) => /\.(jpe?g|png)$/i.test(nomFichier);
 export const estVideo = (nomFichier) => /\.(mp4|m4v|webm)$/i.test(nomFichier);
 
-/**
- * Vignette Drive (≈ 320 px). Ces liens expirent au bout de quelques heures :
- * prévoir un repli (onerror) ; « Actualiser » les renouvelle.
- */
+/** Lien de vignette (≈ 320 px). Il expire au bout de quelques heures : passer par vignettes.js. */
 export const urlVignette = (fichier, taille = 320) => (fichier.thumbnailLink
   ? fichier.thumbnailLink.replace(/=s\d+$/, `=s${taille}`)
   : null);

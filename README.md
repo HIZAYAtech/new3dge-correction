@@ -13,6 +13,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `eleve.html`, `js/eleve.js` | Élève : fichiers de l'exercice, visionneuse, grille, J/K pour naviguer |
 | `js/livraison.js` | **Quels fichiers pour quel exercice** : dossiers, captures, tri des dossiers partagés (fonctions pures, testées) |
 | `js/drive.js` | Lecture du Drive (dossiers, images, morceaux de vidéo) + cache de session |
+| `js/vignettes.js` | Vignettes : lien expiré redemandé automatiquement, puis repli sur l'extension |
 | `js/acces-drive.js`, `supabase/functions/jeton-drive/` | Jeton Google temporaire, en lecture seule, pour les profs connectés |
 | `js/lecteur-video.js`, `js/panneau-video.js` | Lecture image par image ; commandes, raccourcis et commentaires |
 | `js/visionneuse-video.js`, `js/commentaires-video.js`, `js/filtre-auteurs.js` | Review d'une vidéo ; lecture et écriture de `commentaires_video` ; qui voit quoi |
@@ -125,7 +126,7 @@ Boutons en haut, ou touche **T** (inactive pendant la saisie) ; choix gardé d'u
 - **Exercice** (par défaut) : les seuls fichiers de l'exercice ouvert, en grandes vignettes ; captures repliées dessous.
 - **Tout le rendu** : toute la livraison, dossier par dossier ; les fichiers de l'exercice ressortent, les autres sont atténués.
 
-Un clic ouvre le fichier, sans changer d'exercice ni de grille. Aucun fichier ouvert : les vignettes prennent toute la largeur. Les miniatures Drive expirent au bout de quelques heures : une vignette devenue illisible affiche l'extension ; « Actualiser » renouvelle les liens.
+Un clic ouvre le fichier, sans changer d'exercice ni de grille. Aucun fichier ouvert : les vignettes prennent toute la largeur. Google coupe les liens de miniature au bout de quelques heures : une vignette refusée redemande toute seule un lien neuf (deux essais, une relecture du Drive par minute au plus), puis affiche l'extension.
 
 ## Visionneuse et annotations
 
@@ -233,7 +234,7 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - LIVRAISON_VFX1 est sur un **Drive partagé** : chaque appel passe `supportsAllDrives=true` et `includeItemsFromAllDrives=true`.
 - **Accès** : un compte de service Google, Lecteur sur LIVRAISON_VFX1 et sur le dossier de test. Sa clé est un secret Supabase ; la fonction `jeton-drive` en tire un jeton **en lecture seule**, valable une heure au plus, et ne le remet qu'à un prof connecté et actif. Le navigateur lit ensuite Google directement : rien ne transite par Supabase. Ni clé API, ni lien public. Un prof désactivé peut garder jusqu'à une heure un jeton déjà reçu.
 - Google bloque les réseaux qui font trop de requêtes : les dossiers demandés ensemble sont lus ensemble (jusqu'à 40 par requête), soit une quinzaine de requêtes pour la promo.
-- Cache de session (`sessionStorage`) partagé par Promo et Élève : changer de page ou d'élève (J/K) ne relit pas le Drive. Le bouton **Actualiser** relit tout (Promo) ou l'élève affiché (Élève). Un nouvel onglet relit le Drive.
+- Cache de session (`sessionStorage`) partagé par Promo et Élève : changer de page ou d'élève (J/K) ne relit pas le Drive. Le bouton **Actualiser** relit tout (Promo) ou l'élève affiché (Élève). Un nouvel onglet relit le Drive ; une lecture de plus de 30 minutes aussi, pour ne jamais garder de lien de miniature expiré.
 
 ## Mise en place (une seule fois)
 
