@@ -218,15 +218,15 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 
 - Curseur à 6 crans : Trop Insuffisant → Insuffisant → Satisfaisant → Bien → Très Bien → Excellent. Pendant le déplacement, le niveau s'affiche en toutes lettres avec sa description ; **enregistré au relâchement**. Au repos, la description est en info-bulle.
 - **Non noté** : piste en pointillés, sans poignée, « non noté » — jamais un niveau par défaut. Le premier clic choisit directement n'importe quel cran.
-- **Non rendu** et **Triche** : boutons à part ; le curseur se grise. Recliquer sur le bouton actif, ou sur **×**, retire la note.
+- **Non Rendu** et **Triche** : boutons à part ; le curseur se grise. Recliquer sur le bouton actif, ou sur **×**, retire la note.
 - Clavier sur un curseur sélectionné : ← → (enregistré après une courte pause), Début / Fin, Suppr pour effacer.
-- Commentaire général enregistré automatiquement ; « Tout en Non rendu » (confirmation s'il y a déjà des notes) ; survol du nom d'un critère : dernier correcteur et date.
+- Commentaire général enregistré automatiquement ; « Tout en Non Rendu » (confirmation s'il y a déjà des notes) ; survol du nom d'un critère : dernier correcteur et date.
 - Grille repliable (bouton ou **G**), état mémorisé ; J / K attendent la fin des enregistrements.
 
 **Promo et export**
 
 - Colonne **Livraison** : statut de l'élève pour l'exercice (« n fichiers », « rien de reconnu… », « hors Drive », « non concerné ») ; total de la livraison en info-bulle. Colonne **Correction** : critères notés / actifs.
-- **Export** (« Copier l'export — exercice ») : une ligne par élève, NOM puis Prénom, élèves `TEST` exclus ; une colonne par critère actif de l'exercice ; intitulé exact du niveau ; **case vide si non noté ou non concerné** (l'alignement sur la liste complète est conservé). Options : en-tête, NOM et Prénom. Élèves et notes relus au moment de l'export.
+- **Copier pour le Sheet** : un bloc de 34 lignes × 11 colonnes (critères de D à N, toujours les mêmes), à coller en **D4** de l'onglet de l'exercice, dont le nom est affiché sous le bouton (`exercices.onglet_sheet`). Ni en-tête ni noms ; élèves par NOM puis Prénom, `TEST` et notes des comptes de test exclus ; libellés exacts de la liste du Sheet. **Case vide** si le critère est désactivé, non noté, ou l'élève non concerné : le collage écrase ce qui existe. Si la base ne compte pas 34 élèves, rien n'est copié (les lignes se décaleraient).
 - La base refuse un critère ou un niveau absent de la grille ; `prof_id` garde le dernier correcteur.
 
 ## Lecture du Drive

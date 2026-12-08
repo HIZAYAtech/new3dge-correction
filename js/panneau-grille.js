@@ -1,7 +1,7 @@
 // Grille de notation de l'écran Élève, pour l'exercice choisi.
 //
 // Par critère : un curseur à 6 crans (Trop insuffisant → Excellent), enregistré au
-// relâchement ; « Non rendu » et « Triche » à part ; recliquer sur le bouton actif ou
+// relâchement ; « Non Rendu » et « Triche » à part ; recliquer sur le bouton actif ou
 // sur × retire la note. Un critère non noté est grisé (« non noté »).
 // Commentaire général enregistré automatiquement.
 // Exercice non assigné au prof : tout est affiché, rien n'est modifiable.
@@ -55,7 +55,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
     placeholder: lectureSeule ? 'Aucun commentaire' : 'Commentaire général pour cet élève…', 'aria-label': 'Commentaire général',
     readonly: lectureSeule,
   });
-  const btnNonRendu = h('button', { type: 'button', class: 'secondaire', onclick: () => toutNonRendu() }, 'Tout en Non rendu');
+  const btnNonRendu = h('button', { type: 'button', class: 'secondaire', onclick: () => toutNonRendu() }, 'Tout en Non Rendu');
 
   vider(zone,
     h('div', { class: 'grille-tete' },
@@ -174,7 +174,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
 
   function toutNonRendu() {
     const autres = actifs.filter((c) => notes.get(c.code)?.niveau && notes.get(c.code).niveau !== NON_RENDU);
-    if (autres.length && !window.confirm(`Remplacer ${autres.length === 1 ? 'la note existante' : `les ${autres.length} notes existantes`} par « Non rendu » ?`)) return;
+    if (autres.length && !window.confirm(`Remplacer ${autres.length === 1 ? 'la note existante' : `les ${autres.length} notes existantes`} par « Non Rendu » ?`)) return;
     const avant = new Map(notes);
     for (const c of actifs) notes.set(c.code, { niveau: NON_RENDU, profNom: 'moi', majLe: new Date().toISOString() });
     actifs.forEach((c) => majCritere(c.code));

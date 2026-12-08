@@ -48,23 +48,31 @@ export function avancementCorrection(notesEleve, actifs) {
   return { notes, total: actifs.length };
 }
 
+// --- Sheet d'évaluation : un onglet par exercice, notes en D4:N37 ---------------------
+export const LIGNES_SHEET = 34;
+/** Colonnes D à N, les mêmes dans tous les onglets. */
+export const COLONNES_SHEET = [
+  'global', 'rigueur-brief', 'rigueur-fichier', 'observation', 'modeling', 'lookdev',
+  'cfx', 'rig-animation', 'fx', 'lighting', 'compositing',
+];
+
 /**
- * Texte tabulé à coller dans le Sheet d'évaluation : une ligne par élève (NOM puis
- * Prénom, élèves de test exclus), une colonne par critère actif dans l'ordre de la
- * grille, intitulé exact du niveau (case vide si non noté ou élève non concerné).
+ * Bloc à coller en D4 de l'onglet de l'exercice : une ligne par élève (NOM puis Prénom, élèves de
+ * test exclus), les 11 colonnes du Sheet, libellé exact du niveau. Case vide si le critère est
+ * désactivé, non noté, ou l'élève non concerné.
  */
-export function texteExport({ eleves, evaluations, grille, exercice, enTete = false, avecNoms = false }) {
-  const actifs = criteresActifs(grille, exercice);
-  const index = indexerNotes(evaluations);
-  const nettoyer = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ');
-  const lignes = [];
-  if (enTete) lignes.push([...(avecNoms ? ['NOM', 'Prénom'] : []), ...actifs.map((c) => c.libelle)]);
-  for (const e of trierEleves(eleves.filter((x) => !estEleveTest(x)))) {
-    const notes = estConcerne(exercice, e) ? index.get(e.id) : null;
-    lignes.push([
-      ...(avecNoms ? [e.nom, e.prenom] : []),
-      ...actifs.map((c) => niveauParCode(grille, notes?.get(c.code)?.niveau)?.libelle ?? ''),
-    ]);
+export function texteSheet({ eleves, evaluations, grille, exercice }) {
+  const promo = trierEleves(eleves.filter((e) => !estEleveTest(e)));
+  if (promo.length !== LIGNES_SHEET) {
+    // Une ligne de trop ou de moins décalerait les notes d'un élève sur un autre.
+    throw new Error(`le Sheet attend ${LIGNES_SHEET} élèves, la base en compte ${promo.length}`);
   }
-  return lignes.map((l) => l.map(nettoyer).join('\t')).join('\n');
+  const actifs = new Set(exercice.criteres_actifs ?? []);
+  const index = indexerNotes(sansCompteTest(evaluations));
+  return promo.map((e) => {
+    const notes = estConcerne(exercice, e) ? index.get(e.id) : null;
+    return COLONNES_SHEET
+      .map((code) => (actifs.has(code) ? niveauParCode(grille, notes?.get(code)?.niveau)?.libelle : null) ?? '')
+      .join('\t');
+  }).join('\n');
 }

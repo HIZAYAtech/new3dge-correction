@@ -15,7 +15,7 @@ const CHAMPS_NOTE = 'eleve_id, critere, niveau, commentaire, updated_at, prof:pr
 export async function listerExercices() {
   const { data, error } = await supabase
     .from('exercices')
-    .select('id, nom, date, cadence, dossiers, elements, departements, ordre, criteres_actifs, grille:grilles(id, nom, criteres, niveaux)')
+    .select('id, nom, date, cadence, dossiers, elements, departements, ordre, criteres_actifs, onglet_sheet, grille:grilles(id, nom, criteres, niveaux)')
     .order('ordre');
   if (error) throw error;
   return data.filter((e) => e.grille);
@@ -74,7 +74,7 @@ export async function effacerNote(eleveId, exerciceId, critere) {
   if (reste?.length) throw new Error(NON_ASSIGNE);
 }
 
-/** Met plusieurs critères au même niveau (« Tout en Non rendu »). */
+/** Met plusieurs critères au même niveau (« Tout en Non Rendu »). */
 export async function noterPlusieurs(eleveId, exerciceId, criteres, niveau) {
   const { data, error } = await supabase
     .from('evaluations')

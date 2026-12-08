@@ -7,7 +7,8 @@ import { h, vider, messageChargement } from './dom.js';
 import { progression, remplirMenuExercices } from './vues.js';
 import { toutesLes } from './periodique.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
-import { criteresActifs, indexerNotes, avancementCorrection, texteExport, estConcerne, sansCompteTest } from './grille.js';
+import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, sansCompteTest } from './grille.js';
+import { copier } from './presse-papiers.js';
 
 const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
 const $ = (id) => document.getElementById(id);
@@ -153,7 +154,6 @@ async function demarrer(prof) {
     choix.hidden = false;
     // Le Drive est en cache : recharger la page est instantané et repart d'un état propre.
     choix.addEventListener('change', () => { choisirExercice(choix.value); window.location.reload(); });
-    $('btn-export').textContent = `Copier l’export — ${exercice.nom}`;
   }
 
   // --- Réglages du superviseur : critères actifs et dossiers ------------------------
@@ -204,40 +204,43 @@ async function demarrer(prof) {
     $('reglages').hidden = false;
   }
 
-  // --- Export ------------------------------------------------------------------
-  $('btn-export').addEventListener('click', async () => {
+  // --- Notes à coller dans le Sheet -----------------------------------------------
+  if (exercice?.onglet_sheet) {
     const etatExport = $('etat-export');
     const secours = $('export-secours');
-    if (!exercice) return;
-    etatExport.textContent = 'Préparation…';
-    try {
-      // Élèves et notes relus au moment de l'export (départements et notes à jour).
-      const [elevesAJour, notesAJour] = await Promise.all([listerEleves(), chargerNotes(exercice.id)]);
-      const texte = texteExport({
-        eleves: elevesAJour,
-        evaluations: sansCompteTest(notesAJour),
-        grille: exercice.grille,
-        exercice,
-        enTete: $('export-entete').checked,
-        avecNoms: $('export-noms').checked,
-      });
-      const nbLignes = texte.split('\n').length - ($('export-entete').checked ? 1 : 0);
-      const nbColonnes = criteresActifs(exercice.grille, exercice).length;
+    const ou = `oller en D4 de l’onglet ${exercice.onglet_sheet} (Cmd+V)`;
+    etatExport.textContent = `C${ou}`;
+    $('export').hidden = false;
+    /** Élèves, réglages et notes relus au moment de la copie. */
+    const preparer = async () => {
+      const [elevesAJour, exercicesAJour, evaluations] = await Promise.all([listerEleves(), listerExercices(), chargerNotes(exercice.id)]);
+      const aJour = exercicesAJour.find((x) => x.id === exercice.id);
+      return texteSheet({ eleves: elevesAJour, evaluations, grille: aJour.grille, exercice: aJour });
+    };
+    $('btn-export').addEventListener('click', async () => {
+      const texte = preparer();
+      const copie = copier(texte); // tout de suite : Safari l'exige pendant le clic
+      copie.catch(() => {});
+      secours.hidden = true;
+      etatExport.textContent = 'Copie…';
       try {
-        await navigator.clipboard.writeText(texte);
-        secours.hidden = true;
-        etatExport.textContent = `Copié ✓ — ${nbLignes} élèves × ${nbColonnes} critères. Colle-le dans le Sheet.`;
+        await texte;
+      } catch (err) {
+        etatExport.textContent = `Rien n’a été copié : ${err.message}`;
+        return;
+      }
+      try {
+        await copie;
+        etatExport.textContent = `Copié. C${ou}`;
       } catch {
         // Copie refusée par le navigateur : texte affiché et sélectionné.
-        secours.value = texte;
+        secours.value = await texte;
         secours.hidden = false;
         secours.select();
-        etatExport.textContent = 'Copie automatique refusée : le texte est sélectionné, fais Cmd+C (ou Ctrl+C).';
+        etatExport.textContent = `Copie refusée par le navigateur : fais Cmd+C, puis c${ou}`;
       }
-    } catch (err) {
-      etatExport.textContent = `Erreur : ${err.message}`;
-    }
-  });
+    });
+  }
 
   btnActualiser.addEventListener('click', () => {
     viderCache();

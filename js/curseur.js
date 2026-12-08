@@ -16,7 +16,7 @@ const PAUSE_CLAVIER = 450;
 /**
  * @param niveaux    [{ code, libelle, description }] de gauche à droite
  * @param valeur     code du niveau choisi, ou null
- * @param neutralise vrai si la note est hors curseur (Non rendu, Triche) : curseur grisé
+ * @param neutralise vrai si la note est hors curseur (Non Rendu, Triche) : curseur grisé
  * @param surApercu  (niveau | null) pendant le déplacement ; null à la fin
  * @param surChoix   (code | null) au relâchement / après la pause clavier
  */
