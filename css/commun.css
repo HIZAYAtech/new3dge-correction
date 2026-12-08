@@ -22,6 +22,8 @@ html [data-theme="dark"] {
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .erreur { color: var(--danger); }
+/* Champ où l'on écrit : son fond et le curseur le montrent, pas un cadre dans le champ */
+.hz-input-wrap .hz-input:focus-visible { outline: none; }
 
 /* Messages (js/charte.js), en bas de l'écran */
 .avis { position: fixed; left: var(--space-6); right: var(--space-6); bottom: var(--space-6); z-index: 40; display: flex; justify-content: center; pointer-events: none; }
@@ -42,6 +44,10 @@ dialog.hz-confirm-scrim::backdrop { background: none; }
 .bandeau-version button { font: inherit; font-size: 13px; font-weight: 500; height: 28px; padding: 0 var(--space-3); color: inherit; background: transparent; border: 0; border-radius: var(--radius-pill); cursor: pointer; }
 .bandeau-version button:hover { background: var(--ink-hover); }
 .bandeau-version button:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+
+/* Interrupteur « Sombre » de la barre : discret, ce n'est qu'un réglage */
+.barre .hz-switch-row { gap: var(--space-2); font-size: 13px; line-height: 18px; min-height: 28px; }
+.barre .hz-switch { zoom: 0.6; }
 
 /* Titre d'un groupe dans un menu */
 .hz-menu-titre { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 13px; line-height: 18px; color: var(--on-ink-2); }

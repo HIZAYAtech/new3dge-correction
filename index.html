@@ -4,67 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- version : écrit par scripts/versionner.mjs, ne pas modifier -->
-  <meta name="version" content="c3158ad66f">
-  <script type="importmap">{"imports":{"./js/acces-drive.js":"./js/acces-drive.js?v=c3158ad66f","./js/annotations.js":"./js/annotations.js?v=c3158ad66f","./js/auth.js":"./js/auth.js?v=c3158ad66f","./js/charte.js":"./js/charte.js?v=c3158ad66f","./js/choix-comparaison.js":"./js/choix-comparaison.js?v=c3158ad66f","./js/commentaires-video.js":"./js/commentaires-video.js?v=c3158ad66f","./js/comparaison.js":"./js/comparaison.js?v=c3158ad66f","./js/config.js":"./js/config.js?v=c3158ad66f","./js/curseur.js":"./js/curseur.js?v=c3158ad66f","./js/dialogue-comparer.js":"./js/dialogue-comparer.js?v=c3158ad66f","./js/dom.js":"./js/dom.js?v=c3158ad66f","./js/drive.js":"./js/drive.js?v=c3158ad66f","./js/droits.js":"./js/droits.js?v=c3158ad66f","./js/eleve.js":"./js/eleve.js?v=c3158ad66f","./js/eleves.js":"./js/eleves.js?v=c3158ad66f","./js/entete.js":"./js/entete.js?v=c3158ad66f","./js/evaluations.js":"./js/evaluations.js?v=c3158ad66f","./js/filtre-auteurs.js":"./js/filtre-auteurs.js?v=c3158ad66f","./js/flux-video.js":"./js/flux-video.js?v=c3158ad66f","./js/formes.js":"./js/formes.js?v=c3158ad66f","./js/grille.js":"./js/grille.js?v=c3158ad66f","./js/lecteur-double.js":"./js/lecteur-double.js?v=c3158ad66f","./js/lecteur-video.js":"./js/lecteur-video.js?v=c3158ad66f","./js/liste-fichiers.js":"./js/liste-fichiers.js?v=c3158ad66f","./js/livraison.js":"./js/livraison.js?v=c3158ad66f","./js/mp4.js":"./js/mp4.js?v=c3158ad66f","./js/octets-video.js":"./js/octets-video.js?v=c3158ad66f","./js/ordre-calques.js":"./js/ordre-calques.js?v=c3158ad66f","./js/panneau-calques.js":"./js/panneau-calques.js?v=c3158ad66f","./js/panneau-grille.js":"./js/panneau-grille.js?v=c3158ad66f","./js/panneau-video.js":"./js/panneau-video.js?v=c3158ad66f","./js/periodique.js":"./js/periodique.js?v=c3158ad66f","./js/presse-papiers.js":"./js/presse-papiers.js?v=c3158ad66f","./js/profs.js":"./js/profs.js?v=c3158ad66f","./js/promo.js":"./js/promo.js?v=c3158ad66f","./js/supabase.js":"./js/supabase.js?v=c3158ad66f","./js/temps-video.js":"./js/temps-video.js?v=c3158ad66f","./js/theme.js":"./js/theme.js?v=c3158ad66f","./js/version.js":"./js/version.js?v=c3158ad66f","./js/vignettes.js":"./js/vignettes.js?v=c3158ad66f","./js/visionneuse-image.js":"./js/visionneuse-image.js?v=c3158ad66f","./js/visionneuse-video.js":"./js/visionneuse-video.js?v=c3158ad66f","./js/vues.js":"./js/vues.js?v=c3158ad66f"}}</script>
-  <script defer src="js/version.js?v=c3158ad66f"></script>
+  <meta name="version" content="2468d7e534">
+  <script type="importmap">{"imports":{"./js/acces-drive.js":"./js/acces-drive.js?v=2468d7e534","./js/annotations.js":"./js/annotations.js?v=2468d7e534","./js/auth.js":"./js/auth.js?v=2468d7e534","./js/charte.js":"./js/charte.js?v=2468d7e534","./js/choix-comparaison.js":"./js/choix-comparaison.js?v=2468d7e534","./js/commentaires-video.js":"./js/commentaires-video.js?v=2468d7e534","./js/comparaison.js":"./js/comparaison.js?v=2468d7e534","./js/config.js":"./js/config.js?v=2468d7e534","./js/connexion.js":"./js/connexion.js?v=2468d7e534","./js/curseur.js":"./js/curseur.js?v=2468d7e534","./js/dialogue-comparer.js":"./js/dialogue-comparer.js?v=2468d7e534","./js/dom.js":"./js/dom.js?v=2468d7e534","./js/drive.js":"./js/drive.js?v=2468d7e534","./js/droits.js":"./js/droits.js?v=2468d7e534","./js/eleve.js":"./js/eleve.js?v=2468d7e534","./js/eleves.js":"./js/eleves.js?v=2468d7e534","./js/entete.js":"./js/entete.js?v=2468d7e534","./js/evaluations.js":"./js/evaluations.js?v=2468d7e534","./js/filtre-auteurs.js":"./js/filtre-auteurs.js?v=2468d7e534","./js/flux-video.js":"./js/flux-video.js?v=2468d7e534","./js/formes.js":"./js/formes.js?v=2468d7e534","./js/grille.js":"./js/grille.js?v=2468d7e534","./js/lecteur-double.js":"./js/lecteur-double.js?v=2468d7e534","./js/lecteur-video.js":"./js/lecteur-video.js?v=2468d7e534","./js/liste-fichiers.js":"./js/liste-fichiers.js?v=2468d7e534","./js/livraison.js":"./js/livraison.js?v=2468d7e534","./js/mp4.js":"./js/mp4.js?v=2468d7e534","./js/octets-video.js":"./js/octets-video.js?v=2468d7e534","./js/ordre-calques.js":"./js/ordre-calques.js?v=2468d7e534","./js/panneau-calques.js":"./js/panneau-calques.js?v=2468d7e534","./js/panneau-grille.js":"./js/panneau-grille.js?v=2468d7e534","./js/panneau-video.js":"./js/panneau-video.js?v=2468d7e534","./js/periodique.js":"./js/periodique.js?v=2468d7e534","./js/presse-papiers.js":"./js/presse-papiers.js?v=2468d7e534","./js/profs.js":"./js/profs.js?v=2468d7e534","./js/promo.js":"./js/promo.js?v=2468d7e534","./js/supabase.js":"./js/supabase.js?v=2468d7e534","./js/temps-video.js":"./js/temps-video.js?v=2468d7e534","./js/theme.js":"./js/theme.js?v=2468d7e534","./js/version.js":"./js/version.js?v=2468d7e534","./js/vignettes.js":"./js/vignettes.js?v=2468d7e534","./js/visionneuse-image.js":"./js/visionneuse-image.js?v=2468d7e534","./js/visionneuse-video.js":"./js/visionneuse-video.js?v=2468d7e534","./js/vues.js":"./js/vues.js?v=2468d7e534"}}</script>
+  <script defer src="js/version.js?v=2468d7e534"></script>
   <!-- /version -->
   <title>Connexion — Correction New3dge</title>
-  <script src="js/theme.js?v=c3158ad66f"></script>
-  <link rel="stylesheet" href="css/style.css?v=c3158ad66f">
+  <script src="js/theme.js?v=2468d7e534"></script>
+  <link rel="stylesheet" href="css/charte/tokens.css?v=2468d7e534">
+  <link rel="stylesheet" href="css/charte/composants.css?v=2468d7e534">
+  <link rel="stylesheet" href="css/commun.css?v=2468d7e534">
+  <link rel="stylesheet" href="css/connexion.css?v=2468d7e534">
 </head>
 <body>
-  <main class="carte" id="desactive" hidden><h1 role="alert">Compte désactivé</h1></main>
-  <main class="carte" id="connexion">
-    <h1>Correction New3dge</h1>
-    <p class="sous-titre">Saisis ton email : tu recevras un lien de connexion.</p>
+  <p class="nom-outil" id="nom-outil">Correction New3dge</p>
+  <main class="milieu">
+    <div class="etape" id="desactive" hidden><h1 role="alert">Compte désactivé</h1></div>
 
-    <form id="form-connexion" novalidate>
-      <label for="email">Email</label>
-      <input id="email" name="email" type="email" autocomplete="email" required autofocus>
-      <button id="btn-envoyer" type="submit">Recevoir le lien</button>
+    <form class="etape" id="formulaire" novalidate>
+      <div>
+        <h1>Connecte-toi</h1>
+        <p>Tu reçois un lien par mail, sans mot de passe à retenir.</p>
+      </div>
+      <div class="hz-field">
+        <label class="hz-field-label" for="email">Email</label>
+        <div class="hz-input-wrap"><input class="hz-input" id="email" name="email" type="email" autocomplete="email" spellcheck="false" aria-describedby="email-msg" autofocus></div>
+        <div class="hz-field-msg is-error" id="email-msg" role="alert"></div>
+      </div>
+      <button class="hz-btn hz-btn-primary hz-btn-block" id="btn-envoyer" type="submit">Recevoir le lien</button>
     </form>
 
-    <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+    <section class="etape" id="envoye" aria-labelledby="envoye-titre" hidden>
+      <div>
+        <h1 id="envoye-titre" tabindex="-1">Regarde tes mails</h1>
+        <p>Un lien vient de partir vers <b id="adresse-envoyee"></b>. Il est valable une heure et ne sert qu’une fois.</p>
+        <p>Rien reçu ? Regarde dans les indésirables.</p>
+      </div>
+      <div class="suite">
+        <button class="hz-btn" id="btn-changer" type="button">Changer d’adresse</button>
+        <span class="attente" id="attente">Renvoyer le lien dans <span id="compte"></span></span>
+        <button class="hz-link" id="btn-renvoyer" type="button" hidden>Renvoyer le lien</button>
+      </div>
+      <div class="hz-field-msg" id="envoye-msg" role="status"></div>
+    </section>
   </main>
 
-  <script type="module">
-    import { demanderLien, sessionActive, MSG_REFUS } from './js/auth.js';
-
-    const form = document.getElementById('form-connexion');
-    const input = document.getElementById('email');
-    const btn = document.getElementById('btn-envoyer');
-    const msg = document.getElementById('message');
-
-    function afficher(texte, type) {
-      msg.textContent = texte;
-      msg.className = `message ${type}`;
-      msg.hidden = false;
-    }
-
-    function montrerDesactive() {
-      document.getElementById('connexion').hidden = true;
-      document.getElementById('desactive').hidden = false;
-    }
-
-    const motif = new URLSearchParams(window.location.search).get('motif');
-    if (motif === 'refus') afficher(MSG_REFUS, 'erreur');
-    if (motif === 'lien') afficher('Ce lien a expiré ou a déjà servi. Demande un nouveau lien.', 'erreur');
-
-    if (motif === 'desactive') montrerDesactive();
-
-    // Motif de refus : jamais de retour automatique vers Promo, qui renverrait ici.
-    if (motif !== 'refus' && motif !== 'desactive' && await sessionActive()) window.location.replace('promo.html');
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      btn.disabled = true;
-      btn.textContent = 'Envoi…';
-      const { ok, message, desactive } = await demanderLien(input.value);
-      if (desactive) { montrerDesactive(); return; }
-      afficher(message, ok ? 'succes' : 'erreur');
-      btn.disabled = false;
-      btn.textContent = 'Recevoir le lien';
-    });
-  </script>
+  <script type="module" src="js/connexion.js?v=2468d7e534"></script>
 </body>
 </html>

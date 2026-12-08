@@ -17,7 +17,8 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .ecran { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .ecran:has(.fiche:not([hidden])) { grid-template-columns: minmax(0, 1fr) var(--inspector-width); }
 .liste-profs { min-height: 0; overflow: auto; }
-.contenu { max-width: calc(720px + 2 * var(--space-6)); padding: var(--space-12) var(--space-6); display: flex; flex-direction: column; gap: var(--space-8); }
+.liste-profs .hz-toolbar { padding-inline: max(var(--space-6), (100% - 720px) / 2); } /* titre et liste centrés, même bord gauche */
+.contenu { max-width: calc(720px + 2 * var(--space-6)); margin-inline: auto; padding: var(--space-12) var(--space-6); display: flex; flex-direction: column; gap: var(--space-8); }
 .fiche { min-height: 0; overflow: auto; scroll-padding-bottom: var(--space-16); border-left: 1px solid var(--rule); padding: var(--space-4) var(--space-6) 0; display: flex; flex-direction: column; gap: var(--space-8); }
 .fiche > :last-child { padding-bottom: var(--space-12); } /* pas sur .fiche : la barre d'enregistrement se colle au bord */
 @media (max-width: 900px) {
