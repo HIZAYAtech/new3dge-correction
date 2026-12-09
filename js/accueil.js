@@ -1,5 +1,6 @@
 // Écran d'accueil, première page après la connexion (gabarit Accueil de la charte).
-// Prof : ses exercices à corriger, et une action, « Reprendre la correction ».
+// Prof : « Bonjour Camille », ses exercices à corriger (seulement les siens), et une action :
+// « Corriger Comp », puis « Reprendre la correction » une fois commencé.
 // Superviseur : en plus, l'avancement de tous les exercices et leurs profs.
 import { exigerProf } from './auth.js';
 import { afficherCadre } from './entete.js';
@@ -7,7 +8,7 @@ import { listerEleves, retenirOrdre, nomComplet } from './eleves.js';
 import { arbreEleve, preparerEleve } from './drive.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerToutesNotes, listerVisites, listerAffectations } from './evaluations.js';
 import { estAssigne, estSuperviseur, nomProf } from './droits.js';
-import { avancement, indexParExercice, nouveauxDepots, resumeProf, resumeSuperviseur, texteAvancement, texteDepots, titreDate } from './avancement.js';
+import { avancement, indexParExercice, nouveauxDepots, resumeProf, resumeSuperviseur, salutation, texteAvancement, texteDepots, titreDate } from './avancement.js';
 import { h, vider, messageChargement } from './dom.js';
 import { etat, icone } from './charte.js';
 
@@ -19,9 +20,9 @@ if (prof) await demarrer(prof);
 async function demarrer(prof) {
   if (window.location.hash) history.replaceState(null, '', window.location.pathname);
   afficherCadre(prof, 'accueil');
-  const titre = titreDate(new Date());
-  $('titre').textContent = titre;
-  document.title = `${titre} — Correction New3dge`;
+  $('titre').textContent = salutation(prof);
+  $('date').textContent = titreDate(new Date());
+  document.title = 'Accueil — Correction New3dge';
   $('page').hidden = false;
   const contenu = $('contenu');
 
@@ -43,8 +44,7 @@ async function demarrer(prof) {
   const superviseur = estSuperviseur(prof);
   const index = indexParExercice(evaluations);
   const etats = new Map(exercices.map((x) => [x.id, avancement(x, eleves, index.get(x.id))]));
-  const miens = exercices.filter((x) => estAssigne(prof, x));
-  const autres = exercices.filter((x) => !estAssigne(prof, x));
+  const miens = exercices.filter((x) => estAssigne(prof, x)); // un prof ne voit que ceux-là
   const reste = (x) => etats.get(x.id).total - etats.get(x.id).notes;
 
   /** Prochain élève à noter de cet exercice ; Promo s'il n'y en a plus. */
@@ -80,9 +80,13 @@ async function demarrer(prof) {
   const courant = exerciceCourant(exercices, prof);
   const cible = enCours.includes(courant) ? courant : enCours[0];
   if (cible) {
+    // Commencé = au moins une note posée dans l'exercice (hors compte de test).
+    const commence = (index.get(cible.id)?.size ?? 0) > 0;
+    const prochain = `Prochain élève : ${nomComplet(etats.get(cible.id).prochain)}`;
     ouverture.append(h('div', { class: 'reprise' },
-      h('button', { type: 'button', class: 'hz-btn hz-btn-primary', id: 'btn-reprendre', onclick: () => ouvrir(cible, { noter: true }) }, 'Reprendre la correction'),
-      h('span', { class: 'destination' }, `${cible.nom} · ${nomComplet(etats.get(cible.id).prochain)}`)));
+      h('button', { type: 'button', class: 'hz-btn hz-btn-primary', id: 'btn-reprendre', onclick: () => ouvrir(cible, { noter: true }) },
+        commence ? 'Reprendre la correction' : `Corriger ${cible.nom}`),
+      h('span', { class: 'destination' }, commence && miens.length > 1 ? `${cible.nom} · ${prochain}` : prochain)));
   }
   const blocs = [ouverture];
 
@@ -124,19 +128,6 @@ async function demarrer(prof) {
       const qui = noms(x);
       return ligne(x, qui.length ? qui.join(', ') : 'Assigné à personne', () => ouvrir(x)).element;
     })));
-  } else if (autres.length) {
-    // Les autres exercices tiennent en une ligne ; « Tout voir » les déplie.
-    const plusieurs = autres.length > 1;
-    const nombre = `${autres.length} ${miens.length ? (plusieurs ? 'autres ' : 'autre ') : ''}${plusieurs ? 'exercices' : 'exercice'}`;
-    const resteLigne = h('div', { class: 'reste' },
-      h('span', null, h('b', null, nombre), ', en lecture seule'),
-      h('button', { type: 'button', class: 'hz-link', id: 'tout-voir', onclick: deplier }, 'Tout voir', icone('droite', 14)));
-    function deplier() {
-      const liste = section('autres', miens.length ? 'Autres exercices' : 'Exercices', autres.length, autres.map((x) => ligne(x, null, () => ouvrir(x)).element));
-      resteLigne.replaceWith(liste);
-      $('autres-titre').focus();
-    }
-    blocs.push(resteLigne);
   }
   vider(contenu, blocs);
 

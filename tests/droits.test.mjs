@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nomProf, peutNoter, exerciceParDefaut, groupesExercices } from '../js/droits.js';
+import { nomProf, peutNoter, exerciceParDefaut, groupesExercices, exercicesVisibles } from '../js/droits.js';
 
 const exos = ['a', 'b', 'c'].map((id) => ({ id, nom: id.toUpperCase() }));
 const prof = (exercices, role = 'prof') => ({ role, exercices });
@@ -29,10 +29,17 @@ test('exercice ouvert par défaut', () => {
   assert.equal(exerciceParDefaut([], prof([])), null);
 });
 
-test('menu : mes exercices d’abord', () => {
-  assert.deepEqual(ids(groupesExercices(exos, prof(['b']))), [['Mes exercices', 'b'], ['Autres exercices (lecture seule)', 'ac']]);
-  assert.deepEqual(ids(groupesExercices(exos, prof([]))), [['Autres exercices (lecture seule)', 'abc']]);
-  assert.deepEqual(ids(groupesExercices(exos, prof(['a', 'b', 'c']))), [['Mes exercices', 'abc']]);
+test('un prof ne voit que ses exercices ; le superviseur, tous', () => {
+  assert.deepEqual(exercicesVisibles(exos, prof(['c', 'a'])).map((x) => x.id), ['a', 'c'], 'dans l’ordre des exercices');
+  assert.deepEqual(exercicesVisibles(exos, prof([])), []);
+  assert.deepEqual(exercicesVisibles(exos, prof(['b'], 'superviseur')).map((x) => x.id), ['a', 'b', 'c']);
+});
+
+test('menu : un prof n’y voit que les siens ; le superviseur, les siens d’abord', () => {
+  assert.deepEqual(ids(groupesExercices(exos, prof(['b']))), [[null, 'b']]);
+  assert.deepEqual(ids(groupesExercices(exos, prof(['c', 'a']))), [[null, 'ac']]);
+  assert.deepEqual(ids(groupesExercices(exos, prof([]))), [[null, '']]);
+  assert.deepEqual(ids(groupesExercices(exos, prof(['a', 'b', 'c']))), [[null, 'abc']]);
   assert.deepEqual(ids(groupesExercices(exos, prof([], 'superviseur'))), [[null, 'abc']]);
   assert.deepEqual(ids(groupesExercices(exos, prof(['b'], 'superviseur'))), [['Mes exercices', 'b'], ['Autres exercices', 'ac']]);
 });

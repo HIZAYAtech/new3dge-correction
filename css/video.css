@@ -29,7 +29,6 @@
 .vv-commandes .hz-btn { height: 32px; } /* même hauteur que les boutons ronds de la barre */
 .vv-reglages { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: auto; }
 .vv-reglages .hz-btn { font-weight: 400; color: var(--ink-2); }
-.vv-reglages .hz-menu-pop { top: auto; bottom: calc(100% + 6px); min-width: 128px; transform-origin: bottom right; }
 .vv-reglages [aria-pressed="true"] { color: var(--ink); background: var(--pill-on); box-shadow: inset 0 1px 0 -0.5px var(--pill-edge-hi), inset 0 0 0 0.5px var(--pill-edge-lo); }
 
 /* Commentaires : sous la notation, comme les calques */

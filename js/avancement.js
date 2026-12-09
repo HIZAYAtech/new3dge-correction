@@ -57,6 +57,9 @@ export function nouveauxDepots(exercice, eleves, arbres, depuis) {
 // --- Textes ---------------------------------------------------------------------------
 const pluriel = (n, mot, pl = `${mot}s`) => `${n} ${n > 1 ? pl : mot}`;
 
+/** Titre de l'Accueil : « Bonjour Camille » (le prénom du compte connecté). */
+export const salutation = (prof) => (prof?.prenom?.trim() ? `Bonjour ${prof.prenom.trim()}` : 'Bonjour');
+
 /** « Mercredi 9 décembre » */
 export function titreDate(date) {
   const texte = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -91,7 +94,7 @@ export function texteDepots({ hors, lu, erreur, visite, nouveaux }, maintenant =
  */
 export function resumeProf(restes) {
   const ouverts = restes.filter((r) => r.reste > 0);
-  if (!ouverts.length) return ['Tout est noté dans vos exercices.'];
+  if (!ouverts.length) return [restes.length === 1 ? `Tout est noté en ${restes[0].nom}.` : 'Tout est noté dans vos exercices.'];
   if (ouverts.length === 1) {
     const [r] = ouverts;
     return ['Il vous reste ', { fort: pluriel(r.reste, 'élève') }, ` à noter en ${r.nom}.`];

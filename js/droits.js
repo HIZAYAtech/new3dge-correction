@@ -7,6 +7,9 @@ export const nomProf = (p) => [p?.prenom, p?.nom].filter(Boolean).join(' ') || '
 export const estSuperviseur = (prof) => prof.role === 'superviseur';
 export const estAssigne = (prof, exercice) => prof.exercices.includes(exercice.id);
 
+/** Exercices qu'un compte voit : tous pour le superviseur ; pour un prof, seulement ceux qui lui sont assignés. */
+export const exercicesVisibles = (exercices, prof) => (estSuperviseur(prof) ? exercices : exercices.filter((e) => estAssigne(prof, e)));
+
 /** Grille et commentaire général : le superviseur partout, un prof dans ses exercices. */
 export const peutNoter = (prof, exercice) => estSuperviseur(prof) || estAssigne(prof, exercice);
 
@@ -23,13 +26,14 @@ export function exerciceParDefaut(exercices, prof, { onglet = null, dernier = nu
     ?? miens[0] ?? exercices[0] ?? null;
 }
 
-/** Menu des exercices : les siens d'abord. Un seul groupe sans titre s'il n'y a rien à distinguer. */
+/**
+ * Menu des exercices. Un prof n'y voit que les siens ; le superviseur, les siens d'abord.
+ * Un seul groupe sans titre s'il n'y a rien à distinguer.
+ */
 export function groupesExercices(exercices, prof) {
-  const miens = exercices.filter((e) => estAssigne(prof, e));
-  const autres = exercices.filter((e) => !estAssigne(prof, e));
-  if (estSuperviseur(prof) && (!miens.length || !autres.length)) return [{ titre: null, exercices }];
-  return [
-    { titre: 'Mes exercices', exercices: miens },
-    { titre: estSuperviseur(prof) ? 'Autres exercices' : 'Autres exercices (lecture seule)', exercices: autres },
-  ].filter((g) => g.exercices.length);
+  const visibles = exercicesVisibles(exercices, prof);
+  const miens = visibles.filter((e) => estAssigne(prof, e));
+  const autres = visibles.filter((e) => !estAssigne(prof, e));
+  if (!miens.length || !autres.length) return [{ titre: null, exercices: visibles }];
+  return [{ titre: 'Mes exercices', exercices: miens }, { titre: 'Autres exercices', exercices: autres }];
 }

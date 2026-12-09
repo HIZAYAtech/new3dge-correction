@@ -5,7 +5,7 @@
 
 import { supabase } from './supabase.js';
 import { COMMENTAIRE } from './grille.js';
-import { exerciceParDefaut } from './droits.js';
+import { exerciceParDefaut, exercicesVisibles, estSuperviseur } from './droits.js';
 
 const CLE_EXERCICE = 'exercice:courant';
 const CONFLIT = 'eleve_id,exercice_id,critere';
@@ -29,6 +29,23 @@ export function exerciceCourant(exercices, prof) {
     memoire.dernier = localStorage.getItem(CLE_EXERCICE);
   } catch { /* navigation privée */ }
   return exerciceParDefaut(exercices, prof, memoire);
+}
+/**
+ * Exercices que ce compte peut ouvrir sur Promo et Élève ; un lien direct (?exercice=…) choisit le sien.
+ * null : retour à l'Accueil (prof sans exercice assigné, ou lien vers un exercice qui ne lui est pas assigné).
+ */
+export function exercicesOuverts(exercices, prof) {
+  const visibles = exercicesVisibles(exercices, prof);
+  const adresse = new URL(window.location.href);
+  const demande = adresse.searchParams.get('exercice');
+  if (demande) {
+    if (!visibles.some((x) => x.id === demande)) return null;
+    choisirExercice(demande);
+    adresse.searchParams.delete('exercice'); // un changement d'exercice puis un rechargement le garde
+    history.replaceState(history.state, '', adresse);
+  }
+  if (!visibles.length && !estSuperviseur(prof)) return null;
+  return visibles;
 }
 export function choisirExercice(id) {
   try {

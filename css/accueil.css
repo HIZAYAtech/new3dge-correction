@@ -1,5 +1,5 @@
-/* Écran d'accueil : ce qui s'ajoute à css/ecran.css. Gabarit Accueil de la charte : la date en titre,
-   une phrase de résumé, l'action principale, « À corriger », puis le reste en une ligne. */
+/* Écran d'accueil : ce qui s'ajoute à css/ecran.css. Gabarit Accueil de la charte : « Bonjour Camille »
+   en titre, la date dessous, une phrase de résumé, l'action principale, puis « À corriger ». */
 
 .contenu { padding-block: var(--space-6) var(--space-12); gap: var(--space-12); }
 
@@ -16,7 +16,3 @@
 .hz-section-title { outline: none; }
 .hz-list-value { min-width: 0; white-space: nowrap; }
 
-/* Le reste, en une ligne */
-.reste { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); padding-top: var(--space-4); font-size: 15px; line-height: 22px; color: var(--ink-2); }
-.reste b { color: var(--ink); font-weight: 500; }
-.reste .hz-link { margin-left: auto; font-size: 15px; line-height: 22px; }

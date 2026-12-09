@@ -6,7 +6,7 @@ import { arbreEleve, viderCache, heureLecture } from './drive.js';
 import { RIEN, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
-import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, libelleDepartements, noterVisite } from './evaluations.js';
+import { listerExercices, exercicesOuverts, exerciceCourant, choisirExercice, chargerNotes, libelleDepartements, noterVisite } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, sansCompteTest } from './grille.js';
 import { optionsExercices } from './vues.js';
 import { copier } from './presse-papiers.js';
@@ -57,14 +57,17 @@ async function demarrer(prof) {
     vider($('contenu'), h('p', { class: 'erreur' }, messageChargement('la liste des élèves et des exercices', err)));
     return;
   }
+  exercices = exercicesOuverts(exercices, prof);
+  if (!exercices) { window.location.replace('accueil.html'); return; }
   const exercice = exerciceCourant(exercices, prof);
   noterVisite(exercice?.id); // nouveaux dépôts comptés à partir d'ici, sur l'accueil
   const { annoncer, fermer } = messages($('avis'));
   const alerter = (message) => annoncer(message, null, 'alerte');
 
   // --- Exercice ----------------------------------------------------------------
-  if (exercice) {
-    $('nom-exercice').textContent = exercice.nom;
+  if (exercice) $('nom-exercice').textContent = exercice.nom;
+  if (exercices.length < 2) $('choix-exercice').remove(); // un seul exercice : son nom en titre suffit
+  else {
     $('choix-exercice').replaceWith(menu({
       libelle: 'Changer d’exercice', classe: 'hz-btn hz-btn-sm',
       options: optionsExercices(exercices, prof, exercice, (x) => (x.departements.length === 1 ? `${x.nom} (${libelleDepartements(x)})` : x.nom)),

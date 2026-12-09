@@ -49,9 +49,9 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 
 ## Accueil
 
-Première page après la connexion. Titre : la date du jour.
+Première page après la connexion. Titre : « Bonjour » et le prénom du compte ; la date du jour dessous, plus petite.
 
-- **Prof** : une phrase de résumé (« Il vous reste 22 élèves à noter en Comp. »), puis **À corriger**, ses exercices assignés, chacun avec « 12 / 34 notés » et les nouveaux dépôts depuis sa dernière visite. **Reprendre la correction** ouvre le prochain élève non noté (de A à Z, élèves non concernés et élève TEST ignorés) du dernier exercice ouvert, sinon du premier qui n'est pas fini ; un clic sur une ligne fait pareil pour cet exercice. Un exercice fini dit « Terminé ». Les autres exercices tiennent en une ligne, « Tout voir » les déplie (clic : Promo de l'exercice).
+- **Prof** : une phrase de résumé (« Il vous reste 22 élèves à noter en Comp. »), puis **À corriger**, ses exercices assignés (et eux seuls), chacun avec « 12 / 34 notés » et les nouveaux dépôts depuis sa dernière visite. L'action principale ouvre le prochain élève non noté (de A à Z, élèves non concernés et élève TEST ignorés) du dernier exercice ouvert, sinon du premier qui n'est pas fini : « Corriger Comp » tant qu'aucune note n'y est posée, « Reprendre la correction » ensuite, avec « Prochain élève : NOM Prénom » dessous ; un clic sur une ligne fait pareil pour cet exercice. Un exercice fini dit « Terminé » ; tout fini, la phrase devient « Tout est noté en Comp. » et l'action disparaît.
 - **Superviseur** : en plus, **Tous les exercices**, avec leur avancement et leurs profs (comptes de test exclus), ce qui n'est assigné à personne en premier.
 - **Noté** : tous les critères actifs de l'exercice ont un niveau ; les notes du compte de test ne comptent pas.
 - **Dernière visite** : seule donnée ajoutée (table `visites`, une ligne par prof et par exercice, fonction `noter_visite`). Elle est notée à l'ouverture de Promo ou de l'écran Élève sur cet exercice. Un dépôt = un élève dont un fichier de l'exercice a été ajouté ou modifié sur le Drive depuis.
@@ -67,7 +67,7 @@ Seuls les emails présents **et actifs** dans la table `profs`.
 - Un lien de connexion est valable 1 heure et ne sert qu'une fois ; le mail le dit, sous le bouton, avec l'adresse du site pour en redemander un (modèles dans `supabase/templates/`, poussés par `supabase config push`).
 - Lien expiré ou déjà servi (Supabase renvoie `otp_expired` / `access_denied` dans l'adresse) : la page de connexion affiche « Ce lien a expiré », une phrase, l'adresse si ce navigateur l'a déjà utilisée, et « Recevoir un nouveau lien » ; jamais le code d'erreur (`js/lien-connexion.js`). Le flux est « implicit » : un lien ouvert dans un autre navigateur ou sur un autre appareil connecte normalement ; s'il arrivait un lien à code (`?code=`) sans session, la page le dit au lieu d'un écran vide.
 
-Règles d'accès : tout prof actif lit tout. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. Noter (grille et commentaire général, table `evaluations`, `prof_id` = dernier correcteur) : le superviseur partout, un prof dans ses exercices assignés (`prof_exercices`, fonction `peut_noter`) ; les autres sont en lecture seule. Chacun ne modifie que ses propres `calques`, `annotations` et `commentaires_video`. Ne montrer à un prof que ses retours est un choix d'affichage : la base laisse tout prof actif lire ceux des autres.
+Règles d'accès : tout prof actif lit élèves, exercices, grilles et profs. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. **Un prof ne voit que ses exercices assignés** (`prof_exercices`) : Accueil, Promo et menu d'exercice de l'écran Élève n'en montrent pas d'autre (un seul exercice : son nom, sans menu) ; un lien direct vers un autre exercice (`?exercice=`) ou un prof sans exercice revient à l'Accueil. « Tout le rendu » reste : les fichiers seulement. La base le garantit : un prof ne lit et n'écrit `evaluations`, `commentaires_video`, `calques` et `annotations` que de ses exercices (règles restrictives, fonction `mes_exercices`, migration `20261214000001`) ; le superviseur, tout. Noter (`prof_id` = dernier correcteur) : fonction `peut_noter`. Chacun ne modifie que ses propres calques, annotations et commentaires vidéo ; dans un même exercice, l'interrupteur « Autres profs » montre ceux des collègues.
 
 ## Gérer les profs
 
@@ -231,6 +231,7 @@ Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le fer
 - Sur l'image : une capsule translucide en haut à droite (Ouvrir dans Drive, fermer ; en Comparer : mode, choix des fichiers, inverser, fermer), « Enregistré » en face, en haut à gauche, et les outils de dessin en bas.
 - Ce qui flotte est concentrique : capsule de 40 px, boutons ronds de 32 centrés (4 px en haut, en bas et sur les côtés), 4 px entre deux boutons ; posée à 12 px (space-3) du bord, et tout ce qui flotte sur un même bord sur la même ligne.
 - « Sombre » est dans le menu du nom, en haut à droite, sur tous les écrans.
+- Tous les menus s'ouvrent dans une couche au-dessus de tout (posés à la fin de la page, `menu()` dans `js/charte.js`) : jamais coupés par l'en-tête ou un panneau, surface pleine, sous leur bouton ou au-dessus si la place manque en bas. Ni séparateur en tête ou en fin, ni retrait à gauche quand aucune ligne n'a d'icône ou de coche.
 - Quand la place manque, dans l'ordre : les actions secondaires passent dans « Plus d'options » (⋯), puis les choix segmentés deviennent des menus déroulants, puis la notation passe sous l'image (fenêtre de 1000 px ou moins). Aucun texte ne passe à la ligne dans une capsule ; aucun nom n'est coupé.
 
 ## Comparaison

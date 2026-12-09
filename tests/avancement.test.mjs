@@ -1,7 +1,7 @@
 // Lancer : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avancement, elevesConcernes, indexParExercice, nouveauxDepots, resumeProf, resumeSuperviseur, texteAvancement, texteDepots, titreDate, quand } from '../js/avancement.js';
+import { avancement, elevesConcernes, indexParExercice, nouveauxDepots, resumeProf, resumeSuperviseur, salutation, texteAvancement, texteDepots, titreDate, quand } from '../js/avancement.js';
 
 // Noms fictifs (le dépôt est public).
 const ELEVES = [
@@ -78,7 +78,14 @@ test('résumé du prof', () => {
   assert.equal(phrase(resumeProf([{ nom: 'Comp', reste: 1 }])), 'Il vous reste 1 élève à noter en Comp.');
   assert.equal(phrase(resumeProf([{ nom: 'Comp', reste: 22 }, { nom: 'FX', reste: 4 }])), 'Il vous reste 22 élèves à noter en Comp et 4 en FX.');
   assert.equal(phrase(resumeProf([{ nom: 'A', reste: 2 }, { nom: 'B', reste: 3 }, { nom: 'C', reste: 5 }])), 'Il vous reste 10 élèves à noter dans 3 exercices.');
-  assert.equal(phrase(resumeProf([{ nom: 'Comp', reste: 0 }])), 'Tout est noté dans vos exercices.');
+  assert.equal(phrase(resumeProf([{ nom: 'Comp', reste: 0 }])), 'Tout est noté en Comp.');
+  assert.equal(phrase(resumeProf([{ nom: 'Comp', reste: 0 }, { nom: 'FX', reste: 0 }])), 'Tout est noté dans vos exercices.');
+});
+
+test('salutation', () => {
+  assert.equal(salutation({ prenom: 'Camille', nom: 'Fictif' }), 'Bonjour Camille');
+  assert.equal(salutation({ prenom: ' ', nom: 'Fictif' }), 'Bonjour');
+  assert.equal(salutation(null), 'Bonjour');
 });
 
 test('résumé du superviseur', () => {

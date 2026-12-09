@@ -369,6 +369,7 @@ export function confirmer({ titre, corps, libelle, danger = true }) {
 export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’options', aGauche = false, options, surChoix }) {
   let liste = options;
   let panneau = null;
+  let suivi = 0; // requestAnimationFrame : le menu suit son bouton (défilement, redimensionnement)
   const texte = h('span', null, libelle ?? '');
   const props = { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => (panneau ? fermer() : ouvrir()) };
   const chevron = icone('bas', 16);
@@ -381,16 +382,48 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
 
   function fermer(rendreFocus = true) {
     if (!panneau) return;
+    cancelAnimationFrame(suivi);
     panneau.remove();
     panneau = null;
     bouton.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', dehors, true);
-    if (rendreFocus) bouton.focus();
+    if (rendreFocus && bouton.isConnected) bouton.focus();
   }
-  const dehors = (ev) => { if (!element.contains(ev.target)) fermer(false); };
+  const dehors = (ev) => { if (!element.contains(ev.target) && !panneau?.contains(ev.target)) fermer(false); };
+
+  /** Ni séparateur en tête, en fin ou en double, ni titre sans rien dessous. */
+  function nettoyer(options) {
+    const l = options.filter((o, i, t) => !o.titre || (t[i + 1] && !t[i + 1].titre && !t[i + 1].separateur));
+    return l.filter((o, i, t) => !o.separateur || (i > 0 && i < t.length - 1 && !t[i + 1].separateur));
+  }
+
+  // Le menu vit dans une couche au-dessus de tout (fin de <body>) : rien de la page ne passe dessus,
+  // ni en-tête, ni panneau, ni image. Placé sous son bouton, ou au-dessus si la place manque en bas.
+  let hauteur = 0;
+  function placer() {
+    if (!panneau) return;
+    if (!bouton.isConnected || !bouton.getClientRects().length) { fermer(false); return; }
+    const r = bouton.getBoundingClientRect();
+    const MARGE = 8, ECART = 6;
+    const dessous = innerHeight - r.bottom - ECART - MARGE, dessus = r.top - ECART - MARGE;
+    const enHaut = hauteur > dessous && dessus > dessous;
+    const place = Math.max(120, enHaut ? dessus : dessous);
+    const h1 = Math.min(hauteur, place);
+    const l = panneau.offsetWidth;
+    const gauche = aGauche ? r.left : r.right - l;
+    panneau.style.maxHeight = `${place}px`;
+    panneau.style.top = `${Math.round(enHaut ? r.top - ECART - h1 : r.bottom + ECART)}px`;
+    panneau.style.left = `${Math.round(Math.min(Math.max(MARGE, gauche), innerWidth - MARGE - l))}px`;
+    panneau.classList.toggle('vers-haut', enHaut);
+  }
+  const suivre = () => { placer(); if (panneau) suivi = requestAnimationFrame(suivre); };
 
   function ouvrir() {
-    panneau = h('div', { class: 'hz-menu-pop', role: 'menu', 'aria-label': libelle ?? etiquette }, liste.map((o) => {
+    const lignes = nettoyer(liste);
+    // Retrait à gauche seulement si une ligne au moins montre une icône ou une coche : sinon, aucun vide.
+    const avecIcones = lignes.some((o) => o.icone || o.choisi === true);
+    const vide = () => (avecIcones ? h('span', { class: 'hz-menu-gap' }) : null);
+    panneau = h('div', { class: 'hz-menu-pop is-calque', role: 'menu', 'aria-label': libelle ?? etiquette }, lignes.map((o) => {
       if (o.separateur) return h('div', { class: 'hz-menu-sep', role: 'separator' });
       if (o.titre) return h('div', { class: 'hz-menu-titre', role: 'presentation' }, o.titre);
       if (o.bascule !== undefined) {
@@ -404,7 +437,7 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
             visuel.setAttribute('aria-checked', String(allume));
             surChoix(o.id, allume);
           },
-        }, h('span', { class: 'hz-menu-gap' }), h('span', { class: 'hz-menu-label' }, o.libelle), visuel);
+        }, vide(), h('span', { class: 'hz-menu-label' }, o.libelle), visuel);
       }
       const exclusif = o.choisi !== undefined;
       return h('button', {
@@ -412,17 +445,23 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
         role: exclusif ? 'menuitemradio' : 'menuitem', 'aria-checked': exclusif ? String(o.choisi) : null,
         onclick: () => { fermer(); surChoix(o.id); },
       },
-      o.icone || o.choisi ? icone(o.icone ?? 'coche', 16) : h('span', { class: 'hz-menu-gap' }),
+      o.icone || o.choisi ? icone(o.icone ?? 'coche', 16) : vide(),
       h('span', { class: 'hz-menu-label' }, o.libelle),
       o.touche ? h('span', { class: 'hz-menu-hint' }, o.touche) : null);
     }));
-    element.append(panneau);
+    // Ouvert depuis une capsule sombre posée sur une image, il en garde le thème.
+    const theme = bouton.parentElement?.closest('[data-theme]');
+    if (theme && theme !== document.documentElement) panneau.setAttribute('data-theme', theme.getAttribute('data-theme'));
+    panneau.addEventListener('keydown', clavier);
+    document.body.append(panneau);
+    hauteur = panneau.offsetHeight;
     bouton.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', dehors, true);
-    (panneau.querySelector('[aria-checked="true"]') ?? choix()[0])?.focus();
+    suivre();
+    (panneau.querySelector('[aria-checked="true"]') ?? choix()[0])?.focus({ preventScroll: true });
   }
 
-  element.addEventListener('keydown', (ev) => {
+  function clavier(ev) {
     if (!panneau) return;
     ev.stopPropagation(); // menu ouvert : aucun raccourci de la page
     if (ev.key === 'Escape') { ev.preventDefault(); fermer(); return; }
@@ -433,7 +472,8 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
     if (cible === undefined) return;
     ev.preventDefault();
     c[cible]?.focus();
-  });
+  }
+  element.addEventListener('keydown', clavier);
 
   return {
     element,

@@ -30,7 +30,9 @@ export function afficherCadre(prof, page) {
   const nav = document.getElementById('nav');
   const lien = (cible, nomIcone, libelle) => h('a', { class: 'hz-nav-item', href: `${cible}.html`, 'aria-current': cible === page && 'page' },
     icone(nomIcone), h('span', { class: 'hz-nav-label' }, libelle));
-  vider(nav, h('div', { class: 'hz-nav-head' }, 'Correction ', h('span', { class: 'hz-brand' }, 'New3dge')), lien('accueil', 'maison', 'Accueil'), lien('promo', 'revue', 'Promo'),
+  vider(nav, h('div', { class: 'hz-nav-head' }, 'Correction ', h('span', { class: 'hz-brand' }, 'New3dge')), lien('accueil', 'maison', 'Accueil'),
+    // Promo : rien à y voir pour un prof sans exercice assigné.
+    ...(estSuperviseur(prof) || prof.exercices.length ? [lien('promo', 'revue', 'Promo')] : []),
     ...(estSuperviseur(prof) ? [lien('exercices', 'coche', 'Exercices'), lien('profs', 'personnes', 'Profs')] : []));
   const orienter = () => { nav.className = `hz-nav hz-nav-${ETROIT.matches ? 'bar' : 'rail'}`; };
   orienter();

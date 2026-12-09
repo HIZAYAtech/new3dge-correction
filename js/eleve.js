@@ -13,7 +13,7 @@ import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { ouvrirComparaison } from './comparaison.js';
 import { ouvrirTableau } from './tableau.js';
 import { completerPaire, propositionComparaison } from './choix-comparaison.js';
-import { listerExercices, exerciceCourant, choisirExercice, noterVisite } from './evaluations.js';
+import { listerExercices, exercicesOuverts, exerciceCourant, choisirExercice, noterVisite } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
 import { optionsExercices } from './vues.js';
@@ -57,6 +57,8 @@ async function demarrer(prof) {
     afficherErreurPage(messageChargement('la liste des élèves et des exercices', err));
     return;
   }
+  exercices = exercicesOuverts(exercices, prof);
+  if (!exercices) { window.location.replace('accueil.html'); return; }
   const eleve = eleves.find((e) => e.id === id);
   if (!eleve) {
     afficherErreurPage('Élève introuvable.');
@@ -108,7 +110,8 @@ async function demarrer(prof) {
 
   // --- Exercice -----------------------------------------------------------------
   const options = () => optionsExercices(exercices, prof, exercice, (x) => (estConcerne(x, eleve) ? x.nom : `${x.nom} (non concerné)`));
-  const choix = exercice && menu({
+  // Un seul exercice : son nom, sans menu.
+  const choix = exercice && exercices.length > 1 && menu({
     libelle: exercice.nom, classe: 'hz-btn hz-btn-sm', options: options(),
     async surChoix(id) {
       document.activeElement?.blur(); // J, K, T et les outils répondent tout de suite
@@ -124,6 +127,7 @@ async function demarrer(prof) {
     },
   });
   if (choix) $('choix-exercice').replaceWith(choix.element);
+  else if (exercice) $('choix-exercice').replaceWith(h('span', { class: 'exercice-seul', id: 'exercice-seul' }, exercice.nom));
 
   function ouvrirGrille() {
     panneau?.detruire();
@@ -450,7 +454,7 @@ async function demarrer(prof) {
     // ← → : fichier précédent ou suivant, sauf sur une vidéo (image par image) ; ↑ ↓ : partout.
     const sens = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
     if (!sens || !selection || comparee || visionneuse?.tableau) return;
-    if (ev.target.closest?.('.cote, [role=slider], .hz-menu')) return;
+    if (ev.target.closest?.('.cote, [role=slider], .hz-menu, .hz-menu-pop')) return;
     const ouvert = fichiers.find((f) => f.id === selection);
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && ouvert && estVideo(ouvert.name)) return;
     ev.preventDefault();
