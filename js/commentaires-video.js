@@ -14,6 +14,7 @@ const versCommentaire = (c) => ({
   image: c.frame,
   texte: c.texte,
   creeLe: c.created_at,
+  majLe: c.updated_at,
   modifie: new Date(c.updated_at) - new Date(c.created_at) > 1000,
 });
 
@@ -42,6 +43,14 @@ export async function modifierCommentaire(id, texte) {
   if (error) throw error;
   if (!data.length) throw new Error("il n'est pas à toi ou n'existe plus");
   return versCommentaire(data[0]);
+}
+
+/** Annule une suppression : le même commentaire, à ses dates. */
+export async function retablirCommentaire(c, { driveFileId, eleveId, exerciceId }) {
+  const { error } = await supabase.from('commentaires_video').insert({
+    id: c.id, drive_file_id: driveFileId, eleve_id: eleveId, exercice_id: exerciceId, frame: c.image, texte: c.texte, created_at: c.creeLe, updated_at: c.majLe,
+  });
+  if (error) throw error;
 }
 
 export async function supprimerCommentaire(id) {

@@ -57,6 +57,7 @@ dialog.hz-confirm-scrim::backdrop { background: none; }
 .hz-list-title { font-weight: 400; }
 
 /* Menu : sur une ligne tant que possible ; long, il défile */
+.hz-menu-label { min-width: 0; overflow-wrap: anywhere; }
 .hz-menu-pop { width: max-content; max-width: 320px; max-height: 70vh; overflow: auto; }
 
 /* Titre d'un groupe dans un menu */

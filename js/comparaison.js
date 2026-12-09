@@ -1,7 +1,9 @@
 // Comparaison de deux fichiers d'un élève, côte à côte ou au volet. Images ou vidéos.
-// Les commentaires vont sur le fichier « après ». Pas de dessin ici.
+// Chaque fichier se change depuis son nom, posé sur l'image. Les commentaires vont sur le
+// fichier « après ». Pas de dessin ici.
 
 import { h, vider, raccourcisInactifs } from './dom.js';
+import { boutonIcone, icone, menu, segmente } from './charte.js';
 import { urlImage, estVideo } from './drive.js';
 import { creerLecteurDouble } from './lecteur-double.js';
 import { creerPanneauVideo } from './panneau-video.js';
@@ -11,28 +13,50 @@ import { avertissement } from './choix-comparaison.js';
 const CLE_MODE = 'comparaison:mode';
 const COTE = 'cote-a-cote';
 const VOLET = 'volet';
+const SEUIL_GLISSER = 5; // px : en deçà, c'est un clic (lecture / pause)
+const PAS_VOLET = 0.05; // flèches, poignée sélectionnée au clavier
 
 const lireMode = () => { try { return localStorage.getItem(CLE_MODE) === VOLET ? VOLET : COTE; } catch { return COTE; } };
 
 /**
+ * @param tete      élément au-dessus de l'image : mode, inversion, fermeture
+ * @param groupes   [{ chemin, fichiers }] : les fichiers comparables, par dossier
+ * @param changer   (role 'avant' | 'apres', id) => void : rouvre avec un autre fichier
+ * @param inverser  () => void : rouvre dans l'autre sens
  * @param quitter   () => void
- * @param inverser  () => void : rouvre la comparaison dans l'autre sens
  */
-export function ouvrirComparaison(zone, { prof, eleve, exercice, avant, apres, quitter, inverser }) {
+export function ouvrirComparaison(zone, {
+  prof, eleve, exercice, avant, apres, groupes, tete, zoneCommentaires, avis, montrerPanneau, changer, inverser, quitter,
+}) {
   let detruit = false;
   let panneau = null;
   let double = null;
   const video = estVideo(apres.name);
 
   // --- Construction ---------------------------------------------------------
-  const bouton = (props, ...enfants) => h('button', {
-    type: 'button', class: 'hz-btn hz-btn-sm', onmousedown: (ev) => ev.preventDefault(), ...props,
-  }, ...enfants);
   const note = h('span', { class: 'cmp-note', role: 'status' });
-  const btnsMode = [[COTE, 'Côte à côte'], [VOLET, 'Volet']].map(([mode, nom]) => bouton({ 'data-mode': mode, title: `${nom} (M pour basculer)`, onclick: () => choisirMode(mode) }, nom));
-  const nomFichier = (role, f) => h('span', { class: 'cmp-nom', title: `${f.chemin}/${f.name}` }, h('strong', null, role), ' ', sansPrefixe(f.name, eleve));
+  const modes = segmente({
+    libelle: 'Comparer', petit: true, valeur: null, surChoix: choisirMode,
+    options: [[COTE, 'Côte à côte'], [VOLET, 'Volet']].map(([id, libelle]) => ({ id, libelle, titre: 'M pour basculer' })),
+  });
+  const fermer = boutonIcone('fermer', 'Quitter la comparaison', quitter);
+  fermer.id = 'btn-fermer';
+  fermer.title += ' (Échap)';
+  vider(tete, modes.element, boutonIcone('inverser', 'Inverser avant et après', inverser), note, fermer);
+
   const cadre = (role, contenu) => h('div', { class: `cmp-cadre cmp-${role}` }, contenu);
-  const poignee = h('div', { class: 'cmp-poignee', title: 'Glisser pour comparer' });
+  const etiquette = (role, mot, f) => {
+    const choix = menu({
+      libelle: `${mot} · ${sansPrefixe(f.name, eleve)}`, classe: 'hz-btn hz-btn-sm hz-glass is-capsule', aGauche: role === 'avant',
+      surChoix: (id) => { if (id !== f.id) changer(role, id); },
+      options: groupes.flatMap((g) => [{ titre: g.chemin || 'Racine du dossier' }, ...g.fichiers.map((x) => ({ id: x.id, libelle: sansPrefixe(x.name, eleve), choisi: x.id === f.id }))]),
+    });
+    choix.element.firstChild.dataset.theme = 'dark'; // le bouton flotte sur l'image ; le menu garde le thème de la page
+    return h('div', { class: `cmp-etiquette cmp-etiquette-${role}`, title: `${f.chemin ? `${f.chemin}/` : ''}${f.name}` }, choix.element);
+  };
+  const poignee = h('div', {
+    class: 'hz-compare-handle', role: 'slider', tabindex: '0', 'aria-label': 'Position du volet', 'aria-valuemin': '0', 'aria-valuemax': '100',
+  }, h('span', { class: 'hz-compare-knob' }, icone('gauche', 14), icone('droite', 14)));
 
   let contenus;
   if (video) {
@@ -42,7 +66,7 @@ export function ouvrirComparaison(zone, { prof, eleve, exercice, avant, apres, q
       cadence: exercice?.cadence,
       surEvenement: (type) => {
         panneau?.surEvenement(type);
-        if (type === 'pret') note.textContent = avertissement(double.avant.reperes, double.apres.reperes);
+        if (type === 'pret' && !detruit) note.textContent = avertissement(double.avant.reperes, double.apres.reperes);
       },
     });
     contenus = [double.avant.element, double.apres.element];
@@ -66,36 +90,65 @@ export function ouvrirComparaison(zone, { prof, eleve, exercice, avant, apres, q
   const scene = h('div', { class: `vv-scene cmp-scene ${video ? '' : 'cmp-images'}`, tabindex: '-1', 'aria-label': `Comparaison de ${avant.name} et ${apres.name}` },
     cadre('avant', contenus[0]), cadre('apres', contenus[1]), poignee);
 
-  if (video) panneau = creerPanneauVideo({ scene, lecteur: double, prof, eleve, exercice, fichier: apres });
-  vider(zone, h('div', { class: 'vv cmp', 'aria-live': 'off' },
-    h('div', { class: 'cmp-tete' },
-      h('div', { class: 'cmp-noms' }, nomFichier('Avant', avant), bouton({ title: 'Inverser avant et après', 'aria-label': 'Inverser avant et après', onclick: inverser }, '⇄'), nomFichier('Après', apres)),
-      note,
-      h('div', { class: 'vi-groupe' }, btnsMode, bouton({ class: 'hz-btn hz-btn-sm cmp-quitter', title: 'Quitter la comparaison (Échap)', onclick: quitter }, 'Quitter'))),
-    scene,
-    panneau?.bas));
+  // --- Volet : toute l'image se tire ; sur une vidéo, un simple clic reste lecture / pause ----
+  // Avant creerPanneauVideo, dont le clic ne doit pas suivre un geste.
+  let part = 0.5;
+  function placerVolet(ratio) {
+    part = Math.min(1, Math.max(0, ratio));
+    scene.style.setProperty('--volet', `${part * 100}%`);
+    poignee.setAttribute('aria-valuenow', String(Math.round(part * 100)));
+  }
+  placerVolet(0.5);
+  let geste = null; // { x, pointeur, tire }
+  let vientDeTirer = false;
+  const suivre = (ev) => {
+    const r = scene.getBoundingClientRect();
+    placerVolet((ev.clientX - r.left) / r.width);
+  };
+  scene.addEventListener('pointerdown', (ev) => {
+    vientDeTirer = false;
+    if (scene.dataset.mode !== VOLET || ev.button !== 0) return;
+    geste = { x: ev.clientX, pointeur: ev.pointerId, tire: !video || Boolean(ev.target.closest('.hz-compare-handle')) };
+    scene.setPointerCapture(ev.pointerId);
+    if (!geste.tire) return;
+    ev.preventDefault();
+    suivre(ev);
+  });
+  scene.addEventListener('pointermove', (ev) => {
+    if (!geste || ev.pointerId !== geste.pointeur) return;
+    geste.tire ||= Math.abs(ev.clientX - geste.x) >= SEUIL_GLISSER;
+    if (geste.tire) suivre(ev);
+  });
+  for (const fin of ['pointerup', 'pointercancel']) {
+    scene.addEventListener(fin, () => {
+      vientDeTirer = Boolean(geste?.tire);
+      geste = null;
+    });
+  }
+  scene.addEventListener('click', (ev) => {
+    if (!vientDeTirer) return;
+    vientDeTirer = false;
+    ev.stopImmediatePropagation();
+    scene.focus({ preventScroll: true });
+  }, true);
+  poignee.addEventListener('keydown', (ev) => {
+    const sens = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (!sens || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    ev.preventDefault(); // les flèches ne vont pas à la vidéo
+    placerVolet(part + sens * PAS_VOLET);
+  });
 
-  // --- Modes --------------------------------------------------------------------
   function choisirMode(mode) {
     scene.dataset.mode = mode;
-    for (const b of btnsMode) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    modes.definir(mode);
     try { localStorage.setItem(CLE_MODE, mode); } catch { /* sans importance */ }
   }
   choisirMode(lireMode());
 
-  const placerVolet = (ratio) => scene.style.setProperty('--volet', `${Math.min(1, Math.max(0, ratio)) * 100}%`);
-  placerVolet(0.5);
-  poignee.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    poignee.setPointerCapture(ev.pointerId);
-  });
-  poignee.addEventListener('pointermove', (ev) => {
-    if (!poignee.hasPointerCapture(ev.pointerId)) return;
-    const r = scene.getBoundingClientRect();
-    placerVolet((ev.clientX - r.left) / r.width);
-  });
-  poignee.addEventListener('click', (ev) => ev.stopPropagation()); // glisser le volet ne lance pas la lecture
+  if (video) panneau = creerPanneauVideo({ scene, lecteur: double, prof, eleve, exercice, fichier: apres, zone: zoneCommentaires, avis, montrerPanneau });
+  vider(zone, h('div', { class: 'vv cmp', 'aria-live': 'off' },
+    h('div', { class: 'cmp-ecran' }, scene, etiquette('avant', 'Avant', avant), etiquette('apres', 'Après', apres)),
+    panneau?.bas));
 
   // --- Clavier ------------------------------------------------------------------
   function surTouche(ev) {
@@ -114,7 +167,8 @@ export function ouvrirComparaison(zone, { prof, eleve, exercice, avant, apres, q
     recharger: async () => panneau?.recharger(),
     changerExercice: async (x) => panneau?.changerExercice(x),
     attendre: async () => panneau?.attendre(),
-    peutFermer: () => panneau?.peutFermer() ?? true,
+    brouillon: () => panneau?.brouillon() ?? false,
+    peutFermer: async () => panneau?.peutFermer() ?? true,
     detruire() {
       if (detruit) return;
       detruit = true;

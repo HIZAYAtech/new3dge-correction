@@ -1,68 +1,86 @@
-/* Écran Élève : vidéo et comparaison, en attendant qu'elles passent entièrement à la charte (étape 5). */
+/* Écran Élève : vidéo, commentaires et comparaison. Après eleve.css. */
 
-.vv { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; }
+/* Vidéo : l'image, la frise, les commandes */
+.vv { display: flex; flex-direction: column; gap: var(--space-1); height: 100%; }
 .vv-scene { position: relative; flex: 1; min-height: 144px; overflow: hidden; cursor: pointer; background: var(--surface-sunken); outline: none; }
 .vv-video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .vv-ecran { position: absolute; inset: 0; }
 .vv-message { pointer-events: none; }
-.vv-barre { position: relative; flex: none; height: 24px; cursor: pointer; touch-action: none; }
-.vv-piste { position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: var(--fill-hover); border-radius: 2px; overflow: hidden; }
-.vv-avance { width: 0; height: 100%; background: var(--ink); }
-.vv-tete { position: absolute; top: 9px; width: 4px; height: 14px; margin-left: -2px; background: var(--ink); border-radius: 2px; pointer-events: none; }
-.vv-marque { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -5px; padding: 0; background: var(--accent); border: 0; border-radius: 50%; cursor: pointer; }
-.vv-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: none; }
-:is(.vv-commandes, .cmp-tete) .hz-btn { font-weight: 400; }
-:is(.vv-commandes, .cmp-tete) .hz-btn[aria-pressed="true"] { color: var(--on-ink); background: var(--ink); }
-.vv-compteur { font-family: var(--font-mono); font-size: 13px; line-height: 18px; white-space: nowrap; }
-.vv-compteur strong { font-weight: 400; }
-.vv-compteur .discret { color: var(--ink-3); }
-.vv-commenter { margin-left: auto; }
-.vv-commentaires { flex: none; max-height: 38%; overflow: auto; }
-.vv-commentaires:has(.vv-saisie:not([hidden])) { max-height: 50%; }
-.vv-liste-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding-block: var(--space-2); }
-.vv-liste-tete h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; }
-.vv-etat { margin-left: auto; font-size: 13px; line-height: 18px; color: var(--ink-3); }
-.vv-saisie { display: grid; gap: var(--space-2); padding-top: var(--space-2); }
-.vv-saisie-titre { font-size: 13px; line-height: 18px; color: var(--ink-2); }
-.vv-saisie-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.vv-liste { list-style: none; margin: 0 calc(-1 * var(--space-2)) 0 0; padding: 0; }
-.vv-commentaire { display: flex; align-items: flex-start; gap: var(--space-2); border-radius: var(--radius-field); }
-.vv-commentaire.actif { background: var(--accent-wash); }
-.vv-aller { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); padding: var(--space-2); font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--radius-field); cursor: pointer; }
-.vv-aller:hover { background: var(--fill); }
-:is(.vv-aller, .vv-marque):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.vv-repere { font-family: var(--font-mono); font-size: 13px; line-height: 18px; }
-.vv-texte { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
-.vv-actions { display: flex; padding: var(--space-1) 0; }
-.vv-actions .hz-btn { font-weight: 400; color: var(--ink-2); }
-.filtre-auteurs { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-2); }
-.filtre-auteurs input { margin: 0; accent-color: var(--ink); }
-:is(.filtre-auteurs, .cmp-choix) select { font: inherit; font-size: 13px; line-height: 18px; height: 32px; min-width: 0; padding: 0 var(--space-2); color: var(--ink); background: var(--fill); border: 0; border-radius: var(--radius-field); }
+.vv-frise { position: relative; flex: none; padding-top: var(--space-3); }
+.vv-frise .hz-range { width: 100%; }
+.vv-marques { position: absolute; left: 14px; right: 14px; top: 0; height: 0; } /* 14 : demi-goutte, aux deux bouts de la piste */
+.vv-marque { position: absolute; left: calc(100% * var(--p)); top: var(--space-1); width: 16px; height: 16px; margin-left: -8px; padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; z-index: 1; }
+.vv-marque::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--accent); transition: transform var(--duration-1) var(--ease-out); }
+.vv-marque:hover { z-index: 2; }
+.vv-marque:hover::before { transform: scale(1.4); }
+.vv-marque:focus-visible { outline: 2px solid var(--focus); }
+/* Le texte du repère : calé sur lui, sans jamais sortir de la frise */
+.vv-bulle { display: none; position: absolute; left: 50%; bottom: calc(100% + var(--space-1)); transform: translateX(calc(-100% * var(--p))); width: max-content; max-width: 320px; padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 18px; text-align: left; white-space: pre-line; overflow-wrap: anywhere; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-field); pointer-events: none; }
+.vv-bulle > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.vv-bulle > span + span { margin-top: var(--space-2); }
+.vv-marque:is(:hover, :focus-visible) .vv-bulle { display: block; }
+.vv-commandes { flex: none; flex-wrap: wrap; }
+.vv-commandes .hz-scrub-frame { min-width: 13ch; }
+.vv-reglages { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: auto; }
+.vv-reglages .hz-btn { font-weight: 400; color: var(--ink-2); }
+.vv-reglages .hz-menu-pop { top: auto; bottom: calc(100% + 6px); min-width: 128px; transform-origin: bottom right; }
+.vv-reglages [aria-pressed="true"] { color: var(--on-ink); background: var(--ink); }
 
-:is(.filtre-auteurs, .cmp-choix) select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Commentaires : sous la notation, comme les calques */
+.commentaires { flex: none; max-height: clamp(280px, 45%, 520px); display: flex; flex-direction: column; border-top: 1px solid var(--rule); padding: var(--space-3) 0 var(--space-6) var(--space-6); }
+.commentaires-tete { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); min-height: 32px; padding-right: var(--space-6); margin-bottom: var(--space-2); }
+.commentaires-tete .filtre-auteurs { margin-left: auto; }
+.commentaires-tete .hz-btn { margin-right: calc(-1 * var(--space-3)); font-weight: 400; color: var(--ink-2); }
+.commentaires-tete .hz-switch-row { gap: var(--space-2); min-height: 28px; font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: 0; color: var(--ink-2); }
+.commentaires-tete .hz-switch { zoom: 0.6; }
+.vv-etat.erreur { flex-basis: 100%; order: 1; }
+.vv-saisie { flex: none; display: grid; gap: 6px; padding-right: var(--space-6); }
+.vv-saisie .hz-input { display: block; overflow: auto; }
+.vv-saisie-actions { display: flex; gap: var(--space-1); }
+.vv-liste { list-style: none; flex: 0 1 auto; min-height: 0; overflow: hidden scroll; margin: var(--space-2) 0 0 calc(-1 * var(--space-3)); padding: 0; }
+.vv-liste:empty { display: none; }
+.vv-commentaire { position: relative; border-radius: var(--radius-field); }
+.vv-commentaire:hover { background: var(--fill); }
+.vv-commentaire.actif { background: var(--fill-hover); }
+.vv-aller { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--space-3); width: 100%; padding: var(--space-2) var(--space-3); font: inherit; font-size: 13px; line-height: 18px; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--radius-field); cursor: pointer; }
+.vv-aller:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.vv-repere { font-family: var(--font-mono); color: var(--accent-ink); }
+.vv-texte { white-space: pre-wrap; overflow-wrap: anywhere; }
+.vv-meta { grid-column: 2; color: var(--ink-3); }
+.vv-commentaire:has(.vv-actions) .vv-meta { padding-right: 56px; }
+.vv-actions { position: absolute; right: var(--space-2); bottom: 2px; display: flex; opacity: 0; }
+.vv-actions .hz-iconbtn { width: 28px; height: 28px; color: var(--ink-2); }
+.vv-actions .hz-iconbtn:hover { color: var(--ink); }
+.vv-commentaire:is(:hover, :focus-within) .vv-actions { opacity: 1; }
+@media (hover: none) { .vv-actions { opacity: 1; } }
 
 /* Comparaison */
-.cmp-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); flex: none; }
-.cmp-noms { display: flex; align-items: center; gap: var(--space-3); min-width: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
-.cmp-nom { min-width: 0; overflow-wrap: anywhere; }
-.cmp-nom strong { font-weight: 400; color: var(--ink-3); }
-.cmp-note { font-size: 13px; line-height: 18px; color: var(--warn); }
+.cmp-note { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: var(--warn); padding-left: var(--space-2); }
+.en-comparaison .fichier-ouvert .hz-seg { flex: none; margin-right: var(--space-1); }
+.cmp-ecran { position: relative; flex: 1; min-height: 144px; }
+.cmp-scene { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
+.cmp-images { cursor: default; }
 .cmp-cadre { position: absolute; inset: 0; background: var(--surface-sunken); overflow: hidden; }
 .cmp-scene[data-mode="cote-a-cote"] .cmp-avant { right: calc(50% + 1px); }
 .cmp-scene[data-mode="cote-a-cote"] .cmp-apres { left: calc(50% + 1px); }
-.cmp-scene[data-mode="cote-a-cote"] .cmp-poignee { display: none; }
+.cmp-scene[data-mode="cote-a-cote"] .hz-compare-handle { display: none; }
+.cmp-scene[data-mode="volet"] { touch-action: none; }
+.cmp-scene[data-mode="volet"].cmp-images { cursor: ew-resize; }
 .cmp-scene[data-mode="volet"] .cmp-avant { z-index: 1; clip-path: inset(0 calc(100% - var(--volet)) 0 0); }
-.cmp-poignee { position: absolute; z-index: 2; top: 0; bottom: 0; left: var(--volet); width: 32px; margin-left: -16px; cursor: ew-resize; touch-action: none; }
-.cmp-poignee::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: #fff; }
-.cmp-poignee::after { content: "⇔"; position: absolute; top: 50%; left: 0; width: 32px; height: 32px; margin-top: -16px; display: grid; place-items: center; color: #141414; background: #fff; border-radius: 50%; font-size: 15px; }
-.cmp-images { cursor: default; }
-.dialogue { width: min(880px, calc(100vw - 2 * var(--space-6))); max-height: 85vh; padding: var(--space-6); color: var(--ink); background: var(--surface-raised); border: 0; border-radius: var(--radius-sheet); overflow: auto; }
-.dialogue::backdrop { background: rgba(20, 20, 20, 0.28); }
-:root[data-theme="dark"] .dialogue::backdrop { background: rgba(0, 0, 0, 0.6); }
-.dialogue-tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
-.dialogue-tete h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; }
-.cmp-paire { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-4); align-items: center; }
-.cmp-choix { display: grid; gap: var(--space-2); }
-.cmp-choix select { width: 100%; height: 36px; padding-inline: var(--space-3); }
-.cmp-choix .vignette-image { font-size: 13px; color: var(--ink-3); }
-.cmp-valider { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-4); margin-top: var(--space-6); }
+.hz-compare-handle { z-index: 2; left: var(--volet); cursor: ew-resize; }
+.hz-compare-handle::before { content: ""; position: absolute; inset: 0 -15px; } /* plus facile à saisir */
+.cmp-scene:hover .hz-compare-knob { transform: translate(-50%, -50%) scale(1.1); }
+.cmp-etiquette { position: absolute; top: var(--space-3); max-width: calc(50% - 2 * var(--space-3)); z-index: 3; }
+.cmp-etiquette-avant { left: var(--space-3); }
+.cmp-etiquette-apres { right: var(--space-3); }
+.cmp-etiquette .hz-menu { max-width: 100%; }
+.cmp-etiquette .hz-menu > .hz-btn { height: auto; min-height: 28px; padding-block: 5px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; border-radius: var(--radius-float); }
+.cmp-etiquette .hz-menu > .hz-btn:hover { background: var(--surface-float-hover); }
+.cmp-etiquette .hz-menu-chev { flex: none; }
+
+@media (max-width: 1000px) {
+  .commentaires { border-top: 0; padding-left: var(--space-3); }
+}
+@media (max-width: 700px) {
+  .vv-cadence { display: none; }
+}

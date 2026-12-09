@@ -20,7 +20,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/lecteur-video.js`, `js/panneau-video.js` | Lecture image par image ; commandes, raccourcis et commentaires |
 | `js/visionneuse-video.js`, `js/commentaires-video.js`, `js/filtre-auteurs.js` | Review d'une vidéo ; lecture et écriture de `commentaires_video` ; qui voit quoi |
 | `js/comparaison.js`, `js/lecteur-double.js` | Comparaison de deux fichiers ; deux vidéos lues ensemble |
-| `js/dialogue-comparer.js`, `js/choix-comparaison.js` | Choix des deux fichiers ; proposition par défaut (fonctions pures, testées) |
+| `js/choix-comparaison.js` | Fichiers comparés d'office (fonctions pures, testées) |
 | `js/mp4.js`, `js/temps-video.js` | Cadence et instant exact de chaque image d'un MP4 (fonctions pures, testées) |
 | `js/octets-video.js`, `js/flux-video.js`, `sw-video.js` | Lecture progressive des vidéos du Drive |
 | `js/visionneuse-image.js` | Visionneuse JPG/PNG : zoom, déplacement, outils d'annotation, raccourcis |
@@ -177,17 +177,18 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 
 - **Numéro d'image** : la première est la 0. La cadence et l'instant de chaque image sont **lus dans le fichier** (les élèves livrent en 24, 25 ou 30 i/s) ; à défaut, la cadence de l'exercice (24).
 - Un commentaire garde le numéro de l'image. Pour l'afficher, la vidéo est amenée au milieu de cette image : même résultat sur tous les postes. Après chaque saut, l'outil vérifie l'image affichée (Safari se trompe parfois) et recommence si besoin.
-- Un commentaire appartient à un élève, un fichier, un **exercice** et un **prof**. Chacun ne voit que les siens ; la case « Voir les commentaires des autres profs », décochée à chaque ouverture, montre les autres en lecture seule. Le superviseur voit tout, avec un filtre par prof.
-- Un clic sur un commentaire, ou sur son repère, met en pause et y va. Chacun ne modifie et ne supprime que les siens (RLS).
+- Un commentaire appartient à un élève, un fichier, un **exercice** et un **prof**. Chacun ne voit que les siens ; l'interrupteur « Autres profs », éteint à chaque ouverture, montre les autres en lecture seule. Le superviseur voit tout, avec un menu par prof.
+- Les commentaires sont sous la notation, à droite. Le champ est toujours là : y entrer (ou **C**) met en pause et retient l'image. Un commentaire commencé n'est jamais perdu sans confirmation ; un commentaire supprimé peut être rétabli (« Annuler »).
+- Un clic sur un commentaire, ou sur son repère de la frise, met en pause et y va. Chacun ne modifie et ne supprime que les siens (RLS).
 - Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Une échelle de note atteinte avec Tab les garde.
 - **Lecture progressive** : `<video>` ne sait pas envoyer le jeton Google. Elle lit une adresse du site que `sw-video.js` (service worker) intercepte ; il demande les octets à la page, qui les lit chez Google par morceaux de 2 Mo et les garde en mémoire. Sans service worker : téléchargement complet.
 - .mov, MP4 abîmé ou faux : message et lien Drive.
 
 ## Comparaison
 
-« Comparer » (au-dessus de l'image) : deux images, ou deux vidéos, du même élève. Proposés d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu ; un autre fichier déjà ouvert passe devant.
+« Comparer » (au-dessus de l'image) : deux images, ou deux vidéos, du même élève. Ouverts d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu, sinon le fichier ouvert et son voisin ; un fichier déjà ouvert passe devant. Chacun se change depuis son nom, posé sur l'image.
 
-- **Côte à côte** ou **volet** (curseur vertical à glisser, avant à gauche, après à droite) ; **M** bascule, **Échap** quitte, ⇄ inverse.
+- **Côte à côte** ou **volet** (on tire l'image : avant à gauche, après à droite) ; **M** bascule, **Échap** quitte, ⇄ inverse.
 - Vidéos : mêmes raccourcis que la review. Elles sont calées sur le **temps** : exactement en pause, à une image près en lecture. Avertissement si les cadences ou les durées diffèrent.
 - **C** commente le fichier « après », à l'image affichée. Pas de dessin en comparaison.
 

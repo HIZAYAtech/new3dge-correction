@@ -14,7 +14,7 @@
   async function recharger(ev) {
     const bouton = ev.target;
     // La page peut refuser (commentaire à garder) ou demander d'attendre ses enregistrements.
-    const demande = new CustomEvent('avant-rechargement', { cancelable: true, detail: { attentes: [] } });
+    const demande = new CustomEvent('avant-rechargement', { cancelable: true, detail: { attentes: [], relancer: () => recharger(ev) } });
     if (!document.dispatchEvent(demande)) return;
     bouton.disabled = true;
     try {

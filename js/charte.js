@@ -8,6 +8,7 @@ const TRACES = {
   alerte: ['M12 4l9 16H3z', 'M12 10v4', 'M12 17h.01'],
   annuler: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   bas: ['M6 9l6 6 6-6'],
+  boucle: ['M17 2l4 4-4 4', 'M3 11v-1a4 4 0 0 1 4-4h14', 'M7 22l-4-4 4-4', 'M21 13v1a4 4 0 0 1-4 4H3'],
   cadenas: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 8 0v3'],
   coche: ['M5 12.5l4.5 4.5L19 7.5'],
   corbeille: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12', 'M9 7V4h6v3'],
@@ -19,8 +20,10 @@ const TRACES = {
   gomme: ['M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21', 'M5.082 11.09l8.828 8.828'],
   oeil: ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
   oeilBarre: ['M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49', 'M14.084 14.158a3 3 0 0 1-4.242-4.242', 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143', 'M2 2l20 20'],
-  lecture: ['M9 6.5v11l9-5.5z'],
+  inverser: ['M8 3L4 7l4 4', 'M4 7h16', 'M16 21l4-4-4-4', 'M20 17H4'],
+  lecture: ['M8 5.5v13l10.5-6.5z'],
   panneau: ['M4 5h16v14H4z', 'M15 5v14'],
+  pause: ['M8.5 5.5v13', 'M15.5 5.5v13'],
   personnes: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6', 'M16 4.5a3.5 3.5 0 0 1 0 6.5', 'M18 14.5c1.8.8 3 2.8 3 5.5'],
   pinceau: ['M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z', 'M15 5l4 4'],
   plus: ['M12 5v14', 'M5 12h14'],
@@ -148,27 +151,25 @@ export function interrupteur({ libelle, allume = false, desactive = false, surCh
 }
 
 /**
- * Slider : une valeur en %, réglée en voyant l'effet.
+ * Piste d'un Slider et sa goutte.
  * @param surApercu (valeur) pendant le geste ; surChoix (valeur) une fois relâché
- * @returns {{ element: HTMLElement, definir: (valeur: number, possible: boolean) => void }}
  */
-export function reglage({ libelle, surApercu, surChoix }) {
-  const lue = h('span', { class: 'hz-slider-value' });
-  const champ = h('input', { type: 'range', class: 'hz-range', min: 0, max: 100, step: 1, 'aria-label': libelle });
+export function piste({ libelle, max = 100, surApercu, surChoix = () => {} }) {
+  const champ = h('input', { type: 'range', class: 'hz-range', min: 0, max, step: 1, value: 0, 'aria-label': libelle });
   const goutte = h('span', { class: 'hz-range-drop', 'aria-hidden': 'true' });
-  const piste = h('div', { class: 'hz-range-wrap' }, champ, goutte);
+  const element = h('div', { class: 'hz-range-wrap' }, champ, goutte);
   let tenu = false;
   function montrer() {
-    lue.textContent = champ.disabled ? '—' : `${champ.value} %`;
-    piste.style.setProperty('--p', champ.value / 100);
-    champ.style.setProperty('--pct', `${champ.value}%`);
+    const part = Number(champ.max) ? champ.value / champ.max : 0;
+    element.style.setProperty('--p', part);
+    champ.style.setProperty('--pct', `${part * 100}%`);
   }
   champ.addEventListener('input', () => { montrer(); surApercu(Number(champ.value)); });
   champ.addEventListener('change', () => surChoix(Number(champ.value)));
   const tenir = (oui) => {
     if (tenu === oui) return;
     tenu = oui;
-    piste.classList.toggle('is-dragging', oui);
+    element.classList.toggle('is-dragging', oui);
     goutte.classList.toggle('is-liquid', oui);
     if (oui) return;
     const etape = (echelle, offset, verre = false) => ({ transform: `translate(-50%, -50%) scale(${echelle})`, offset, verre });
@@ -177,11 +178,32 @@ export function reglage({ libelle, surApercu, surChoix }) {
   champ.addEventListener('pointerdown', () => { if (!champ.disabled) tenir(true); });
   for (const fin of ['pointerup', 'pointercancel', 'change', 'blur']) champ.addEventListener(fin, () => tenir(false));
   return {
-    element: h('div', { class: 'hz-slider' }, h('div', { class: 'hz-slider-head' }, h('span', { class: 'hz-slider-label' }, libelle), lue), piste),
-    definir(valeur, possible) {
-      if (tenu) return; // ne pas contrarier un geste en cours
-      champ.disabled = !possible;
+    element,
+    champ,
+    estTenue: () => tenu,
+    definir(valeur, nouveauMax = champ.max) {
+      champ.max = nouveauMax;
       champ.value = valeur;
+      montrer();
+    },
+  };
+}
+
+/**
+ * Slider : une valeur en %, réglée en voyant l'effet.
+ * @param surApercu (valeur) pendant le geste ; surChoix (valeur) une fois relâché
+ * @returns {{ element: HTMLElement, definir: (valeur: number, possible: boolean) => void }}
+ */
+export function reglage({ libelle, surApercu, surChoix }) {
+  const lue = h('span', { class: 'hz-slider-value' });
+  const { element, champ, estTenue, definir } = piste({ libelle, surApercu: (v) => { montrer(); surApercu(v); }, surChoix });
+  const montrer = () => { lue.textContent = champ.disabled ? '—' : `${champ.value} %`; };
+  return {
+    element: h('div', { class: 'hz-slider' }, h('div', { class: 'hz-slider-head' }, h('span', { class: 'hz-slider-label' }, libelle), lue), element),
+    definir(valeur, possible) {
+      if (estTenue()) return; // ne pas contrarier un geste en cours
+      champ.disabled = !possible;
+      definir(valeur);
       montrer();
     },
   };

@@ -63,7 +63,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
   const btnCommenter = h('button', {
     type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm', hidden: true,
     onclick: () => { commentaireOuvert = true; majCommentaire(); commentaire.focus(); },
-  }, icone('plus', 16), 'Ajouter un commentaire');
+  }, icone('plus', 16), 'Ajouter un commentaire général');
 
   vider(zone,
     h('div', { class: 'notation-tete' }, titre(), etat,

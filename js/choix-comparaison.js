@@ -31,6 +31,32 @@ export function propositionComparaison(fichiers, eleve, ouvert = null) {
   return { avant: null, apres: ouvert };
 }
 
+/**
+ * Les deux fichiers à comparer, à partir d'une proposition incomplète : ce qui manque ou ne va pas
+ * (même fichier, image contre vidéo) devient le voisin, de préférence dans le même dossier.
+ * @param sorte   (fichier) => 'image' | 'sequence' | null
+ * @param garder  'avant' ou 'apres' : celui qui l'emporte
+ * @returns {{ avant: object, apres: object } | null}
+ */
+export function completerPaire(fichiers, { avant = null, apres = null }, sorte, garder = 'apres') {
+  const lisibles = fichiers.filter(sorte);
+  const freres = (f) => lisibles.filter((x) => x !== f && sorte(x) === sorte(f));
+  const voisin = (f) => {
+    const ici = freres(f).filter((x) => x.chemin === f.chemin);
+    const rang = lisibles.indexOf(f);
+    return ici.filter((x) => lisibles.indexOf(x) < rang).at(-1) ?? ici[0] ?? freres(f)[0];
+  };
+  const comparable = (id) => lisibles.find((f) => f.id === id && freres(f).length) ?? null;
+  const paire = { avant: comparable(avant), apres: comparable(apres) };
+  const autre = { avant: 'apres', apres: 'avant' };
+  if (!paire.avant && !paire.apres) paire.avant = lisibles.find((f) => freres(f).length) ?? null;
+  const tenu = paire[garder] ? garder : autre[garder];
+  const [a, b] = [paire[tenu], paire[autre[tenu]]];
+  if (!a) return null;
+  if (!b || b === a || sorte(b) !== sorte(a)) paire[autre[tenu]] = voisin(a);
+  return paire;
+}
+
 const secondes = (s) => `${s.toFixed(1).replace('.', ',')} s`;
 const nombre = (n) => String(n).replace('.', ',');
 

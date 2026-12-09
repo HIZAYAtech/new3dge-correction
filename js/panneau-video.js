@@ -1,115 +1,122 @@
-// Commandes, barre de lecture, raccourcis et commentaires d'une vidéo. Sert à la visionneuse
-// (une vidéo) comme à la comparaison (deux) : `lecteur` est l'un ou l'autre moteur.
+// Frise, commandes, raccourcis et commentaires d'une vidéo. Sert à la visionneuse (une vidéo)
+// comme à la comparaison (deux) : `lecteur` est l'un ou l'autre moteur.
 
 import { h, vider, raccourcisInactifs, saisieEnCours } from './dom.js';
+import { boutonIcone, confirmer, icone, menu, piste } from './charte.js';
 import { timecode } from './temps-video.js';
 import { creerFiltreAuteurs } from './filtre-auteurs.js';
 import {
-  chargerCommentaires, creerCommentaire, modifierCommentaire, supprimerCommentaire, trier,
+  chargerCommentaires, creerCommentaire, modifierCommentaire, retablirCommentaire, supprimerCommentaire, trier,
 } from './commentaires-video.js';
 
 const VITESSES = [0.25, 0.5, 1, 2];
 const TEXTE_MAX = 2000;
-const BROUILLON = 'Ton commentaire n’est pas enregistré. Continuer et le perdre ?';
+const DUREE_ENREGISTRE = 2000;
 
 const dateCourte = (iso) => new Date(iso).toLocaleString('fr-FR', {
   day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 });
+const numero = (k) => String(k).padStart(4, '0');
+const decimale = (n) => String(n).replace('.', ',');
+const nomVitesse = (v) => `× ${decimale(v)}`;
 
 /**
  * @param scene    élément qui montre la vidéo (clic = lecture / pause)
  * @param fichier  vidéo commentée
- * @returns {{ bas: Node[], surEvenement, recharger, changerExercice, attendre, peutFermer, detruire }}
+ * @param zone     panneau des commentaires, à droite
+ * @param avis     messages() de js/charte.js, pour « Annuler »
+ * @param montrerPanneau  () => void : ramène la colonne de droite si elle est masquée
+ * @returns {{ bas: Node[], surEvenement, demarrer, recharger, changerExercice, attendre, brouillon, peutFermer, detruire }}
  *   `bas` : à placer sous la scène ; `surEvenement` : à brancher sur le moteur
  */
-export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichier }) {
+export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichier, zone, avis, montrerPanneau }) {
   const etat = {
     exerciceId: exercice?.id ?? null,
     commentaires: [],
     lecture: 0, // dernière lecture des commentaires demandée
     saisie: null, // { image, commentaire? } pendant la rédaction
+    enregistre: false, // écriture du commentaire en cours
     detruit: false,
   };
-  let file = Promise.resolve(); // enregistrement en cours
+  let file = Promise.resolve(); // les écritures partent dans l'ordre
+  const dansLOrdre = (operation) => { file = file.then(operation); return file; }; // l'opération gère ses erreurs
 
-  // --- Construction ---------------------------------------------------------
-  // Un bouton cliqué à la souris ne prend pas le focus : Espace et les flèches restent à la vidéo.
-  const bouton = (props, ...enfants) => h('button', {
-    type: 'button', class: 'hz-btn hz-btn-sm', onmousedown: (ev) => ev.preventDefault(), ...props,
-  }, ...enfants);
-
-  const avance = h('div', { class: 'vv-avance' });
-  const tete = h('div', { class: 'vv-tete' });
+  // --- Frise et commandes -----------------------------------------------------
+  const tete = piste({ libelle: 'Image', max: 0, surApercu: (k) => lecteur.allerA(k) });
   const marques = h('div', { class: 'vv-marques' });
-  const barre = h('div', { class: 'vv-barre' }, h('div', { class: 'vv-piste' }, avance), marques, tete);
+  const frise = h('div', { class: 'vv-frise' }, tete.element, marques);
 
-  const btnLecture = bouton({ title: 'Lecture / pause (Espace)', 'aria-label': 'Lecture', onclick: () => lecteur.basculer() }, '▶');
-  const btnsVitesse = VITESSES.map((v) => bouton({ 'data-vitesse': v, title: `Vitesse × ${v}`, onclick: () => { lecteur.vitesse = v; } }, String(v)));
-  const btnBoucle = bouton({ title: 'Lire en boucle (L)', 'aria-pressed': 'false', onclick: () => basculerBoucle() }, 'Boucle');
-  const btnCommenter = bouton({ class: 'hz-btn hz-btn-sm vv-commenter', title: 'Commenter cette image (C)', onclick: () => rediger() }, 'Commenter (C)');
-  const compteur = h('span', { class: 'vv-compteur' }, '—');
-  const commandes = h('div', { class: 'vv-commandes' },
-    h('div', { class: 'vi-groupe' },
-      bouton({ title: 'Image précédente (←)', 'aria-label': 'Image précédente', onclick: () => lecteur.allerA(lecteur.image - 1) }, '◂'),
-      btnLecture,
-      bouton({ title: 'Image suivante (→)', 'aria-label': 'Image suivante', onclick: () => lecteur.allerA(lecteur.image + 1) }, '▸')),
-    compteur,
-    h('div', { class: 'vi-groupe', role: 'group', 'aria-label': 'Vitesse de lecture' }, btnsVitesse),
-    btnBoucle,
-    btnCommenter);
+  const avecTouche = (bouton, touche) => { bouton.title += ` (${touche})`; return bouton; };
+  const btnLecture = boutonIcone('lecture', 'Lecture', () => lecteur.basculer());
+  const btnBoucle = avecTouche(boutonIcone('boucle', 'Lire en boucle', () => basculerBoucle()), 'L');
+  btnBoucle.setAttribute('aria-pressed', 'false');
+  const optionsVitesse = () => VITESSES.map((v) => ({ id: String(v), libelle: nomVitesse(v), choisi: v === lecteur.vitesse }));
+  const vitesse = menu({
+    libelle: nomVitesse(1), classe: 'hz-btn hz-btn-plain hz-btn-sm', options: optionsVitesse(), surChoix: (v) => { lecteur.vitesse = Number(v); },
+  });
+  vitesse.element.title = 'Vitesse de lecture';
+  const image = h('span', { class: 'vv-image' });
+  const derniere = h('span');
+  const temps = h('span', { class: 'hz-scrub-time vv-timecode' });
+  const cadence = h('span', { class: 'hz-scrub-time vv-cadence' });
+  const commandes = h('div', { class: 'hz-scrub-row vv-commandes' },
+    avecTouche(boutonIcone('gauche', 'Image précédente', () => lecteur.allerA(lecteur.image - 1)), '←'),
+    btnLecture,
+    avecTouche(boutonIcone('droite', 'Image suivante', () => lecteur.allerA(lecteur.image + 1)), '→'),
+    h('span', { class: 'hz-scrub-frame' }, image, derniere), temps, cadence,
+    h('span', { class: 'vv-reglages' }, vitesse.element, btnBoucle));
+  // Un bouton cliqué à la souris ne prend pas le focus : Espace et les flèches restent à la vidéo.
+  commandes.addEventListener('mousedown', (ev) => { if (ev.target.closest('button')) ev.preventDefault(); });
 
-  const etiquetteSaisie = h('label', { class: 'vv-saisie-titre', for: 'vv-texte' });
-  const texte = h('textarea', { id: 'vv-texte', class: 'hz-input', rows: '2', maxlength: TEXTE_MAX });
-  const btnEnregistrer = bouton({ class: 'hz-btn hz-btn-sm hz-btn-primary', onclick: () => enregistrer() }, 'Enregistrer');
-  const formulaire = h('div', { class: 'vv-saisie', hidden: true },
-    etiquetteSaisie, h('div', { class: 'hz-input-wrap is-multiline' }, texte),
-    h('div', { class: 'vv-saisie-actions' },
-      btnEnregistrer,
-      bouton({ class: 'hz-btn hz-btn-plain hz-btn-sm', onclick: () => annulerSaisie() }, 'Annuler'),
-      h('span', { class: 'discret' }, 'Entrée enregistre · Maj+Entrée : à la ligne · Échap annule')));
-  const etatEnregistrement = h('span', { class: 'vi-enregistrement vv-etat', 'aria-live': 'polite' });
-  const titreListe = h('h3', null, 'Commentaires');
+  // --- Panneau des commentaires -------------------------------------------------
+  const texte = h('textarea', { id: 'vv-texte', class: 'hz-input', rows: '1', maxlength: TEXTE_MAX, placeholder: 'Commenter cette image (C)', 'aria-label': 'Commenter cette image', disabled: true });
+  const repere = h('label', { class: 'hz-field-label', for: 'vv-texte', hidden: true });
+  const bouton = (classe, surClic, mot) => h('button', { type: 'button', class: `hz-btn hz-btn-sm ${classe}`, onmousedown: (ev) => ev.preventDefault(), onclick: surClic }, mot);
+  const btnEnregistrer = bouton('hz-btn-primary', () => enregistrer(), 'Enregistrer');
+  const actions = h('div', { class: 'vv-saisie-actions', hidden: true }, btnEnregistrer, bouton('hz-btn-plain', () => annulerSaisie(), 'Annuler'));
+  const etatEnregistrement = h('span', { class: 'grille-etat vv-etat', 'aria-live': 'polite' });
   const filtre = creerFiltreAuteurs({
-    prof,
-    libelle: 'Voir les commentaires des autres profs',
-    surChangement: ({ recharger }) => (recharger ? chargerLesCommentaires() : afficherCommentaires()),
+    prof, surChangement: ({ recharger }) => (recharger ? chargerLesCommentaires() : afficherCommentaires()),
   });
   const liste = h('ol', { class: 'vv-liste' });
-  const commentaires = h('div', { class: 'vv-commentaires' },
-    formulaire,
-    h('div', { class: 'vv-liste-tete' }, titreListe, filtre.element, etatEnregistrement),
+  vider(zone,
+    h('div', { class: 'commentaires-tete' }, h('h2', { class: 'notation-titre' }, 'Commentaires'), etatEnregistrement, filtre.element),
+    h('div', { class: 'vv-saisie' }, repere, h('div', { class: 'hz-input-wrap is-multiline' }, texte), actions),
     liste);
 
   // --- Affichage --------------------------------------------------------------
-  const position = (k) => {
-    const { derniere } = lecteur.reperes;
-    return derniere ? `${(Math.min(k, derniere) / derniere) * 100}%` : '0%';
-  };
+  const part = (k) => (lecteur.reperes?.derniere ? Math.min(k, lecteur.reperes.derniere) / lecteur.reperes.derniere : 0);
 
   function afficherImage() {
     if (!lecteur.reperes) return;
-    const { derniere, cadence: c } = lecteur.reperes;
-    compteur.replaceChildren(
-      h('strong', { class: 'vv-timecode' }, timecode(lecteur.image, c)),
-      ' · image ', h('strong', { class: 'vv-image' }, lecteur.image), ` / ${derniere}`,
-      h('span', { class: 'discret' }, ` · ${String(c).replace('.', ',')} i/s${lecteur.cadenceDuFichier ? '' : ' (exercice)'}`));
-    avance.style.width = position(lecteur.image);
-    tete.style.left = position(lecteur.image);
-    for (const el of liste.children) el.classList.toggle('actif', Number(el.dataset.image) === lecteur.image);
+    tete.definir(lecteur.image, lecteur.reperes.derniere);
+    image.textContent = numero(lecteur.image);
+    derniere.textContent = ` / ${numero(lecteur.reperes.derniere)}`;
+    temps.textContent = timecode(lecteur.image, lecteur.reperes.cadence);
+    for (const li of liste.children) {
+      const ici = Number(li.dataset.image) === lecteur.image;
+      const nouveau = ici && !li.classList.contains('actif');
+      li.classList.toggle('actif', ici);
+      if (nouveau && lecteur.enPause && liste.scrollHeight > liste.clientHeight) li.scrollIntoView({ block: 'nearest' });
+    }
   }
 
+  let enPause = null;
   function afficherLecture() {
-    btnLecture.textContent = lecteur.enPause ? '▶' : '❚❚';
-    btnLecture.setAttribute('aria-label', lecteur.enPause ? 'Lecture' : 'Pause');
+    if (enPause === lecteur.enPause) return;
+    enPause = lecteur.enPause;
+    const mot = enPause ? 'Lecture' : 'Pause';
+    vider(btnLecture, icone(enPause ? 'lecture' : 'pause'));
+    btnLecture.setAttribute('aria-label', mot);
+    btnLecture.title = `${mot} (Espace)`;
   }
 
-  function afficherVitesse() {
-    for (const b of btnsVitesse) b.setAttribute('aria-pressed', String(Number(b.dataset.vitesse) === lecteur.vitesse));
-  }
-
-  function afficherEnregistrement(t, erreur = false) {
+  let minuterie = null;
+  function afficherEnregistrement(t, erreur = false, duree = null) {
+    clearTimeout(minuterie);
     etatEnregistrement.textContent = t;
     etatEnregistrement.classList.toggle('erreur', erreur);
+    if (duree) minuterie = setTimeout(() => afficherEnregistrement(''), duree);
   }
 
   function basculerBoucle() {
@@ -117,128 +124,171 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
     btnBoucle.setAttribute('aria-pressed', String(lecteur.boucle));
   }
 
+  const majSaisiePossible = () => { texte.disabled = !lecteur.reperes || !etat.exerciceId; };
+
   /** Événements du moteur de lecture. */
   function surEvenement(type) {
     if (etat.detruit) return;
-    if (type === 'pret') { afficherCommentaires(); afficherImage(); afficherVitesse(); }
-    if (type === 'image') afficherImage();
-    if (type === 'image' || type === 'lecture') afficherLecture();
-    if (type === 'vitesse') afficherVitesse();
-    if (type === 'echec') { commandes.hidden = true; barre.hidden = true; }
+    if (type === 'pret') {
+      const c = lecteur.reperes.cadence;
+      cadence.textContent = `${decimale(c)} i/s`;
+      cadence.title = lecteur.cadenceDuFichier ? 'Cadence du fichier' : 'Cadence de l’exercice : le fichier ne dit pas la sienne';
+      frise.hidden = false;
+      commandes.hidden = false;
+      majSaisiePossible();
+      afficherCommentaires();
+    }
+    if (type === 'pret' || type === 'image') afficherImage();
+    if (type !== 'vitesse') afficherLecture();
+    if (type === 'pret' || type === 'vitesse') vitesse.definir(optionsVitesse(), nomVitesse(lecteur.vitesse));
+    if (type === 'echec') {
+      commandes.hidden = true;
+      frise.hidden = true;
+      majSaisiePossible();
+    }
   }
-
-  // Barre de lecture : clic ou glisser.
-  const allerSousPointeur = (ev) => {
-    if (!lecteur.reperes) return;
-    const r = barre.getBoundingClientRect();
-    lecteur.allerA(Math.round(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * lecteur.reperes.derniere));
-  };
-  barre.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0 || ev.target.closest('.vv-marque')) return;
-    ev.preventDefault();
-    barre.setPointerCapture(ev.pointerId);
-    allerSousPointeur(ev);
-  });
-  barre.addEventListener('pointermove', (ev) => { if (barre.hasPointerCapture(ev.pointerId)) allerSousPointeur(ev); });
+  frise.hidden = true; // une fois la vidéo prête
+  commandes.hidden = true;
   scene.addEventListener('click', () => lecteur.basculer());
 
   // --- Commentaires -------------------------------------------------------------
+  function ligne(c) {
+    const mien = c.profId === prof.id;
+    return h('li', { class: 'vv-commentaire', 'data-image': c.image },
+      h('button', { type: 'button', class: 'vv-aller', title: `Aller à l’image ${c.image}`, onclick: () => lecteur.allerA(c.image) },
+        h('span', { class: 'vv-repere' }, numero(c.image)),
+        h('span', { class: 'vv-texte' }, c.texte),
+        h('span', { class: 'vv-meta' }, `${mien ? '' : `${c.profNom} · `}${dateCourte(c.creeLe)}${c.modifie ? ' · modifié' : ''}`)),
+      mien ? h('span', { class: 'vv-actions' },
+        boutonIcone('pinceau', 'Modifier ce commentaire', () => modifier(c), 16),
+        boutonIcone('corbeille', 'Supprimer ce commentaire', () => supprimer(c), 16)) : null);
+  }
+
   function afficherCommentaires() {
     filtre.maj(etat.commentaires);
-    const visibles = etat.commentaires.filter(filtre.garde);
-    titreListe.textContent = `Commentaires (${visibles.length})`;
     if (!lecteur.reperes) return; // les numéros d'image se placent une fois la vidéo prête
-    const tc = (k) => timecode(k, lecteur.reperes.cadence);
-    vider(liste, visibles.map((c) => h('li', { class: 'vv-commentaire', 'data-image': c.image },
-      bouton({ class: 'vv-aller', title: `Aller à l’image ${c.image}`, onclick: () => lecteur.allerA(c.image) },
-        h('span', { class: 'vv-repere' }, `${tc(c.image)} · image ${c.image}`),
-        h('span', { class: 'discret' }, `${c.profNom} · ${dateCourte(c.creeLe)}${c.modifie ? ' · modifié' : ''}`),
-        h('span', { class: 'vv-texte' }, c.texte)),
-      c.profId === prof.id ? h('div', { class: 'vv-actions' },
-        bouton({ class: 'hz-btn hz-btn-plain hz-btn-sm', title: 'Modifier ce commentaire', onclick: () => rediger(c) }, 'Modifier'),
-        bouton({ class: 'hz-btn hz-btn-plain hz-btn-sm', title: 'Supprimer ce commentaire', onclick: () => supprimer(c) }, 'Supprimer')) : null)));
+    const visibles = etat.commentaires.filter(filtre.garde);
+    const defilement = liste.scrollTop;
+    vider(liste, visibles.map(ligne));
+    liste.scrollTop = defilement;
     const parImage = new Map();
     for (const c of visibles) parImage.set(c.image, [...(parImage.get(c.image) ?? []), c]);
-    vider(marques, [...parImage].map(([k, l]) => bouton({
-      class: 'vv-marque',
-      style: `left:${position(k)}`,
-      title: `Image ${k}\n${l.map((c) => `${c.profNom} : ${c.texte}`).join('\n')}`,
-      'aria-label': `Aller à l’image ${k}`,
-      onclick: () => lecteur.allerA(k),
-    })));
+    vider(marques, [...parImage].map(([k, l]) => h('button', {
+      type: 'button', class: 'vv-marque', style: `--p:${part(k)}`, 'aria-label': `Aller à l’image ${k}`, onclick: () => lecteur.allerA(k),
+    }, h('span', { class: 'vv-bulle' }, l.map((c) => h('span', null, c.profId === prof.id ? c.texte : `${c.profNom} : ${c.texte}`))))));
     afficherImage();
   }
 
+  // --- Saisie : le champ est toujours là ; y entrer met en pause et retient l'image -----
   const brouillon = () => Boolean(etat.saisie) && texte.value.trim() !== (etat.saisie.commentaire?.texte ?? '');
+  const abandonner = () => confirmer({
+    titre: 'Abandonner ce commentaire ?', corps: `Il n’est pas enregistré : « ${texte.value.trim() || 'texte effacé'} »`, libelle: 'Abandonner',
+  });
 
-  function rediger(commentaire = null) {
-    if (!lecteur.reperes || !etat.exerciceId) return;
-    if (etat.saisie && !commentaire) { texte.focus(); return; } // déjà en cours de rédaction
-    if (brouillon() && !window.confirm(BROUILLON)) return;
+  const ajusterHauteur = () => {
+    texte.style.height = 'auto';
+    texte.style.height = texte.scrollHeight ? `${Math.min(texte.scrollHeight, 132)}px` : ''; // 0 : colonne masquée
+  };
+
+  function ouvrirSaisie(commentaire = null) {
     lecteur.allerA(commentaire ? commentaire.image : lecteur.image); // pause, sur l'image commentée
     etat.saisie = { image: lecteur.image, commentaire };
-    etiquetteSaisie.textContent = `${commentaire ? 'Modifier le commentaire' : 'Commentaire'} — image ${lecteur.image} (${timecode(lecteur.image, lecteur.reperes.cadence)})`;
+    repere.textContent = `${commentaire ? 'Modifier, image' : 'Image'} ${numero(lecteur.image)}`;
     texte.value = commentaire?.texte ?? '';
-    formulaire.hidden = false;
+    repere.hidden = false;
+    actions.hidden = false;
     afficherEnregistrement('');
+    ajusterHauteur();
+  }
+
+  function rediger() {
+    if (texte.disabled) return;
+    montrerPanneau();
+    texte.focus();
+  }
+
+  async function modifier(c) {
+    if (texte.disabled || etat.enregistre || (brouillon() && !(await abandonner()))) return;
+    ouvrirSaisie(c);
     texte.focus();
   }
 
   function fermerSaisie() {
     etat.saisie = null;
     texte.value = '';
-    formulaire.hidden = true;
-    scene.focus({ preventScroll: true });
+    repere.hidden = true;
+    actions.hidden = true;
+    ajusterHauteur();
+    if (document.activeElement === texte) scene.focus({ preventScroll: true });
   }
 
-  function annulerSaisie() {
-    if (brouillon() && !window.confirm('Abandonner ce commentaire ?')) { texte.focus(); return; }
+  async function annulerSaisie() {
+    if (etat.enregistre) return;
+    if (brouillon() && !(await abandonner())) { texte.focus(); return; }
     fermerSaisie();
   }
 
   function enregistrer() {
     const contenu = texte.value.trim();
-    if (!etat.saisie || btnEnregistrer.disabled) return;
+    if (!etat.saisie || etat.enregistre) return;
     if (!contenu) { texte.focus(); return; }
-    const { image, commentaire } = etat.saisie;
+    const { image: k, commentaire } = etat.saisie;
+    etat.enregistre = true;
     btnEnregistrer.disabled = true;
     texte.readOnly = true;
     afficherEnregistrement('Enregistrement…');
-    file = (async () => {
+    dansLOrdre(async () => {
       try {
         const c = commentaire
           ? await modifierCommentaire(commentaire.id, contenu)
-          : await creerCommentaire({ driveFileId: fichier.id, eleveId: eleve.id, exerciceId: etat.exerciceId, image, texte: contenu });
+          : await creerCommentaire({ driveFileId: fichier.id, eleveId: eleve.id, exerciceId: etat.exerciceId, image: k, texte: contenu });
         etat.commentaires = trier([...etat.commentaires.filter((x) => x.id !== c.id), c]);
         filtre.montrerLesMiens();
         fermerSaisie();
         afficherCommentaires();
-        afficherEnregistrement('Enregistré ✓');
+        afficherEnregistrement('Enregistré', false, DUREE_ENREGISTRE);
       } catch (err) {
-        afficherEnregistrement(`Commentaire non enregistré : ${err.message}`, true); // le texte reste à l'écran
+        afficherEnregistrement(`Non enregistré : ${err.message}`, true); // le texte reste à l'écran
       } finally {
+        etat.enregistre = false;
         btnEnregistrer.disabled = false;
         texte.readOnly = false;
       }
-    })();
+    });
   }
 
+  /** Supprimé tout de suite, avec « Annuler » : il revient alors tel quel, à sa date. */
   function supprimer(c) {
-    if (!window.confirm(`Supprimer ce commentaire ?\n\n${c.texte}`)) return;
-    afficherEnregistrement('Suppression…');
-    file = (async () => {
-      try {
-        await supprimerCommentaire(c.id);
-        etat.commentaires = etat.commentaires.filter((x) => x.id !== c.id);
-        if (etat.saisie?.commentaire?.id === c.id) fermerSaisie();
-        afficherCommentaires();
-        afficherEnregistrement('Supprimé ✓');
-      } catch (err) {
-        afficherEnregistrement(`Commentaire non supprimé : ${err.message}`, true);
-      }
-    })();
+    const { exerciceId } = etat;
+    const montrer = (present) => { // sans effet si on est passé à autre chose
+      if (etat.detruit || etat.exerciceId !== exerciceId) return;
+      const autres = etat.commentaires.filter((x) => x.id !== c.id);
+      etat.commentaires = present ? trier([...autres, c]) : autres;
+      afficherCommentaires();
+    };
+    if (etat.saisie?.commentaire?.id === c.id) fermerSaisie();
+    montrer(false);
+    let supprime = true;
+    dansLOrdre(() => supprimerCommentaire(c.id).catch((err) => {
+      supprime = false;
+      avis.fermer();
+      montrer(true);
+      afficherEnregistrement(`Non supprimé : ${err.message}`, true);
+    }));
+    avis.annoncer('Commentaire supprimé', {
+      faire() {
+        montrer(true);
+        dansLOrdre(() => supprime && retablirCommentaire(c, { driveFileId: fichier.id, eleveId: eleve.id, exerciceId }).catch((err) => {
+          montrer(false);
+          afficherEnregistrement(`Non rétabli : ${err.message}`, true);
+        }));
+      },
+    });
   }
 
+  texte.addEventListener('focus', () => { if (!etat.saisie) ouvrirSaisie(); });
+  texte.addEventListener('blur', () => { if (etat.saisie && !etat.enregistre && !brouillon() && document.hasFocus()) fermerSaisie(); });
+  texte.addEventListener('input', ajusterHauteur);
   texte.addEventListener('keydown', (ev) => {
     ev.stopPropagation(); // pendant la saisie, aucune touche ne remonte jusqu'aux raccourcis
     if (ev.isComposing) return;
@@ -250,6 +300,7 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
     etat.lecture += 1;
     const { lecture } = etat;
     try {
+      await file; // ce qui vient d'être écrit doit être en base avant de relire
       const recus = etat.exerciceId
         ? await chargerCommentaires({ driveFileId: fichier.id, exerciceId: etat.exerciceId, auteur: filtre.auteur })
         : [];
@@ -265,7 +316,7 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   function surTouche(ev) {
     if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || raccourcisInactifs(ev)) return;
     if (ev.code === 'Space' || ev.key === ' ') {
-      if (ev.target.closest?.('button, a, summary, input')) return; // atteint au clavier : Espace l'active
+      if (ev.target.closest?.('button, a, summary, input:not([type=range])')) return; // atteint au clavier : Espace l'active
       ev.preventDefault();
       if (!ev.repeat) lecteur.basculer();
       return;
@@ -283,27 +334,26 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   }
 
   // Après un clic (note de la grille, vignette…), les flèches reviennent à la vidéo : sinon
-  // elles changeraient la note qu'on vient de poser. Au clavier (Tab), le curseur les garde.
+  // elles changeraient la note qu'on vient de poser. Au clavier (Tab), l'échelle les garde.
   const rendreFocus = (ev) => {
-    if (ev.type === 'click' && ev.detail === 0) return; // clic déclenché au clavier
+    if (ev.detail === 0) return; // clic déclenché au clavier
     setTimeout(() => {
-      if (etat.detruit || document.querySelector('dialog[open], .hz-menu-pop')) return;
-      if (ev.type === 'click' && saisieEnCours(ev)) return;
+      if (etat.detruit || saisieEnCours(ev) || document.querySelector('dialog[open], .hz-menu-pop')) return;
       scene.focus({ preventScroll: true });
     });
   };
-  const apresChoix = (ev) => { if (ev.target.matches?.('select')) rendreFocus(ev); };
   document.addEventListener('keydown', surTouche);
   document.addEventListener('click', rendreFocus);
-  document.addEventListener('change', apresChoix);
-  const avantDepart = (ev) => { if (brouillon() || btnEnregistrer.disabled) { ev.preventDefault(); ev.returnValue = ''; } };
+  const avantDepart = (ev) => { if (brouillon() || etat.enregistre) { ev.preventDefault(); ev.returnValue = ''; } };
   window.addEventListener('beforeunload', avantDepart);
 
   return {
-    bas: [barre, commandes, commentaires],
+    bas: [frise, commandes],
     surEvenement,
     /** À appeler une fois l'ensemble affiché. */
     demarrer() {
+      zone.hidden = false;
+      ajusterHauteur();
       scene.focus({ preventScroll: true });
       chargerLesCommentaires();
       if (lecteur.reperes) surEvenement('pret');
@@ -315,24 +365,29 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
       etat.exerciceId = nouveau.id;
       etat.commentaires = [];
       afficherEnregistrement('');
+      majSaisiePossible();
       afficherCommentaires();
       return chargerLesCommentaires();
     },
-    /** Promesse résolue quand l'enregistrement en cours est terminé. */
+    /** Promesse résolue quand les enregistrements en cours sont terminés. */
     attendre: () => file,
-    /** Faux si un commentaire non enregistré doit être gardé (le prof a refusé de le perdre). */
-    peutFermer() {
+    /** Vrai si un commentaire commencé n'est pas enregistré. */
+    brouillon,
+    /** Promesse : faux si ce commentaire doit être gardé (le prof a refusé de le perdre). */
+    async peutFermer() {
       if (!brouillon()) return true;
-      if (!window.confirm(BROUILLON)) return false;
+      if (!(await abandonner())) { texte.focus(); return false; }
       fermerSaisie(); // pas de seconde question en quittant la page
       return true;
     },
     detruire() {
       etat.detruit = true;
+      clearTimeout(minuterie);
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('click', rendreFocus);
-      document.removeEventListener('change', apresChoix);
       window.removeEventListener('beforeunload', avantDepart);
+      vider(zone);
+      zone.hidden = true;
     },
   };
 }

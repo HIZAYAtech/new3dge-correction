@@ -1,7 +1,7 @@
 // Lancer : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { propositionComparaison, avertissement } from '../js/choix-comparaison.js';
+import { completerPaire, propositionComparaison, avertissement } from '../js/choix-comparaison.js';
 
 const eleve = { nom: 'DUPONT', prenom: 'Marie' };
 const liste = (...chemins) => chemins.map((p) => {
@@ -54,4 +54,19 @@ test('avertissement : cadences ou durées différentes', () => {
   assert.equal(avertissement(v(344, 30), v(465, 30)), 'durées différentes : 11,5 s et 15,5 s');
   assert.equal(avertissement(v(240, 24), v(250, 25)), 'cadences différentes : 24 et 25 i/s');
   assert.equal(avertissement(v(240, 24), v(240, 23.976)), 'cadences différentes : 24 et 23,976 i/s');
+});
+
+test('paire complétée : toujours deux fichiers différents, de même sorte', () => {
+  const sorte = (f) => (/\.mp4$/.test(f.name) ? 'sequence' : /\.jpg$/.test(f.name) ? 'image' : null);
+  const f = liste('FX/a.jpg', 'FX/b.jpg', 'FX/c.mp4', 'DELIVERY/d.jpg', 'DELIVERY/e.mp4', 'notes.txt');
+  const paire = (p, garder) => { const r = completerPaire(f, p, sorte, garder); return r && [r.avant.id, r.apres.id]; };
+  assert.deepEqual(paire({}), ['a.jpg', 'b.jpg']); // rien d'ouvert : les deux premiers
+  assert.deepEqual(paire({ apres: 'b.jpg' }), ['a.jpg', 'b.jpg']); // le voisin d'avant, même dossier
+  assert.deepEqual(paire({ apres: 'a.jpg' }), ['b.jpg', 'a.jpg']);
+  assert.deepEqual(paire({ apres: 'e.mp4' }), ['c.mp4', 'e.mp4']); // seul dans son dossier : ailleurs
+  assert.deepEqual(paire({ avant: 'a.jpg', apres: 'd.jpg' }), ['a.jpg', 'd.jpg']); // complète : inchangée
+  assert.deepEqual(paire({ avant: 'c.mp4', apres: 'b.jpg' }, 'avant'), ['c.mp4', 'e.mp4']); // vidéo choisie contre une image
+  assert.deepEqual(paire({ avant: 'b.jpg', apres: 'b.jpg' }), ['a.jpg', 'b.jpg']);
+  assert.deepEqual(paire({ apres: 'notes.txt' }), ['a.jpg', 'b.jpg']); // illisible : ignoré
+  assert.equal(completerPaire(liste('a.jpg', 'b.mp4'), {}, sorte), null); // rien à comparer
 });

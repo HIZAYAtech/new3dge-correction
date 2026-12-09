@@ -10,8 +10,7 @@ import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { ouvrirComparaison } from './comparaison.js';
-import { choisirComparaison } from './dialogue-comparer.js';
-import { propositionComparaison } from './choix-comparaison.js';
+import { completerPaire, propositionComparaison } from './choix-comparaison.js';
 import { listerExercices, exerciceCourant, choisirExercice } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
@@ -81,16 +80,21 @@ async function demarrer(prof) {
 
   // Avant de changer d'élève ou d'exercice : attendre la fin des enregistrements.
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
-  const peutFermer = () => visionneuse?.peutFermer?.() ?? true; // faux : commentaire vidéo à garder
+  /** Promesse : faux s'il reste un commentaire vidéo à garder. */
+  const peutFermer = async () => visionneuse?.peutFermer?.() ?? true;
   installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
   const replier = (idBouton, reglage) => installerRepli(travail, $(idBouton), reglage);
-  replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la notation et les calques' });
+  const cote = replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la colonne de droite' });
   const medias = replier('btn-medias', { classe: 'medias-masques', cle: CLE_MEDIAS_MASQUES, touche: 'P', quoi: 'les médias', possible: mediasACote });
   installerVues(travail, medias);
   installerNoms(travail);
   // Nouvelle version du site : rien n'est rechargé avant la fin des enregistrements.
   document.addEventListener('avant-rechargement', (ev) => {
-    if (!peutFermer()) { ev.preventDefault(); return; }
+    if (visionneuse?.brouillon?.()) { // commentaire commencé : on demande, puis on recharge
+      ev.preventDefault();
+      peutFermer().then((oui) => { if (oui) ev.detail.relancer(); });
+      return;
+    }
     ev.detail.attentes.push(terminerEcritures().then(() => {
       if (document.querySelector('.grille-etat.erreur, .vi-enregistrement.erreur')) throw new Error('enregistrement en échec');
     }));
@@ -102,7 +106,7 @@ async function demarrer(prof) {
     libelle: exercice.nom, classe: 'hz-btn hz-btn-sm', options: options(),
     async surChoix(id) {
       document.activeElement?.blur(); // J, K, T et les outils répondent tout de suite
-      if (id === exercice.id || !peutFermer()) return;
+      if (id === exercice.id || !(await peutFermer())) return;
       await terminerEcritures().catch(() => {});
       exercice = exercices.find((x) => x.id === id);
       choisirExercice(id);
@@ -142,9 +146,9 @@ async function demarrer(prof) {
   }
 
   /** Ouvre un fichier, ou aucun (null). L'exercice et la grille ne changent pas. */
-  function selectionner(idFichier) {
+  async function selectionner(idFichier) {
     if (idFichier === selection && visionneuse && !comparee) return; // déjà ouvert
-    if (!peutFermer()) return;
+    if (!(await peutFermer())) return;
     selection = idFichier;
     for (const el of document.querySelectorAll('[data-fichier]')) {
       el.classList.toggle('selectionne', el.dataset.fichier === idFichier);
@@ -293,7 +297,7 @@ async function demarrer(prof) {
     libelle: 'Affichage',
     options: [{ id: 'image', libelle: 'Image' }, { id: 'comparer', libelle: 'Comparer', titre: 'Comparer deux fichiers' }, { id: 'sequence', libelle: 'Séquence' }],
     valeur: null,
-    surChoix: (id) => (id === 'comparer' ? choisirPaire() : selectionner(aOuvrir(id).id)),
+    surChoix: (id) => (id === 'comparer' ? comparerDOffice() : selectionner(aOuvrir(id).id)),
   });
   $('affichages').replaceWith(affichages.element);
 
@@ -311,6 +315,8 @@ async function demarrer(prof) {
   permettreAffichages();
 
   // --- Visionneuse -----------------------------------------------------------------
+  const pourCommenter = { zoneCommentaires: $('commentaires'), avis, montrerPanneau: cote.montrer };
+
   /** Ferme la visionneuse ouverte et adapte la page : `mode` = '' (rien), 'fichier' ou 'comparaison'. */
   function preparerVisionneuse(mode) {
     visionneuse?.detruire();
@@ -344,29 +350,42 @@ async function demarrer(prof) {
       return;
     }
     vus[sorte] = f.id;
-    visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques') });
+    visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques'), ...pourCommenter });
   }
 
   // --- Comparaison -----------------------------------------------------------------
-  function comparer(avant, apres) {
-    if (!peutFermer()) return;
+  let derniere = null; // { avant, apres } : dernière paire comparée
+
+  async function comparer(avant, apres) {
+    if (!(await peutFermer())) return;
     const zone = preparerVisionneuse('comparaison');
     affichages.definir('comparer');
     comparee = { avant: avant.id, apres: apres.id };
+    derniere = comparee;
     visionneuse = ouvrirComparaison(zone, {
-      prof, eleve, exercice, avant, apres,
-      quitter: () => { if (peutFermer()) afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null); },
+      prof, eleve, exercice, avant, apres, ...pourCommenter,
+      tete: $('fichier-ouvert'),
+      groupes: planche(arbre).groupes.map((g) => ({ ...g, fichiers: g.fichiers.filter(sorteDe) })).filter((g) => g.fichiers.length),
+      changer(role, id) {
+        if (id === (role === 'avant' ? apres : avant).id) { comparer(apres, avant); return; }
+        const paire = completerPaire(fichiers, { avant: avant.id, apres: apres.id, [role]: id }, sorteDe, role);
+        if (paire) comparer(paire.avant, paire.apres);
+      },
       inverser: () => comparer(apres, avant),
+      quitter: async () => { if (await peutFermer()) afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null); },
     });
   }
 
-  const choisirPaire = () => choisirComparaison($('dialogue-comparer'), {
-    groupes: planche(arbre).groupes,
-    eleve,
-    imageVignette,
-    proposition: comparee ?? propositionComparaison(fichiers, eleve, visionneuse?.idFichier ?? null),
-    surChoix: comparer,
-  });
+  /** La dernière paire si elle concerne le fichier ouvert ; sinon Brut ↔ Comp…, complétée d'après l'exercice. */
+  function comparerDOffice() {
+    if (comparee) return;
+    const ouvert = visionneuse?.idFichier ?? null;
+    const reprise = derniere && (!ouvert || Object.values(derniere).includes(ouvert)) ? derniere : null;
+    const deExercice = new Set(vue?.rendus.map((f) => f.id));
+    const ordre = [...fichiers].sort((a, b) => deExercice.has(b.id) - deExercice.has(a.id));
+    const paire = completerPaire(ordre, reprise ?? propositionComparaison(fichiers, eleve, ouvert), sorteDe);
+    if (paire) comparer(paire.avant, paire.apres);
+  }
 
   // --- Lecture du Drive ------------------------------------------------------------
   const afficherErreurDrive = (texte) => {
@@ -493,8 +512,9 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
 
   let enPartance = false;
   const aller = async (cible) => {
-    if (!cible || enPartance || !peutQuitter()) return;
+    if (!cible || enPartance) return;
     enPartance = true;
+    if (!(await peutQuitter())) { enPartance = false; return; }
     $('etat-drive').textContent = 'Enregistrement…';
     await terminerEcritures().catch(() => {});
     window.location.href = `eleve.html?id=${cible.id}`;
