@@ -145,14 +145,17 @@ async function demarrer(prof) {
     permettreAffichages();
   }
 
+  /** Vignettes des fichiers à l'écran : l'ouvert, ou les deux comparés. */
+  function surligner(ids) {
+    for (const el of document.querySelectorAll('[data-fichier]')) el.classList.toggle('selectionne', ids.includes(el.dataset.fichier));
+  }
+
   /** Ouvre un fichier, ou aucun (null). L'exercice et la grille ne changent pas. */
   async function selectionner(idFichier) {
     if (idFichier === selection && visionneuse && !comparee) return; // déjà ouvert
     if (!(await peutFermer())) return;
     selection = idFichier;
-    for (const el of document.querySelectorAll('[data-fichier]')) {
-      el.classList.toggle('selectionne', el.dataset.fichier === idFichier);
-    }
+    surligner([idFichier]);
     afficherVisionneuse(fichiers.find((f) => f.id === idFichier) ?? null);
   }
 
@@ -165,7 +168,7 @@ async function demarrer(prof) {
   function carteFichier(f, { taille = 640, classe = '', nouveau = false } = {}) {
     return h('button', {
       type: 'button',
-      class: `vignette ${classe} ${selection === f.id ? 'selectionne' : ''}`,
+      class: `vignette ${classe} ${(comparee ? Object.values(comparee) : [selection]).includes(f.id) ? 'selectionne' : ''}`,
       'data-fichier': f.id,
       'data-taille': taille,
       'data-etat': etatFichier(f),
@@ -362,6 +365,7 @@ async function demarrer(prof) {
     affichages.definir('comparer');
     comparee = { avant: avant.id, apres: apres.id };
     derniere = comparee;
+    surligner([avant.id, apres.id]);
     visionneuse = ouvrirComparaison(zone, {
       prof, eleve, exercice, avant, apres, ...pourCommenter,
       tete: $('fichier-ouvert'),
@@ -372,7 +376,11 @@ async function demarrer(prof) {
         if (paire) comparer(paire.avant, paire.apres);
       },
       inverser: () => comparer(apres, avant),
-      quitter: async () => { if (await peutFermer()) afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null); },
+      quitter: async () => {
+        if (!(await peutFermer())) return;
+        surligner([selection]);
+        afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null);
+      },
     });
   }
 
@@ -426,7 +434,7 @@ async function demarrer(prof) {
 }
 
 /** Les médias sont en colonne à côté d'un fichier ouvert (ni en grille, ni cachés par une comparaison). */
-const mediasACote = (travail) => !travail.classList.contains('sans-fichier') && !travail.classList.contains('en-comparaison');
+const mediasACote = (travail) => !travail.classList.contains('sans-fichier');
 
 /** Vues « Exercice » et « Tout le rendu » : touche T (jamais pendant une saisie). */
 function installerVues(travail, medias) {
@@ -450,7 +458,6 @@ function installerVues(travail, medias) {
   choisir(vue);
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || raccourcisInactifs(ev)) return;
-    if (travail.classList.contains('en-comparaison')) return; // les fichiers ne sont pas à l'écran
     if (ev.key !== 't' && ev.key !== 'T') return;
     if (mediasACote(travail)) medias.montrer(); // masqués : T les ramène
     choisir(vue === 'rendu' ? 'exercice' : 'rendu');

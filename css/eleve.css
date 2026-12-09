@@ -24,9 +24,9 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 }
 @media (min-width: 1700px) { .travail { --fichiers: 208px; --notation: var(--inspector-width); } }
 .travail.sans-fichier { grid-template-areas: "vues affichages notation" "fichiers fichiers notation"; }
-.travail:is(.en-comparaison, .medias-masques:not(.sans-fichier)) { grid-template: "affichages notation" auto "image notation" minmax(0, 1fr) / minmax(0, 1fr) var(--notation); }
+.travail.medias-masques:not(.sans-fichier) { grid-template: "affichages notation" auto "image notation" minmax(0, 1fr) / minmax(0, 1fr) var(--notation); }
 .travail.grille-repliee { --notation: 0px; column-gap: var(--space-6); }
-.grille-repliee .cote, :is(.en-comparaison, .medias-masques:not(.sans-fichier)) :is(.vues, .fichiers), .en-comparaison #btn-medias { display: none; }
+.grille-repliee .cote, .medias-masques:not(.sans-fichier) :is(.vues, .fichiers) { display: none; } /* en comparaison aussi : rien ne bouge en passant d'Image à Comparer */
 .sans-fichier #btn-medias { visibility: hidden; } /* sa place est gardée : rien ne bouge à l'ouverture d'un fichier */
 .vues { grid-area: vues; padding-top: var(--space-3); }
 .vues .hz-seg-sm button { padding-block: 6px; } /* même hauteur que l'autre sélecteur */
@@ -200,7 +200,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   body { height: auto; min-height: 100vh; }
   .travail, .travail.sans-fichier { padding-right: var(--space-6); grid-template: "vues affichages" auto "fichiers image" auto "notation notation" auto / var(--fichiers) minmax(0, 1fr); }
   .travail.sans-fichier { grid-template-areas: "vues affichages" "fichiers fichiers" "notation notation"; }
-  .travail:is(.en-comparaison, .medias-masques:not(.sans-fichier)) { padding-right: var(--space-6); grid-template: "affichages" auto "image" auto "notation" auto / minmax(0, 1fr); }
+  .travail.medias-masques:not(.sans-fichier) { padding-right: var(--space-6); grid-template: "affichages" auto "image" auto "notation" auto / minmax(0, 1fr); }
   .fichiers, .visionneuse { max-height: 80vh; }
   .visionneuse { height: 80vh; }
   .cote { flex-direction: column-reverse; border-left: 0; margin-inline: calc(-1 * var(--space-3)); }
@@ -209,7 +209,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 }
 @media (max-width: 700px) {
   .travail, .travail.sans-fichier { column-gap: 0; padding-inline: var(--space-4); grid-template: "affichages" auto "image" auto "vues" auto "fichiers" auto "notation" auto / minmax(0, 1fr); }
-  .travail:is(.en-comparaison, .medias-masques:not(.sans-fichier)) { padding-inline: var(--space-4); }
+  .travail.medias-masques:not(.sans-fichier) { padding-inline: var(--space-4); }
   .affichages, .fichier-ouvert { flex-wrap: wrap; }
   .fichier-ouvert { flex-basis: 100%; order: 1; }
   .visionneuse { height: 60vh; }
