@@ -32,7 +32,6 @@ const ZOOM_MAX = 32;
 const PLACE_OUTILS = 72; // px sous l'image, pour que les outils ne la couvrent pas
 const DUREE_ENREGISTRE = 2000;
 const CLE_PREFS = 'visionneuse:prefs';
-let calquesOuverts = false; // fermés à l'ouverture de la page, puis gardés d'une image à l'autre
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
 function svg(balise, attributs = {}) {
@@ -59,10 +58,10 @@ function couleurDeTouche(ev) {
 }
 
 /**
- * Ouvre la visionneuse dans `zone`.
+ * Ouvre la visionneuse dans `zone` ; `zoneCalques` reçoit le panneau des calques.
  * @returns {{ idFichier: string, recharger: () => Promise<void>, changerExercice, attendre, detruire: () => void }}
  */
-export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice }) {
+export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, zoneCalques }) {
   const prefs = lirePrefs();
   const etat = {
     outil: OUTILS.some((o) => o.cle === prefs.outil) ? prefs.outil : 'deplacer',
@@ -109,9 +108,6 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
   }));
   const avecTouche = (bouton, touche) => { bouton.title += ` (${touche})`; return bouton; };
   const btnMasquer = h('button', { type: 'button', class: 'hz-iconbtn', onclick: () => basculerMasque() });
-  const btnCalques = h('button', {
-    type: 'button', class: 'hz-iconbtn', title: 'Calques', 'aria-label': 'Calques', 'aria-controls': 'calques', onclick: () => montrerCalques(!calquesOuverts),
-  }, icone('calques'));
   const filet = () => h('span', { class: 'vi-filet', 'aria-hidden': 'true' });
   // Ce qui flotte sur l'image : translucide et sombre, quel que soit le thème.
   const outils = h('div', { class: 'vi-outils hz-glass is-capsule', 'data-theme': 'dark', hidden: true },
@@ -122,9 +118,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
     h('div', { class: 'vi-groupe' },
       avecTouche(boutonIcone('annuler', 'Annuler', () => annuler()), 'Cmd+Z'),
       btnMasquer,
-      avecTouche(boutonIcone('ajuster', 'Ajuster à la fenêtre', () => ajuster()), 'F'),
-      btnCalques));
-  const zoneCalques = h('section', { class: 'calques hz-glass is-panel', 'data-theme': 'dark', id: 'calques', 'aria-label': 'Calques', hidden: true });
+      avecTouche(boutonIcone('ajuster', 'Ajuster à la fenêtre', () => ajuster()), 'F')));
   const etatEnregistrement = h('span', { class: 'vi-enregistrement hz-glass is-capsule', 'data-theme': 'dark', 'aria-live': 'polite' });
   const image = h('img', { class: 'vi-image', alt: fichier.name, draggable: 'false' });
   const calque = svg('svg', { class: 'vi-calque' });
@@ -141,7 +135,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
   const scene = h('div', { class: 'vi-scene', tabindex: '0', 'aria-label': `Image ${fichier.name}` },
     plan, saisie, bulle, message);
 
-  vider(zone, h('div', { class: 'vi' }, scene, etatEnregistrement, zoneCalques, outils));
+  vider(zone, h('div', { class: 'vi' }, scene, etatEnregistrement, outils));
 
   // --- Affichage --------------------------------------------------------------
   function majBarre() {
@@ -162,12 +156,6 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
   function montrerCouleurs(ouvertes) {
     couleursOuvertes = ouvertes;
     majBarre();
-  }
-
-  function montrerCalques(ouverts) {
-    calquesOuverts = ouverts;
-    zoneCalques.hidden = !ouverts;
-    btnCalques.setAttribute('aria-expanded', String(ouverts));
   }
 
   let minuterieEtat = null;
@@ -332,6 +320,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
   const groupeSvg = (c) => gFormes.querySelector(`[data-dessin-calque="${c.id}"]`);
   const panneau = creerPanneauCalques(zoneCalques, {
     etat: () => ({
+      charge: etat.charge,
       miens: mesCalques(),
       groupes: groupesDesAutres(),
       actif: etat.actif,
@@ -705,7 +694,8 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
         ? "Image illisible : ce fichier n'est pas une image JPG ou PNG valide. Ouvre-le dans le Drive pour vérifier."
         : `Impossible de charger l'image : ${err.message}`;
       message.classList.add('erreur');
-      return; // rien à annoter : pas d'outils
+      zoneCalques.hidden = true;
+      return; // rien à annoter : ni outils ni calques
     }
     if (etat.detruit) return;
     etat.l = image.naturalWidth;
@@ -716,11 +706,12 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
     message.hidden = true;
     plan.hidden = false;
     outils.hidden = false;
-    montrerCalques(calquesOuverts);
     ajuster();
     await chargerLesAnnotations();
   }
 
+  panneau.afficher();
+  zoneCalques.hidden = false;
   charger();
 
   const avantDepart = (ev) => { if (etat.enCours) { ev.preventDefault(); ev.returnValue = ''; } };
@@ -754,6 +745,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice })
       window.removeEventListener('beforeunload', avantDepart);
       observateur.disconnect();
       panneau.detruire();
+      zoneCalques.hidden = true;
     },
   };
 }

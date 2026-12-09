@@ -11,7 +11,7 @@ const DOUBLE_CLIC = 450; // ms
 
 /**
  * @param zone    élément qui reçoit le panneau
- * @param etat    () => { miens: calque[], groupes: [{ id, nom, calques }], actif: id|null,
+ * @param etat    () => { charge: boolean, miens: calque[], groupes: [{ id, nom, calques }], actif: id|null,
  *                        estVisible: (calque) => boolean, nombre: (calque) => number }
  * @param gestes  { creer, activer, renommer, supprimer, montrer, montrerGroupe, apercuOpacite, opacite, ordonner }
  */
@@ -69,20 +69,20 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
   });
   const liste = h('div', { class: 'calques-corps' });
   vider(zone,
-    h('div', { class: 'calques-tete' }, h('h2', null, 'Calques'), boutonIcone('plus', 'Nouveau calque', () => gestes.creer())),
-    liste, opacite.element);
+    h('div', { class: 'calques-tete' }, h('h2', { class: 'notation-titre' }, 'Calques'), boutonIcone('plus', 'Nouveau calque', () => gestes.creer())),
+    opacite.element, liste);
   let calqueActif = null;
 
   function afficher() {
     if (glisse?.bouge) return; // ne pas contrarier un glisser en cours
-    const { miens, groupes, actif, estVisible } = etat();
+    const { charge, miens, groupes, actif, estVisible } = etat();
     calqueActif = miens.find((c) => c.id === actif) ?? null;
     opacite.element.hidden = !calqueActif;
     opacite.definir(calqueActif?.opacite ?? 100, Boolean(calqueActif));
     vider(liste,
       miens.length
         ? h('ol', { class: 'calques-liste calques-miens' }, miens.map((c) => ligne(c, true)))
-        : h('p', { class: 'calques-vide' }, 'Le premier trait crée « Calque 1 ».'),
+        : charge && h('p', { class: 'calques-vide' }, 'Le premier trait crée « Calque 1 ».'),
       groupes.map((g) => h('div', { class: 'calques-groupe', 'data-prof': g.id },
         h('div', { class: 'calques-groupe-tete' },
           oeil(g.calques.some(estVisible), `les calques de ${g.nom}`, (v) => gestes.montrerGroupe(g, v)),

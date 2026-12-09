@@ -20,6 +20,7 @@ import { boutonIcone, icone, menu, messages, segmente } from './charte.js';
 import { peutNoter } from './droits.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
+const CLE_MEDIAS_MASQUES = 'eleve:medias-masques';
 const CLE_VUE = 'eleve:vue'; // 'exercice' ou 'rendu', gardée d'un élève à l'autre
 const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
 const LECTURE_RECENTE = 20 * 1000; // à l'ouverture, pas de relecture si le Drive vient d'être lu
@@ -82,8 +83,10 @@ async function demarrer(prof) {
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
   const peutFermer = () => visionneuse?.peutFermer?.() ?? true; // faux : commentaire vidéo à garder
   installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
-  installerRepli(travail);
-  installerVues(travail);
+  const replier = (idBouton, reglage) => installerRepli(travail, $(idBouton), reglage);
+  replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la notation et les calques' });
+  const medias = replier('btn-medias', { classe: 'medias-masques', cle: CLE_MEDIAS_MASQUES, touche: 'P', quoi: 'les médias', possible: mediasACote });
+  installerVues(travail, medias);
   // Nouvelle version du site : rien n'est rechargé avant la fin des enregistrements.
   document.addEventListener('avant-rechargement', (ev) => {
     if (!peutFermer()) { ev.preventDefault(); return; }
@@ -163,7 +166,7 @@ async function demarrer(prof) {
       title: titreCarte(f),
       onclick: () => selectionner(f.id),
     },
-    h('span', { class: 'vignette-image' }, imageCarte(f, taille), nouveau ? h('span', { class: 'vignette-nouveau' }, 'Nouveau') : null),
+    h('span', { class: 'vignette-image' }, imageCarte(f, taille), estVideo(f.name) ? h('span', { class: 'vignette-video hz-glass', 'data-theme': 'dark' }, icone('lecture', 16)) : null, nouveau ? h('span', { class: 'vignette-nouveau' }, 'Nouveau') : null),
     h('span', { class: 'vignette-legende' }, nomCoupable(sansPrefixe(f.name, eleve))),
     f.aTrier ? h('span', { class: 'a-trier' }, 'À trier') : null);
   }
@@ -338,7 +341,7 @@ async function demarrer(prof) {
       return;
     }
     vus[sorte] = f.id;
-    visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice });
+    visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques') });
   }
 
   // --- Comparaison -----------------------------------------------------------------
@@ -400,8 +403,11 @@ async function demarrer(prof) {
   toutesLes(PERIODE_DRIVE, chercherNouveaux);
 }
 
+/** Les médias sont en colonne à côté d'un fichier ouvert (ni en grille, ni cachés par une comparaison). */
+const mediasACote = (travail) => !travail.classList.contains('sans-fichier') && !travail.classList.contains('en-comparaison');
+
 /** Vues « Exercice » et « Tout le rendu » : touche T (jamais pendant une saisie). */
-function installerVues(travail) {
+function installerVues(travail, medias) {
   let vue = localStorage.getItem(CLE_VUE) === 'rendu' ? 'rendu' : 'exercice';
   const choisir = (v) => {
     vue = v;
@@ -423,28 +429,31 @@ function installerVues(travail) {
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || raccourcisInactifs(ev)) return;
     if (travail.classList.contains('en-comparaison')) return; // les fichiers ne sont pas à l'écran
-    if (ev.key === 't' || ev.key === 'T') choisir(vue === 'rendu' ? 'exercice' : 'rendu');
+    if (ev.key !== 't' && ev.key !== 'T') return;
+    if (mediasACote(travail)) medias.montrer(); // masqués : T les ramène
+    choisir(vue === 'rendu' ? 'exercice' : 'rendu');
   });
 }
 
-/** Notation repliable : bouton et touche G (jamais pendant une saisie). */
-function installerRepli(travail) {
-  const bouton = $('btn-grille');
+/** Panneau qu'on masque : bouton et touche (jamais pendant une saisie), choix mémorisé. */
+function installerRepli(travail, bouton, { classe, cle, touche, quoi, possible = () => true }) {
   bouton.append(icone('panneau'));
-  const appliquer = (replie) => {
-    travail.classList.toggle('grille-repliee', replie);
-    bouton.setAttribute('aria-expanded', String(!replie));
-    bouton.title = `${replie ? 'Afficher' : 'Replier'} la notation (G)`;
-    bouton.setAttribute('aria-label', `${replie ? 'Afficher' : 'Replier'} la notation`);
-    try { localStorage.setItem(CLE_GRILLE_REPLIEE, replie ? '1' : '0'); } catch { /* sans importance */ }
+  const appliquer = (masque) => {
+    const libelle = `${masque ? 'Afficher' : 'Masquer'} ${quoi}`;
+    travail.classList.toggle(classe, masque);
+    bouton.setAttribute('aria-expanded', String(!masque));
+    bouton.title = `${libelle} (${touche})`;
+    bouton.setAttribute('aria-label', libelle);
+    try { localStorage.setItem(cle, masque ? '1' : '0'); } catch { /* sans importance */ }
   };
-  const basculer = () => appliquer(!travail.classList.contains('grille-repliee'));
-  appliquer(localStorage.getItem(CLE_GRILLE_REPLIEE) === '1');
+  const basculer = () => appliquer(!travail.classList.contains(classe));
+  appliquer(localStorage.getItem(cle) === '1');
   bouton.addEventListener('click', basculer);
   document.addEventListener('keydown', (ev) => {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey || raccourcisInactifs(ev)) return;
-    if (ev.key === 'g' || ev.key === 'G') basculer();
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || raccourcisInactifs(ev)) return;
+    if (ev.key.toUpperCase() === touche && possible(travail)) basculer();
   });
+  return { montrer: () => appliquer(false) };
 }
 
 /** J / K : élève suivant / précédent, dans l'ordre du tableau Promo (filtre et tri). */

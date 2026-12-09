@@ -156,9 +156,9 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouv
 
 ### Calques
 
-Dans un panneau sur l'image, fermé au départ (bouton « Calques » des outils) ; le premier de la liste est au-dessus.
+Sous la notation, toujours visibles quand une image est ouverte ; le premier de la liste est au-dessus.
 
-- **+ Calque** en crée un ; le premier trait crée « Calque 1 » tout seul. Les dessins vont sur le calque **actif** (un clic pour le choisir).
+- **+** en crée un ; le premier trait crée « Calque 1 » tout seul. Les dessins vont sur le calque **actif** (un clic pour le choisir).
 - Double-clic : renommer. Glisser : réordonner. Œil : afficher ou masquer. Curseur : opacité du calque actif. Corbeille : supprimer, avec ses dessins (confirmation, sauf calque vide).
 - Un calque appartient à un élève, un fichier, un **exercice** et un **prof** : la même image ouverte dans un autre exercice a d'autres calques.
 - Ceux des autres profs sont groupés par prof, verrouillés, et masqués à chaque ouverture ; l'œil les affiche. Le superviseur les voit d'emblée, sans pouvoir les modifier.
@@ -221,7 +221,7 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - **Non Rendu**, **Triche** et **Effacer** apparaissent au survol du critère. Recliquer sur le bouton actif retire la note.
 - Clavier sur une échelle sélectionnée : ← → (enregistré après une courte pause), Début / Fin, Suppr pour effacer.
 - Commentaire général enregistré automatiquement ; replié tant qu'il est vide ; « Tout en Non Rendu » dans le menu ⋯, avec « Annuler » juste après ; survol du nom d'un critère : dernier correcteur et date.
-- Grille repliable (bouton ou **G**), état mémorisé ; J / K attendent la fin des enregistrements.
+- Colonne de droite (notation, calques) masquable : bouton ou **G**. Colonne des médias : bouton ou **P**. États mémorisés ; J / K attendent la fin des enregistrements.
 
 **Promo et export**
 
