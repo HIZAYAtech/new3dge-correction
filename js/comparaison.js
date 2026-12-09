@@ -164,7 +164,7 @@ export function ouvrirComparaison(zone, {
   function surTouche(ev) {
     if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || raccourcisInactifs(ev)) return;
     if (ev.key === 'm' || ev.key === 'M') choisirMode(scene.dataset.mode === VOLET ? COTE : VOLET);
-    if (ev.key === 'Escape') quitter();
+    if (ev.key === 'Escape') { ev.preventDefault(); quitter(); }
   }
   document.addEventListener('keydown', surTouche);
 

@@ -30,6 +30,10 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .travail.grille-repliee { --notation: 0px; column-gap: var(--space-6); }
 .grille-repliee .cote, .medias-masques:not(.sans-fichier) :is(.vues, .fichiers) { display: none; } /* en comparaison aussi : rien ne bouge en passant d'Image à Comparer */
 .sans-fichier #btn-medias { visibility: hidden; } /* sa place est gardée : rien ne bouge à l'ouverture d'un fichier */
+/* Tableau : tout le rendu y est déjà, il prend la place de la colonne des médias. Les colonnes ne bougent pas. */
+.travail.en-tableau { grid-template-areas: "vues affichages notation" "image image notation"; }
+.en-tableau .fichiers { display: none; }
+.en-tableau :is(.vues, #btn-medias) { visibility: hidden; }
 .vues { grid-area: vues; padding-top: var(--space-3); }
 .vues .hz-seg-sm button { padding-block: 6px; } /* même hauteur que l'autre sélecteur */
 .affichages { grid-area: affichages; display: flex; align-items: flex-start; gap: var(--space-4); padding-block: var(--space-3); min-height: 36px; }
@@ -194,6 +198,30 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .grille-commentaire .hz-btn { margin-left: calc(-1 * var(--space-3)); font-weight: 400; color: var(--ink-2); }
 .grille-commentaire .hz-input { overflow: hidden; }
 
+/* Tableau : une grande surface, rangée par dossier. On glisse, on pince, on double-clique. */
+.tb { position: relative; height: 100%; }
+.tb-scene { position: absolute; inset: 0; overflow: hidden; background: var(--surface-sunken); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; outline: none; }
+.tb-scene:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+.tb-scene.tb-saisi { cursor: grabbing; }
+.tb-attente { position: absolute; inset: 0; pointer-events: none; }
+.tb-plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 96px; padding: 64px; box-sizing: border-box; }
+/* Le plan est vu de loin : titres, repères vidéo et extensions y sont trois fois plus grands */
+.tb-groupe h3 { margin: 0 0 16px; font-size: 40px; line-height: 48px; font-weight: 400; color: var(--ink); overflow-wrap: anywhere; }
+.tb-groupe h3 span { margin-left: var(--space-2); font-family: var(--font-mono); color: var(--ink-3); }
+.tb-cartes { display: grid; gap: 16px; }
+.tb-carte { position: relative; display: block; width: 320px; padding: 0; font: inherit; background: none; border: 0; cursor: inherit; }
+.tb-carte .vignette-image { background: var(--surface-raised); }
+.tb-carte img { pointer-events: none; -webkit-user-drag: none; } /* glisser déplace la surface, jamais l'image */
+.tb-carte .vignette-video.hz-glass { left: 12px; bottom: 12px; width: 56px; height: 56px; }
+.tb-carte .vignette-ext { font-size: 40px; }
+.tb-carte:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tb-carte.selectionne::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+.tb-carte.attenue { opacity: .4; }
+.tb-carte.attenue:is(:hover, :focus-visible, .selectionne) { opacity: 1; }
+.tb-zoom { min-width: 48px; font-family: var(--font-mono); font-size: 13px; line-height: 18px; text-align: center; color: var(--ink-3); }
+.tb-outils { flex: none; display: flex; align-items: center; }
+.fichier-ouvert .tb-titre { flex: 1 0 auto; white-space: nowrap; }
+
 /* Messages : au-dessus des outils */
 .avis { bottom: calc(var(--space-16) + var(--space-6)); }
 
@@ -203,6 +231,8 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   .travail, .travail.sans-fichier { padding-right: var(--space-6); grid-template: "vues affichages" auto "fichiers image" auto "notation notation" auto / var(--fichiers) minmax(0, 1fr); }
   .travail.sans-fichier { grid-template-areas: "vues affichages" "fichiers fichiers" "notation notation"; }
   .travail.medias-masques:not(.sans-fichier) { padding-right: var(--space-6); grid-template: "affichages" auto "image" auto "notation" auto / minmax(0, 1fr); }
+  .travail.en-tableau { grid-template-areas: "vues affichages" "image image" "notation notation"; }
+  .fichier-ouvert .tb-titre { visibility: hidden; flex: 1; } /* la place manque : le nombre de fichiers s'efface */
   .fichiers, .visionneuse { max-height: 80vh; }
   .visionneuse { height: 80vh; }
   .cote { flex-direction: column-reverse; border-left: 0; margin-inline: calc(-1 * var(--space-3)); }
@@ -212,6 +242,8 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 @media (max-width: 700px) {
   .travail, .travail.sans-fichier { column-gap: 0; padding-inline: var(--space-4); grid-template: "affichages" auto "image" auto "vues" auto "fichiers" auto "notation" auto / minmax(0, 1fr); }
   .travail.medias-masques:not(.sans-fichier) { padding-inline: var(--space-4); }
+  .travail.en-tableau { grid-template-areas: "affichages" "image" "notation"; }
+  .en-tableau .vues { display: none; }
   .affichages, .fichier-ouvert { flex-wrap: wrap; }
   .fichier-ouvert { flex-basis: 100%; order: 1; }
   .visionneuse { height: 60vh; }

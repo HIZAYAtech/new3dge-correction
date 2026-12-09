@@ -11,6 +11,7 @@ import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { ouvrirComparaison } from './comparaison.js';
+import { ouvrirTableau } from './tableau.js';
 import { completerPaire, propositionComparaison } from './choix-comparaison.js';
 import { listerExercices, exerciceCourant, choisirExercice, noterVisite } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
@@ -22,6 +23,7 @@ import { peutNoter } from './droits.js';
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 const CLE_MEDIAS_MASQUES = 'eleve:medias-masques';
 const CLE_VUE = 'eleve:vue'; // 'exercice' ou 'rendu', gardée d'un élève à l'autre
+const CLE_TABLEAU = 'eleve:tableau'; // '1' : le Tableau reste ouvert d'un élève à l'autre (J/K)
 const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
 const LECTURE_RECENTE = 20 * 1000; // à l'ouverture, pas de relecture si le Drive vient d'être lu
 
@@ -76,6 +78,7 @@ async function demarrer(prof) {
   let fichiers = []; // tous les fichiers de la livraison
   let visionneuse = null; // visionneuse ouverte (image, vidéo ou comparaison)
   let comparee = null; // { avant, apres } : identifiants, pendant une comparaison
+  let depuisTableau = null; // vue du Tableau quittée pour ouvrir un fichier : Échap y ramène
   let panneau = null; // grille de notation
   const travail = $('page');
   const avis = messages($('avis'));
@@ -155,8 +158,9 @@ async function demarrer(prof) {
 
   /** Ouvre un fichier, ou aucun (null). L'exercice et la grille ne changent pas. */
   async function selectionner(idFichier) {
-    if (idFichier === selection && visionneuse && !comparee) return; // déjà ouvert
+    if (idFichier === selection && visionneuse && !comparee && !visionneuse.tableau) return; // déjà ouvert
     if (!(await peutFermer())) return;
+    if (!idFichier) depuisTableau = null;
     selection = idFichier;
     surligner([idFichier]);
     afficherVisionneuse(fichiers.find((f) => f.id === idFichier) ?? null);
@@ -235,22 +239,24 @@ async function demarrer(prof) {
     return ajouts;
   }
 
+  /** Dans tout le rendu, les fichiers de l'exercice ressortent, les autres s'estompent. */
+  function classeDansRendu(f) {
+    const deExercice = vue?.affiches ?? new Set();
+    if (!deExercice.size) return ''; // exercice sans fichier : rien à distinguer
+    return deExercice.has(f.id) ? 'de-exercice' : 'attenue';
+  }
+
   /** Vue « Tout le rendu » : la livraison entière par dossier, l'exercice mis en avant. */
   function completerPlanche(nouveau) {
     if (!arbre) return [];
     const zone = $('planche');
     const { groupes, vides } = planche(arbre);
-    const deExercice = vue?.affiches ?? new Set();
-    const classe = (f) => {
-      if (!deExercice.size) return ''; // exercice sans fichier : rien à distinguer
-      return deExercice.has(f.id) ? 'de-exercice' : 'attenue';
-    };
     $('compte-rendu').textContent = `${fichiers.length} fichier${fichiers.length > 1 ? 's' : ''}`;
     const ajouts = completer(zone, groupes.map((g) => ({ cle: g.chemin, fichiers: g.fichiers })), {
       creerListe: ({ cle }) => h('section', { class: 'groupe', 'data-chemin': cle },
         h('h3', null, cle || 'Racine du dossier', ' ', h('span')),
         h('div', { class: 'vignettes' })),
-      creerCarte: (f) => carteFichier(f, { taille: 320, classe: classe(f), nouveau }),
+      creerCarte: (f) => carteFichier(f, { taille: 320, classe: classeDansRendu(f), nouveau }),
       majCarte,
       retirerCarte,
     });
@@ -281,6 +287,7 @@ async function demarrer(prof) {
       return;
     }
     aMontrer = !sansSaut(defileur, () => [...completerExercice(true), ...completerPlanche(true)]);
+    if (visionneuse?.tableau) visionneuse.recharger();
   }
   for (const type of ['pointerleave', 'pointerover']) defileur.addEventListener(type, () => { if (aMontrer) requestAnimationFrame(() => { if (aMontrer) montrerNouveaux(); }); });
 
@@ -297,13 +304,22 @@ async function demarrer(prof) {
     }
   }
 
-  // --- Affichages : Image, Comparer, Séquence ---------------------------------------
+  // --- Affichages : Image, Comparer, Séquence, Tableau -------------------------------
   const vus = {}; // dernier fichier ouvert de chaque sorte
   const affichages = segmente({
     libelle: 'Affichage',
-    options: [{ id: 'image', libelle: 'Image' }, { id: 'comparer', libelle: 'Comparer', titre: 'Comparer deux fichiers' }, { id: 'sequence', libelle: 'Séquence' }],
+    options: [
+      { id: 'image', libelle: 'Image', titre: '← → : image précédente ou suivante' },
+      { id: 'comparer', libelle: 'Comparer', titre: 'Comparer deux fichiers' },
+      { id: 'sequence', libelle: 'Séquence', titre: '↑ ↓ : fichier précédent ou suivant' },
+      { id: 'tableau', libelle: 'Tableau', titre: 'Tout le rendu sur une grande surface' },
+    ],
     valeur: null,
-    surChoix: (id) => (id === 'comparer' ? comparerDOffice() : selectionner(aOuvrir(id).id)),
+    surChoix(id) {
+      if (id === 'comparer') comparerDOffice();
+      else if (id === 'tableau') afficherTableau(depuisTableau && { ...depuisTableau, choisi: selection });
+      else selectionner(aOuvrir(id).id);
+    },
   });
   $('affichages').replaceWith(affichages.element);
 
@@ -317,19 +333,21 @@ async function demarrer(prof) {
   function permettreAffichages() {
     for (const sorte of Object.keys(SORTES)) affichages.permettre(sorte, Boolean(aOuvrir(sorte)));
     affichages.permettre('comparer', Object.values(SORTES).some((bon) => fichiers.filter((f) => bon(f.name)).length > 1));
+    affichages.permettre('tableau', fichiers.length > 0 || !arbre);
   }
   permettreAffichages();
 
   // --- Visionneuse -----------------------------------------------------------------
   const pourCommenter = { zoneCommentaires: $('commentaires'), avis, montrerPanneau: cote.montrer };
 
-  /** Ferme la visionneuse ouverte et adapte la page : `mode` = '' (rien), 'fichier' ou 'comparaison'. */
+  /** Ferme la visionneuse ouverte et adapte la page : `mode` = '' (rien), 'fichier', 'comparaison' ou 'tableau'. */
   function preparerVisionneuse(mode) {
     visionneuse?.detruire();
     visionneuse = null;
     comparee = null;
     travail.classList.toggle('sans-fichier', !mode);
     travail.classList.toggle('en-comparaison', mode === 'comparaison');
+    travail.classList.toggle('en-tableau', mode === 'tableau');
     $('visionneuse').hidden = !mode;
     vider($('fichier-ouvert'));
     vider($('visionneuse'));
@@ -340,6 +358,7 @@ async function demarrer(prof) {
     const sorte = f && sorteDe(f);
     const zone = preparerVisionneuse(f ? 'fichier' : '');
     affichages.definir(sorte);
+    retenirTableau();
     if (!f) return;
     const dossier = f.chemin || 'Racine du dossier';
     const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
@@ -358,6 +377,73 @@ async function demarrer(prof) {
     vus[sorte] = f.id;
     visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques'), ...pourCommenter });
   }
+
+  // --- Tableau ----------------------------------------------------------------------
+  /** Tout le rendu sur une grande surface ; `depart` : la vue quittée pour ouvrir un fichier. */
+  async function afficherTableau(depart = null) {
+    if (visionneuse?.tableau || (visionneuse && !(await peutFermer()))) return; // sans attente : rien à l'écran ne passe avant
+    selection = null;
+    depuisTableau = null;
+    surligner([]);
+    const zone = preparerVisionneuse('tableau');
+    affichages.definir('tableau');
+    visionneuse = ouvrirTableau(zone, {
+      tete: $('fichier-ouvert'),
+      groupes: () => (arbre ? planche(arbre).groupes : null),
+      etatDe: etatFichier,
+      classe: classeDansRendu,
+      image: imageCarte,
+      nom: (f) => sansPrefixe(f.name, eleve),
+      video: (f) => estVideo(f.name),
+      async ouvrir(f) {
+        if (!f) return;
+        const vueQuittee = visionneuse.vue();
+        await selectionner(f.id);
+        if (selection === f.id) { depuisTableau = vueQuittee; retenirTableau(); }
+      },
+      fermer: () => selectionner(null),
+      depart,
+    });
+    retenirTableau();
+  }
+  /** J / K gardent le Tableau : ouvert, ou quitté pour regarder un fichier. */
+  function retenirTableau() {
+    try { sessionStorage.setItem(CLE_TABLEAU, visionneuse?.tableau || depuisTableau ? '1' : '0'); } catch { /* sans importance */ }
+  }
+
+  /** Fichiers dans l'ordre de la colonne affichée ; sinon (ou venu du Tableau) dans celui de la livraison. */
+  function ordreFichiers() {
+    const section = $('vue-exercice').hidden ? $('vue-rendu') : $('vue-exercice');
+    const ids = [...section.querySelectorAll('.vignette[data-fichier]:not(.retiree)')]
+      .filter((c) => !c.closest('details:not([open])'))
+      .map((c) => c.dataset.fichier);
+    if (!depuisTableau && ids.includes(selection)) return ids.map((id) => fichiers.find((f) => f.id === id)).filter(Boolean);
+    return arbre ? planche(arbre).groupes.flatMap((g) => g.fichiers) : [];
+  }
+
+  // Après les raccourcis des visionneuses (sur document) : ce qu'elles ont pris ne revient pas ici.
+  window.addEventListener('keydown', (ev) => {
+    if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || raccourcisInactifs(ev)) return;
+    if (ev.key === 'Escape') { // retour au Tableau, au même endroit
+      if (!depuisTableau || !selection || comparee) return;
+      ev.preventDefault();
+      afficherTableau({ ...depuisTableau, choisi: selection }); // le dernier fichier regardé y est marqué
+      return;
+    }
+    // ← → : image précédente ou suivante (les vidéos sont sautées) ; ↑ ↓ : fichier précédent ou suivant.
+    const sens = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
+    if (!sens || !selection || comparee || visionneuse?.tableau) return;
+    if (ev.target.closest?.('.cote, [role=slider], .hz-menu')) return;
+    const horizontal = ev.key === 'ArrowLeft' || ev.key === 'ArrowRight';
+    const ouvert = fichiers.find((f) => f.id === selection);
+    if (horizontal && ouvert && estVideo(ouvert.name)) return; // Séquence : les flèches vont image par image
+    ev.preventDefault();
+    const suite = ordreFichiers();
+    let i = suite.findIndex((f) => f.id === selection);
+    if (i === -1) return;
+    do i += sens; while (horizontal && suite[i] && !estImage(suite[i].name));
+    if (suite[i]) selectionner(suite[i].id);
+  });
 
   // --- Comparaison -----------------------------------------------------------------
   let derniere = null; // { avant, apres } : dernière paire comparée
@@ -403,8 +489,10 @@ async function demarrer(prof) {
     for (const id of ['fichiers-exercice', 'planche']) {
       vider($(id), h('p', { class: 'attente' }, spinner(), texte));
     }
+    visionneuse?.patienter?.(texte);
   };
   const afficherErreurDrive = (texte) => {
+    if (visionneuse?.tableau) afficherVisionneuse(null); // le message se lit à la place des fichiers
     for (const id of ['fichiers-exercice', 'planche']) vider($(id), h('p', { class: 'erreur' }, texte));
   };
 
@@ -428,7 +516,7 @@ async function demarrer(prof) {
       retenir(lecture);
       if (selection && !fichiers.some((f) => f.id === selection)) selection = null;
       afficherFichiers();
-      if (visionneuse && (visionneuse.comparaison || visionneuse.idFichier === selection)) {
+      if (visionneuse && (visionneuse.comparaison || visionneuse.tableau || visionneuse.idFichier === selection)) {
         visionneuse.recharger(); // même fichier : on relit seulement calques ou commentaires
       } else {
         afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null);
@@ -443,7 +531,8 @@ async function demarrer(prof) {
 
   $('btn-actualiser').addEventListener('click', () => { charger(true); panneau?.recharger(); });
   ouvrirGrille();
-  afficherVisionneuse(null);
+  if (sessionStorage.getItem(CLE_TABLEAU) === '1') afficherTableau(); // gardé depuis l'élève précédent
+  else afficherVisionneuse(null);
   await charger(false);
   preparerEleve(suivant); // J : l'élève suivant s'affiche aussitôt
   if (Date.now() - lueA > LECTURE_RECENTE) chercherNouveaux();
@@ -451,7 +540,7 @@ async function demarrer(prof) {
 }
 
 /** Les médias sont en colonne à côté d'un fichier ouvert (ni en grille, ni cachés par une comparaison). */
-const mediasACote = (travail) => !travail.classList.contains('sans-fichier');
+const mediasACote = (travail) => !travail.classList.contains('sans-fichier') && !travail.classList.contains('en-tableau');
 
 /** Vues « Exercice » et « Tout le rendu » : touche T (jamais pendant une saisie). */
 function installerVues(travail, medias) {

@@ -28,6 +28,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/mp4.js`, `js/temps-video.js` | Cadence et instant exact de chaque image d'un MP4 (fonctions pures, testées) |
 | `js/octets-video.js`, `js/flux-video.js`, `sw-video.js` | Lecture progressive des vidéos du Drive |
 | `js/visionneuse-image.js` | Visionneuse JPG/PNG : zoom, déplacement, outils d'annotation, raccourcis |
+| `js/tableau.js` | Vue Tableau : tout le rendu d'un élève sur une grande surface, par dossier |
 | `js/formes.js` | Géométrie et validation des annotations (fonctions pures, testées) |
 | `js/panneau-calques.js`, `js/ordre-calques.js` | Panneau des calques ; noms et ordre (fonctions pures, testées) |
 | `js/annotations.js` | Lecture et écriture des tables `calques` et `annotations` |
@@ -159,6 +160,9 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouv
 | Molette | Zoom (centré sur le curseur) |
 | Espace maintenu | Déplacer avec n'importe quel outil |
 | Ctrl+Z / Cmd+Z | Annuler sa dernière action sur l'image |
+| ← / → | Image précédente / suivante (les vidéos sont sautées ; en Séquence, image par image) |
+| ↑ / ↓ | Fichier précédent / suivant, vidéos comprises |
+| Échap | Retour au Tableau, si le fichier y a été ouvert |
 | J / K | Élève suivant / précédent |
 
 - Pendant la saisie d'un texte (et dans tout champ de saisie), aucun raccourci ne se déclenche.
@@ -196,6 +200,23 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Une échelle de note atteinte avec Tab les garde.
 - **Lecture progressive** : `<video>` ne sait pas envoyer le jeton Google. Elle lit une adresse du site que `sw-video.js` (service worker) intercepte ; il demande les octets à la page, qui les lit chez Google par morceaux de 2 Mo et les garde en mémoire. Sans service worker : téléchargement complet.
 - .mov, MP4 abîmé ou faux : message et lien Drive.
+
+Ordre des flèches : celui de la colonne des médias (captures repliées sautées) ; pour un fichier ouvert depuis le Tableau, celui de la livraison. Pas de retour au début après le dernier.
+
+## Tableau
+
+« Tableau » (au-dessus de l'image) : toute la livraison de l'élève sur une grande surface, un bloc par dossier, dans l'ordre de l'arborescence, disposés pour tout montrer le plus grand possible. Rien ne se déplace ni ne s'enregistre : le Drive fait foi. Les fichiers de l'exercice ressortent, les autres sont atténués ; le nom apparaît au survol.
+
+| Geste ou touche | Action |
+|---|---|
+| Glisser, deux doigts, flèches (Maj : plus loin) | Se déplacer |
+| Pincer, Ctrl + molette, + / − | Zoomer (sous le curseur) |
+| F, bouton « Tout voir » | Tout voir |
+| Clic | Choisir une carte |
+| Double-clic, Entrée | Ouvrir en Image ou en Séquence |
+| Échap ou « Tableau » | Revenir au même endroit, le dernier fichier regardé marqué |
+
+Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le ferme (✕).
 
 ## Comparaison
 

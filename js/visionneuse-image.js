@@ -643,7 +643,12 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
       if (!etat.espace) { etat.espace = true; majBarre(); }
       return;
     }
-    if (ev.key === 'Escape') { abandonnerGeste(); if (couleursOuvertes) montrerCouleurs(false); return; }
+    if (ev.key === 'Escape') { // ce qu'Échap interrompt ici ne remonte pas (retour au Tableau)
+      if (etat.geste || couleursOuvertes || !saisie.hidden) ev.preventDefault();
+      abandonnerGeste();
+      if (couleursOuvertes) montrerCouleurs(false);
+      return;
+    }
     const couleur = couleurDeTouche(ev);
     if (couleur) { choisirCouleur(couleur.hex); return; }
     const touche = ev.key.toLowerCase();
