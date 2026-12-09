@@ -49,7 +49,7 @@ export function raccourcisInactifs(ev) {
  */
 export function messageChargement(quoi, err) {
   const cause = err?.message ? ` (${err.message})` : '';
-  return `Impossible de charger ${quoi}${cause}. Recharge la page sans le cache : ${raccourciRechargement()}. Si l’erreur persiste, signale ce message.`;
+  return `Impossible de charger ${quoi}${cause}. Rechargez la page sans le cache : ${raccourciRechargement()}. Si l’erreur persiste, signalez ce message.`;
 }
 
 /** Raccourci de rechargement sans cache, selon le navigateur. */

@@ -10,7 +10,7 @@ import { fluxDisponible, urlFlux, urlComplete } from './flux-video.js';
 import { lireImages, PasUnMp4 } from './mp4.js';
 import { reperesExacts, reperesFixes } from './temps-video.js';
 
-const ILLISIBLE = 'Vidéo illisible : ce fichier n’est pas un MP4 (H.264) valide. Ouvre-le dans le Drive pour vérifier, ou demande un nouveau MP4.';
+const ILLISIBLE = 'Vidéo illisible : ce fichier n’est pas un MP4 (H.264) valide. Ouvrez-le dans le Drive pour vérifier, ou demandez un nouveau MP4.';
 
 /**
  * @param cadence       celle de l'exercice, si le fichier ne dit pas la sienne
@@ -175,8 +175,8 @@ export function creerLecteur({ fichier, cadence, muet = false, surEvenement = ()
     let imageVue = video.readyState >= 2;
     video.addEventListener('loadeddata', () => { imageVue = true; }, { once: true });
     const surErreur = () => {
-      if (octets.erreur) echouer(`Lecture interrompue : ${octets.erreur.message}. Rouvre la vidéo pour réessayer.`);
-      else echouer(imageVue ? 'Lecture interrompue. Rouvre la vidéo pour réessayer.' : ILLISIBLE);
+      if (octets.erreur) echouer(`Lecture interrompue : ${octets.erreur.message}. Rouvrez la vidéo pour réessayer.`);
+      else echouer(imageVue ? 'Lecture interrompue. Rouvrez la vidéo pour réessayer.' : ILLISIBLE);
     };
     if (video.error) { surErreur(); return; }
     video.addEventListener('error', surErreur, { once: true });

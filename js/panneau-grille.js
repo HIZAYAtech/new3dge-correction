@@ -70,7 +70,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
       lectureSeule || !actifs.length ? null : menu({
         etiquette: 'Plus d’options', options: [{ id: 'nr', libelle: `Tout en ${niveauNR.libelle}` }], surChoix: () => toutNonRendu(),
       }).element),
-    lectureSeule ? h('p', { class: 'grille-lecture-seule' }, 'Lecture seule : cet exercice ne t’est pas assigné.') : null,
+    lectureSeule ? h('p', { class: 'grille-lecture-seule' }, 'Lecture seule : cet exercice ne vous est pas assigné.') : null,
     actifs.length ? liste : h('p', { class: 'grille-lecture-seule' }, 'Aucun critère actif pour cet exercice.'),
     h('div', { class: 'grille-commentaire' }, btnCommenter, champ),
     bulle);

@@ -244,11 +244,11 @@ admin_email = "correction@send.hizaya.io"
 sender_name = "Correction New3dge"
 
 [auth.email.template.magic_link]
-subject = "Ton lien de connexion — Correction New3dge"
+subject = "Votre lien de connexion — Correction New3dge"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
-subject = "Ton lien de connexion — Correction New3dge"
+subject = "Votre lien de connexion — Correction New3dge"
 content_path = "./supabase/templates/confirmation.html"
 
 # Uncomment to customize email template

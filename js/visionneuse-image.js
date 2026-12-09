@@ -420,7 +420,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
   function ajouterForme(contenu) {
     if (!valider(contenu)) return;
     if (!etat.charge) {
-      afficherEnregistrement('Dessin non gardé : calques pas encore chargés. Réessaie, ou clique « Actualiser ».', true);
+      afficherEnregistrement('Dessin non gardé : calques pas encore chargés. Réessayez, ou cliquez sur « Actualiser ».', true);
       return;
     }
     const calque = calqueActif() ?? nouveauCalque(); // premier trait : « Calque 1 »
@@ -691,7 +691,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     } catch (err) {
       if (etat.detruit) return;
       message.textContent = err?.name === 'EncodingError'
-        ? "Image illisible : ce fichier n'est pas une image JPG ou PNG valide. Ouvre-le dans le Drive pour vérifier."
+        ? "Image illisible : ce fichier n'est pas une image JPG ou PNG valide. Ouvrez-le dans le Drive pour vérifier."
         : `Impossible de charger l'image : ${err.message}`;
       message.classList.add('erreur');
       zoneCalques.hidden = true;

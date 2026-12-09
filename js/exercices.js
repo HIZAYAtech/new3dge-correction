@@ -96,7 +96,7 @@ async function demarrer() {
               if (oui) choix.delete(o.id); else choix.add(o.id);
               inter.definir(!oui);
               etat.className = 'enregistre erreur';
-              etat.textContent = RESEAU.test(err.message) ? 'Pas enregistré : réseau indisponible, réessaie.' : err.message;
+              etat.textContent = RESEAU.test(err.message) ? 'Pas enregistré : réseau indisponible, réessayez.' : err.message;
             } finally {
               enCours -= 1;
             }

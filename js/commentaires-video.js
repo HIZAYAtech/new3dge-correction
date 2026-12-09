@@ -41,7 +41,7 @@ export async function creerCommentaire({ driveFileId, eleveId, exerciceId, image
 export async function modifierCommentaire(id, texte) {
   const { data, error } = await supabase.from('commentaires_video').update({ texte }).eq('id', id).select(CHAMPS);
   if (error) throw error;
-  if (!data.length) throw new Error("il n'est pas à toi ou n'existe plus");
+  if (!data.length) throw new Error("il n'est pas à vous ou n'existe plus");
   return versCommentaire(data[0]);
 }
 
@@ -56,5 +56,5 @@ export async function retablirCommentaire(c, { driveFileId, eleveId, exerciceId 
 export async function supprimerCommentaire(id) {
   const { data, error } = await supabase.from('commentaires_video').delete().eq('id', id).select('id');
   if (error) throw error;
-  if (!data.length) throw new Error("il n'est pas à toi ou n'existe plus");
+  if (!data.length) throw new Error("il n'est pas à vous ou n'existe plus");
 }

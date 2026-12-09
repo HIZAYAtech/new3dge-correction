@@ -4,7 +4,7 @@
 import { exigerProf } from './auth.js';
 import { afficherCadre } from './entete.js';
 import { listerEleves, retenirOrdre, nomComplet } from './eleves.js';
-import { arbreEleve } from './drive.js';
+import { arbreEleve, preparerEleve } from './drive.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerToutesNotes, listerVisites, listerAffectations } from './evaluations.js';
 import { estAssigne, estSuperviseur, nomProf } from './droits.js';
 import { avancement, indexParExercice, nouveauxDepots, resumeProf, resumeSuperviseur, texteAvancement, texteDepots, titreDate } from './avancement.js';
@@ -139,6 +139,9 @@ async function demarrer(prof) {
     blocs.push(resteLigne);
   }
   vider(contenu, blocs);
+
+  // Le prochain élève de chaque exercice est lu à l'avance : un clic l'affiche aussitôt.
+  for (const x of [cible, ...enCours].filter(Boolean)) preparerEleve(etats.get(x.id).prochain);
 
   // --- Nouveaux dépôts depuis la dernière visite (Drive) ----------------------------------
   const suivis = miens.map((x) => ({ x, hors: !x.dossiers?.length, visite: visites.get(x.id) ?? null }));

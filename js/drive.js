@@ -160,14 +160,28 @@ export async function arbreEleve(idDossier, { forcer = false } = {}) {
   if (!forcer) {
     const enCache = lireCache(idDossier);
     if (enCache) return enCache;
+    if (enCours.has(idDossier)) return enCours.get(idDossier); // déjà demandé (lecture préparée)
   }
-  const entree = { lu: Date.now(), arbre: await lireArbre(idDossier) };
-  try {
-    sessionStorage.setItem(CLE_CACHE + idDossier, JSON.stringify(entree));
-  } catch {
-    // Cache plein : on continue sans mettre en cache.
-  }
-  return entree;
+  const lecture = lireArbre(idDossier).then((arbre) => {
+    const entree = { lu: Date.now(), arbre };
+    try {
+      sessionStorage.setItem(CLE_CACHE + idDossier, JSON.stringify(entree));
+    } catch {
+      // Cache plein : on continue sans mettre en cache.
+    }
+    return entree;
+  }).finally(() => { if (enCours.get(idDossier) === lecture) enCours.delete(idDossier); });
+  enCours.set(idDossier, lecture);
+  return lecture;
+}
+const enCours = new Map(); // dossier → lecture en cours
+
+/** Vrai si l'arbre de ce dossier est déjà lu (aucune attente à l'affichage). */
+export const arbreEnCache = (idDossier) => Boolean(lireCache(idDossier));
+
+/** Lit à l'avance le dossier d'un élève qu'on va probablement ouvrir. Sans effet s'il est déjà lu. */
+export function preparerEleve(eleve) {
+  if (eleve?.drive_folder_id) arbreEleve(eleve.drive_folder_id).catch(() => {});
 }
 
 export function viderCache() {

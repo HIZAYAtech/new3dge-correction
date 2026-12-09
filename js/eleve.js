@@ -1,7 +1,8 @@
 import { exigerProf } from './auth.js';
 import { compte } from './entete.js';
 import { listerEleves, ordrePromo, nomComplet, libelleDepartement } from './eleves.js';
-import { arbreEleve, heureLecture, estImage, estVideo, oublierImage } from './drive.js';
+import { arbreEleve, arbreEnCache, preparerEleve, heureLecture, estImage, estVideo, oublierImage } from './drive.js';
+import { jetonDrive, jetonEnMain } from './acces-drive.js';
 import { completer, sansSaut } from './liste-fichiers.js';
 import { toutesLes } from './periodique.js';
 import { fabriqueVignettes } from './vignettes.js';
@@ -15,7 +16,7 @@ import { listerExercices, exerciceCourant, choisirExercice, noterVisite } from '
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
 import { optionsExercices } from './vues.js';
-import { boutonIcone, icone, menu, messages, segmente } from './charte.js';
+import { boutonIcone, icone, menu, messages, segmente, spinner } from './charte.js';
 import { peutNoter } from './droits.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
@@ -83,7 +84,7 @@ async function demarrer(prof) {
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
   /** Promesse : faux s'il reste un commentaire vidéo à garder. */
   const peutFermer = async () => visionneuse?.peutFermer?.() ?? true;
-  installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
+  const { suivant } = installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
   const replier = (idBouton, reglage) => installerRepli(travail, $(idBouton), reglage);
   const cote = replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la colonne de droite' });
   const medias = replier('btn-medias', { classe: 'medias-masques', cle: CLE_MEDIAS_MASQUES, touche: 'P', quoi: 'les médias', possible: mediasACote });
@@ -398,6 +399,11 @@ async function demarrer(prof) {
   }
 
   // --- Lecture du Drive ------------------------------------------------------------
+  const patienter = (texte) => {
+    for (const id of ['fichiers-exercice', 'planche']) {
+      vider($(id), h('p', { class: 'attente' }, spinner(), texte));
+    }
+  };
   const afficherErreurDrive = (texte) => {
     for (const id of ['fichiers-exercice', 'planche']) vider($(id), h('p', { class: 'erreur' }, texte));
   };
@@ -410,6 +416,14 @@ async function demarrer(prof) {
     $('btn-actualiser').disabled = true;
     $('etat-drive').textContent = 'Lecture du Drive…';
     try {
+      // Rien encore à l'écran : on dit au milieu ce qui se passe.
+      if (!arbre && !arbreEnCache(eleve.drive_folder_id)) {
+        if (!jetonEnMain()) {
+          patienter('Connexion au Drive…');
+          await jetonDrive().catch(() => {}); // une erreur sera dite par la lecture
+        }
+        patienter('Lecture du Drive…');
+      }
       const lecture = await arbreEleve(eleve.drive_folder_id, { forcer });
       retenir(lecture);
       if (selection && !fichiers.some((f) => f.id === selection)) selection = null;
@@ -431,6 +445,7 @@ async function demarrer(prof) {
   ouvrirGrille();
   afficherVisionneuse(null);
   await charger(false);
+  preparerEleve(suivant); // J : l'élève suivant s'affiche aussitôt
   if (Date.now() - lueA > LECTURE_RECENTE) chercherNouveaux();
   toutesLes(PERIODE_DRIVE, chercherNouveaux);
 }
@@ -543,6 +558,7 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
     if (ev.key === 'j' || ev.key === 'J') aller(suivant);
     if (ev.key === 'k' || ev.key === 'K') aller(precedent);
   });
+  return { suivant };
 }
 
 function afficherErreurPage(message) {

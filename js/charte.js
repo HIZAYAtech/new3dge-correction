@@ -51,6 +51,14 @@ export const icone = (nom, taille = 18) => svg({
   'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
 }, TRACES[nom]);
 
+/** Spinner : une attente dont on ne connaît pas la durée. */
+export function spinner(taille = 16) {
+  const rond = svg({ width: taille, height: taille, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, ['M14.5 8A6.5 6.5 0 0 0 8 1.5']);
+  const cercle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  for (const [k, v] of Object.entries({ cx: 8, cy: 8, r: 6.5, 'stroke-opacity': 0.2 })) cercle.setAttribute(k, v);
+  rond.prepend(cercle);
+  return h('span', { class: 'hz-spinner', 'aria-hidden': 'true' }, rond);
+}
 export const boutonIcone = (nom, libelle, surClic, taille = 18) => h('button', {
   type: 'button', class: 'hz-iconbtn', 'aria-label': libelle, title: libelle, onclick: surClic,
 }, icone(nom, taille));

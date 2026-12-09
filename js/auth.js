@@ -4,7 +4,7 @@ import { h, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
 
 export const MSG_REFUS =
-  "Cet email n'est pas autorisé. Demande au superviseur de t'ajouter.";
+  "Cet email n'est pas autorisé. Demandez au superviseur de vous ajouter.";
 export const MSG_DESACTIVE = 'Compte désactivé';
 
 const PERIODE_COMPTE = 3 * 60 * 1000;
@@ -18,13 +18,13 @@ const ACCUEIL_URL = () => new URL('accueil.html', window.location.href).href;
  */
 export async function demanderLien(emailBrut) {
   const email = emailBrut.trim().toLowerCase();
-  if (!email) return { ok: false, message: 'Saisis ton email.' };
+  if (!email) return { ok: false, message: 'Saisissez votre email.' };
 
   const { data: etat, error: errCheck } = await supabase.rpc('etat_prof', {
     p_email: email,
   });
   if (errCheck) {
-    return { ok: false, message: 'Erreur technique, réessaie dans un instant.' };
+    return { ok: false, message: 'Erreur technique, réessayez dans un instant.' };
   }
   if (etat === 'desactive') return { ok: false, message: MSG_DESACTIVE, desactive: true };
   if (!etat) return { ok: false, message: MSG_REFUS };
@@ -40,13 +40,13 @@ export async function envoyerLien(email) {
   if (error) {
     if (error.status === 403) return { ok: false, message: MSG_REFUS };
     if (error.status === 429) {
-      return { ok: false, message: 'Trop de demandes. Attends une minute avant de redemander un lien.' };
+      return { ok: false, message: 'Trop de demandes. Attendez une minute avant de redemander un lien.' };
     }
-    return { ok: false, message: "L'envoi du lien a échoué, réessaie dans un instant." };
+    return { ok: false, message: "L'envoi du lien a échoué, réessayez dans un instant." };
   }
   return {
     ok: true,
-    message: `Lien envoyé à ${email}. Ouvre le mail et clique sur « Me connecter ».`,
+    message: `Lien envoyé à ${email}. Ouvrez le mail et cliquez sur « Me connecter ».`,
   };
 }
 

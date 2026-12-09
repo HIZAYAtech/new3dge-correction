@@ -239,12 +239,12 @@ async function demarrer(prof) {
   // --- Notes à coller dans le Sheet -----------------------------------------------
   if (exercice?.onglet_sheet) {
     const btnExport = $('btn-export');
-    const ou = `olle en D4 de l’onglet ${exercice.onglet_sheet} (Cmd+V)`;
+    const ou = `collez en D4 de l’onglet ${exercice.onglet_sheet} (Cmd+V)`;
     const secours = $('secours');
     const texteSecours = $('secours-texte');
-    $('secours-titre').textContent = `Copie refusée par le navigateur : fais Cmd+C, puis c${ou}.`;
+    $('secours-titre').textContent = `Copie refusée par le navigateur : faites Cmd+C, puis ${ou}.`;
     secours.append(boutonIcone('fermer', 'Fermer', () => { secours.hidden = true; btnExport.focus(); }));
-    btnExport.title = `Ensuite, c${ou}`;
+    btnExport.title = `Ensuite, ${ou}`;
     btnExport.hidden = false;
 
     /** Élèves, réglages et notes relus au moment de la copie. */
@@ -267,7 +267,7 @@ async function demarrer(prof) {
       }
       try {
         await copie;
-        annoncer(`Notes copiées. C${ou}`, null, 'coche', DUREE_COPIE);
+        annoncer(`Notes copiées. C${ou.slice(1)}`, null, 'coche', DUREE_COPIE);
       } catch {
         texteSecours.value = await texte;
         secours.hidden = false;

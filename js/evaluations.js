@@ -38,7 +38,7 @@ export function choisirExercice(id) {
 }
 
 /** Refus des règles d'accès : exercice retiré au prof pendant que la page était ouverte. */
-const NON_ASSIGNE = 'cet exercice ne t’est pas assigné';
+const NON_ASSIGNE = 'cet exercice ne vous est pas assigné';
 const lisible = (error) => (error.code === '42501' ? new Error(NON_ASSIGNE) : error);
 
 export const libelleDepartements = (exercice) => (exercice.departements?.length === 1

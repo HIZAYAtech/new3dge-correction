@@ -151,7 +151,7 @@ async function demarrer() {
   /** Ce qui ne va pas dans un email, ou null. */
   function problemeEmail(saisi, id) {
     const email = saisi.trim().toLowerCase();
-    if (!FORMAT_EMAIL.test(email)) return 'Saisis une adresse complète, comme prenom.nom@exemple.com.';
+    if (!FORMAT_EMAIL.test(email)) return 'Saisissez une adresse complète, comme prenom.nom@exemple.com.';
     const autre = profs.find((x) => x.email === email && x.id !== id);
     return autre ? `Cet email est déjà celui de ${nomProf(autre)}.` : null;
   }
@@ -320,7 +320,7 @@ async function demarrer() {
     // Email : « Changer l'adresse » apparaît quand il diffère, puis confirmation
     const email = champ('email', 'Email', f.saisie.email, {
       type: 'email', desactive: verrou,
-      aide: soi ? 'Ton email, ton rôle et ton accès se changent depuis un autre compte superviseur.'
+      aide: soi ? 'Votre email, votre rôle et votre accès se changent depuis un autre compte superviseur.'
         : p.compte_test ? 'Compte de test : adresse sans boîte mail.' : '',
     });
     const btnAdresse = h('button', { type: 'button', class: 'hz-btn hz-btn-sm', onclick: () => changerAdresse() }, 'Changer l’adresse');
@@ -468,7 +468,7 @@ async function demarrer() {
   document.addEventListener('avant-rechargement', (ev) => {
     if (!enAttente()) return;
     ev.preventDefault();
-    alerter(fiche.id ? 'Termine ou ferme la fiche avant de recharger' : 'Ajoute le prof ou ferme la fiche avant de recharger');
+    alerter(fiche.id ? 'Terminez ou fermez la fiche avant de recharger' : 'Ajoutez le prof ou fermez la fiche avant de recharger');
   });
 
   afficherListe();

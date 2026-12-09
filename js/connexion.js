@@ -1,4 +1,4 @@
-// Écran Connexion : une adresse, puis « Regarde tes mails ».
+// Écran Connexion : une adresse, puis « Consultez vos mails ».
 import { demanderLien, sessionActive, MSG_REFUS } from './auth.js';
 
 const DELAI_RENVOI = 60; // secondes : le délai imposé par Supabase entre deux mails
@@ -18,7 +18,7 @@ function montrer(ecran) {
 
 function probleme() {
   const a = adresse();
-  if (!a) return 'Saisis ton email.';
+  if (!a) return 'Saisissez votre email.';
   if (!a.includes('@')) return 'Il manque le @ de l’adresse.';
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a) ? '' : 'L’adresse semble incomplète après le @.';
 }
@@ -56,7 +56,7 @@ async function demander() {
   try {
     return await demanderLien(adresse());
   } catch {
-    return { ok: false, message: 'Pas de réponse du serveur. Vérifie ta connexion, puis réessaie.' };
+    return { ok: false, message: 'Pas de réponse du serveur. Vérifiez votre connexion, puis réessayez.' };
   }
 }
 
@@ -111,7 +111,7 @@ import('./charte.js').then(({ interrupteurSombre }) => $('haut').append(interrup
 // --- Arrivée -----------------------------------------------------------------------
 const motif = new URLSearchParams(window.location.search).get('motif');
 if (motif === 'refus') direErreur(MSG_REFUS);
-if (motif === 'lien') direErreur('Ce lien a expiré ou a déjà servi. Demande un nouveau lien.');
+if (motif === 'lien') direErreur('Ce lien a expiré ou a déjà servi. Demandez un nouveau lien.');
 if (motif === 'desactive') montrer('desactive');
 
 // Motif de refus : jamais de retour automatique vers l'accueil, qui renverrait ici.
