@@ -8,7 +8,7 @@ import { supabase } from './supabase.js';
 import { listerExercices } from './evaluations.js';
 import { nomProf, estSuperviseur } from './droits.js';
 import { h, vider, messageChargement } from './dom.js';
-import { boutonIcone, caseACocher, segmente, messages } from './charte.js';
+import { boutonIcone, caseACocher, confirmer, segmente, messages } from './charte.js';
 
 const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const $ = (id) => document.getElementById(id);
@@ -63,18 +63,24 @@ async function demarrer() {
   const { annoncer } = messages($('avis'));
   const alerter = (message) => annoncer(message, null, 'alerte');
 
+
   // --- Liste -----------------------------------------------------------------------
+  /** Une ligne de métadonnée, deux informations au plus : le rôle et les exercices. */
+  function resume(p) {
+    if (estSuperviseur(p)) return 'Superviseur';
+    const noms = exercices.filter((e) => p.exercices.includes(e.id)).map((e) => e.nom);
+    const role = p.compte_test ? 'Compte de test' : 'Prof';
+    const quoi = !noms.length ? 'aucun exercice' : noms.length > 2 ? `${noms.length} exercices` : noms.join(', ');
+    return `${role} · ${quoi}`;
+  }
   function ligne(p) {
-    const noms = exercices.filter((e) => p.exercices.includes(e.id)).map((e) => e.nom).join(', ');
-    const role = estSuperviseur(p) ? 'Superviseur' : p.compte_test ? 'Compte de test' : 'Prof';
     return h('li', null, h('button', {
       type: 'button', class: 'hz-list-row', 'data-prof': p.id, 'aria-current': fiche?.id === p.id && 'true',
       onclick: () => { if (fiche?.id !== p.id) ouvrirFiche(p.id); },
     },
     h('span', { class: 'hz-list-main' },
       h('span', { class: 'hz-list-title' }, nomProf(p)),
-      h('span', { class: 'hz-list-meta' }, p.email),
-      h('span', { class: 'hz-list-meta' }, `${role}, ${noms || (estSuperviseur(p) ? 'tous les exercices' : 'aucun exercice')}`)),
+      h('span', { class: 'hz-list-meta' }, resume(p))),
     h('span', { class: 'hz-list-trail' },
       h('span', { class: 'hz-list-value', title: 'Dernière connexion' }, dateConnexion(p.derniere_connexion)))));
   }
@@ -90,10 +96,9 @@ async function demarrer() {
   }
   function afficherListe() {
     vider($('sections'), section('Actifs', profs.filter((p) => p.actif), 'Dernière connexion'), section('Désactivés', profs.filter((p) => !p.actif)));
-    $('btn-ajouter').classList.toggle('hz-btn-primary', !fiche); // fiche ouverte : l'action principale est « Enregistrer »
+    $('btn-ajouter').classList.toggle('hz-btn-primary', !(fiche && !fiche.id)); // nouvelle fiche : l'action principale est « Ajouter le prof »
   }
 
-  /** Après une écriture : liste relue ; la fiche ouverte garde la saisie en cours. */
   async function rafraichir() {
     await lire();
     afficherListe();
@@ -109,12 +114,12 @@ async function demarrer() {
     (document.querySelector(`[data-prof="${id}"]`) ?? $('btn-ajouter')).focus();
   }
 
-  /** Quitte la fiche ouverte : une saisie non enregistrée reste récupérable. Faux pendant un enregistrement. */
+  /** Quitte la fiche ouverte : ce qui n'a pas été enregistré reste récupérable. Faux pendant un ajout. */
   function abandonner() {
     if (fiche?.occupee) return false;
     if (fiche?.estModifiee()) {
       const { id, saisie } = fiche;
-      annoncer('Modifications non enregistrées abandonnées', { faire: () => { if (!fiche?.occupee) montrerFiche(id, saisie); } });
+      annoncer(id ? 'Modification non enregistrée abandonnée' : 'Nouveau prof abandonné', { faire: () => { if (!fiche?.occupee) montrerFiche(id, saisie); } });
     }
     return true;
   }
@@ -123,14 +128,15 @@ async function demarrer() {
     if (abandonner()) montrerFiche(id);
   }
 
-  function champ(nom, libelle, { type = 'text', desactive = false, aide = '' } = {}) {
+  function champ(nom, libelle, valeur, { type = 'text', desactive = false, aide = '' } = {}) {
     const input = h('input', {
-      id: `champ-${nom}`, class: 'hz-input', type, value: fiche.saisie[nom], disabled: desactive,
+      id: `champ-${nom}`, class: 'hz-input', type, value: valeur, disabled: desactive,
       autocomplete: 'off', spellcheck: 'false', 'aria-describedby': `champ-${nom}-msg`,
     });
     const message = h('div', { id: `champ-${nom}-msg`, class: 'hz-field-msg' }, aide);
     return {
       input,
+      message,
       element: h('div', { class: 'hz-field' },
         h('label', { class: 'hz-field-label', for: `champ-${nom}` }, libelle),
         h('div', { class: 'hz-input-wrap' }, input), message),
@@ -142,101 +148,84 @@ async function demarrer() {
     };
   }
 
-  /** @param saisie modifications à reprendre, sinon la fiche enregistrée */
+  /** Ce qui ne va pas dans un email, ou null. */
+  function problemeEmail(saisi, id) {
+    const email = saisi.trim().toLowerCase();
+    if (!FORMAT_EMAIL.test(email)) return 'Saisis une adresse complète, comme prenom.nom@exemple.com.';
+    const autre = profs.find((x) => x.email === email && x.id !== id);
+    return autre ? `Cet email est déjà celui de ${nomProf(autre)}.` : null;
+  }
+
+  const aideExercices = (role) => (role === 'superviseur'
+    ? 'Un superviseur note tous les exercices ; ceux-ci s’ouvrent en premier.'
+    : 'Les seuls que ce prof peut noter ; ils s’ouvrent en premier.');
+
+  async function ecrire(id, valeurs) {
+    const { data, error } = await supabase.rpc('enregistrer_prof', {
+      p_id: id, p_prenom: valeurs.prenom.trim(), p_nom: valeurs.nom.trim(), p_email: valeurs.email.trim().toLowerCase(),
+      p_role: valeurs.role, p_exercices: valeurs.exercices,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  /** @param saisie ce qui n'avait pas été enregistré, à reprendre */
   function montrerFiche(id, saisie = null) {
-    const p = id ? trouver(id) : null;
-    const soi = p?.id === moi.id;
-    const depart = p ? saisieDe(p) : VIDE;
-    fiche = { id, depart, saisie: structuredClone(saisie ?? depart), occupee: false };
+    $('fiche').hidden = false; // avant de construire : le curseur s'y pose
+    $('fiche').scrollTop = 0;
+    if (id) ficheProf(trouver(id), saisie); else ficheNouveau(saisie);
+    afficherListe();
+  }
+
+  /** Nouveau prof : rien n'existe avant « Ajouter le prof ». */
+  function ficheNouveau(saisie) {
+    fiche = { id: null, saisie: structuredClone(saisie ?? VIDE), occupee: false };
     const f = fiche;
-    f.estModifiee = () => normalise(f.saisie) !== normalise(f.depart);
+    f.estModifiee = () => normalise(f.saisie) !== normalise(VIDE);
 
-    const champs = {
-      prenom: champ('prenom', 'Prénom'),
-      nom: champ('nom', 'Nom'),
-      email: champ('email', 'Email', {
-        type: 'email', desactive: soi || p?.compte_test,
-        aide: soi ? 'Ton email, ton rôle et ton accès se changent depuis un autre compte superviseur.'
-          : p?.compte_test ? 'Compte de test : adresse sans boîte mail.' : '',
-      }),
-    };
-    const enregistrer = h('button', { type: 'submit', class: 'hz-btn hz-btn-primary' }, p ? 'Enregistrer la fiche' : 'Ajouter le prof');
+    const champs = { prenom: champ('prenom', 'Prénom', f.saisie.prenom), nom: champ('nom', 'Nom', f.saisie.nom), email: champ('email', 'Email', f.saisie.email, { type: 'email' }) };
+    const ajouter = h('button', { type: 'submit', class: 'hz-btn hz-btn-primary' }, 'Ajouter le prof');
     const erreurGenerale = h('div', { class: 'hz-field-msg is-error', role: 'alert' });
-
-    // Rôle
+    const aide = h('div', { class: 'hz-field-msg' });
     const roles = segmente({
-      libelle: 'Rôle', desactive: soi || p?.compte_test, valeur: f.saisie.role,
+      libelle: 'Rôle', valeur: f.saisie.role,
       options: [{ id: 'prof', libelle: 'Prof' }, { id: 'superviseur', libelle: 'Superviseur' }],
       surChoix: (code) => { f.saisie.role = code; roles.definir(code); maj(); },
     });
-    const aideExercices = h('div', { class: 'hz-field-msg' });
-
-    // Exercices
     const cases = exercices.map((e) => caseACocher({
       libelle: e.nom, valeur: e.id, cochee: f.saisie.exercices.includes(e.id),
       surChangement: (ev) => {
         const garde = f.saisie.exercices.filter((x) => x !== e.id);
         f.saisie.exercices = ev.target.checked ? [...garde, e.id] : garde;
-        maj();
       },
     }));
-
-    /** Ce qui ne va pas dans l'email saisi, ou null. */
-    function problemeEmail() {
-      const email = f.saisie.email.trim().toLowerCase();
-      if (!FORMAT_EMAIL.test(email)) return 'Saisis une adresse complète, comme prenom.nom@exemple.com.';
-      const autre = profs.find((x) => x.email === email && x.id !== id);
-      return autre ? `Cet email est déjà celui de ${nomProf(autre)}.` : null;
-    }
-
-    const btnLien = h('button', { type: 'button', class: 'hz-btn', onclick: lien }, 'Envoyer le lien de connexion');
-    const noteLien = h('div', { class: 'hz-field-msg' });
-    const emailChange = () => p && f.saisie.email.trim().toLowerCase() !== p.email;
-
     function maj() {
-      aideExercices.textContent = f.saisie.role === 'superviseur'
-        ? 'Un superviseur note tous les exercices ; ceux-ci s’ouvrent en premier.'
-        : 'Les seuls que ce prof peut noter ; ils s’ouvrent en premier.';
-      const complet = f.saisie.prenom.trim() && f.saisie.nom.trim() && !problemeEmail();
-      enregistrer.disabled = f.occupee || !complet || !f.estModifiee();
-      btnLien.disabled = Boolean(emailChange());
-      if (emailChange()) noteLien.textContent = 'Enregistre d’abord le nouvel email.';
-      else if (btnLien.disabled === false && noteLien.textContent.startsWith('Enregistre')) noteLien.textContent = '';
+      aide.textContent = aideExercices(f.saisie.role);
+      ajouter.disabled = f.occupee || !(f.saisie.prenom.trim() && f.saisie.nom.trim() && !problemeEmail(f.saisie.email, null));
     }
     for (const [nom, c] of Object.entries(champs)) {
       c.input.addEventListener('input', () => {
         f.saisie[nom] = c.input.value;
-        // L'email se juge en quittant le champ, ou dès qu'il est rempli et déjà pris.
-        const probleme = nom === 'email' ? problemeEmail() : null;
+        const probleme = nom === 'email' ? problemeEmail(f.saisie.email, null) : null;
         c.erreur(probleme && (c.input.hasAttribute('aria-invalid') || probleme.startsWith('Cet')) ? probleme : '');
         maj();
       });
     }
-    champs.email.input.addEventListener('blur', () => champs.email.erreur(f.saisie.email.trim() ? problemeEmail() : ''));
-
-    async function ecrire(valeurs) {
-      const { data, error } = await supabase.rpc('enregistrer_prof', {
-        p_id: id, p_prenom: valeurs.prenom, p_nom: valeurs.nom, p_email: valeurs.email, p_role: valeurs.role, p_exercices: valeurs.exercices,
-      });
-      if (error) throw error;
-      await rafraichir();
-      return data;
-    }
+    champs.email.input.addEventListener('blur', () => champs.email.erreur(f.saisie.email.trim() ? problemeEmail(f.saisie.email, null) : ''));
 
     async function soumettre(ev) {
       ev.preventDefault();
-      if (enregistrer.disabled) return;
+      if (ajouter.disabled) return;
       f.occupee = true;
       erreurGenerale.textContent = '';
       maj();
       try {
-        const cible = await ecrire(f.saisie);
+        const cible = await ecrire(null, f.saisie);
+        await rafraichir();
         f.occupee = false;
         montrerFiche(cible);
-        afficherListe();
-        const enregistre = trouver(cible);
-        if (p) annoncer(`Fiche de ${nomProf(enregistre)} enregistrée`, { faire: () => remettre(depart) });
-        else annoncer(`Fiche de ${nomProf(enregistre)} créée`, { libelle: 'Envoyer le lien', icone: false, faire: () => envoyer(enregistre) });
+        const cree = trouver(cible);
+        annoncer(`Fiche de ${nomProf(cree)} créée`, { libelle: 'Envoyer le lien', icone: false, faire: () => envoyer(cree) });
       } catch (error) {
         f.occupee = false;
         if (error.code === '23505') champs.email.erreur(enClair(error));
@@ -244,78 +233,242 @@ async function demarrer() {
         maj();
       }
     }
-    async function remettre(valeurs) {
-      try {
-        await ecrire(valeurs);
-        if (fiche?.id === id) { montrerFiche(id); afficherListe(); }
-        annoncer('Fiche remise comme avant');
-      } catch (error) { alerter(enClair(error)); }
+
+    const titre = h('h2', { id: 'fiche-titre', tabindex: '-1' }, 'Nouveau prof');
+    vider($('fiche'),
+      h('div', { class: 'fiche-tete' }, titre, boutonIcone('fermer', 'Fermer la fiche (Échap)', fermerFiche)),
+      h('form', { class: 'fiche-form', novalidate: true, onsubmit: soumettre },
+        h('div', { class: 'fiche-identite' }, champs.prenom.element, champs.nom.element),
+        champs.email.element,
+        h('div', { class: 'hz-field' }, h('span', { class: 'hz-field-label' }, 'Rôle'), roles.element),
+        h('div', { class: 'hz-field' },
+          h('span', { class: 'hz-field-label' }, 'Exercices assignés'), aide,
+          h('div', { class: 'cases', role: 'group', 'aria-label': 'Exercices assignés' }, cases)),
+        erreurGenerale,
+        h('div', { class: 'fiche-actions' }, ajouter)));
+    maj();
+    champs.prenom.input.focus();
+  }
+
+  /**
+   * Prof existant : nom, rôle et exercices s'enregistrent aussitôt, l'un après l'autre ;
+   * changer l'adresse et désactiver le compte passent par une confirmation.
+   */
+  function ficheProf(p, saisie) {
+    const id = p.id;
+    const soi = id === moi.id;
+    const verrou = soi || p.compte_test; // email et rôle
+    let demande = saisieDe(p); // ce qui est enregistré, ou en cours d'enregistrement
+    fiche = { id, saisie: structuredClone(saisie ?? demande), occupee: false, enCours: 0 };
+    const f = fiche;
+    const estOuverte = () => fiche === f;
+    const nom = () => nomProf(trouver(id) ?? p); // à jour après un changement de nom
+    f.estModifiee = () => normalise(f.saisie) !== normalise(demande);
+
+    const etat = h('span', { class: 'enregistre', role: 'status' });
+    const etatExercices = h('span', { class: 'enregistre', role: 'status' });
+    let file = Promise.resolve();
+
+    /**
+     * Enregistre la fiche avec ces changements, après ceux déjà demandés.
+     * @param apres message une fois enregistré (avec « Annuler » éventuel) ; refusé, la fiche est relue.
+     */
+    function sauver(changes, zone = etat, apres = null) {
+      const avant = demande;
+      demande = { ...demande, ...changes };
+      const valeurs = demande;
+      f.enCours += 1;
+      zone.className = 'enregistre';
+      zone.textContent = 'Enregistrement…';
+      file = file.then(async () => {
+        try {
+          await ecrire(id, valeurs);
+          await rafraichir().catch(() => {});
+          if (estOuverte()) {
+            if (f.enCours === 1) zone.textContent = 'Enregistré';
+            titre.textContent = nom();
+          }
+          apres?.(avant);
+        } catch (error) {
+          demande = avant;
+          alerter(enClair(error));
+          if (estOuverte()) montrerFiche(id, { ...f.saisie, ...Object.fromEntries(Object.keys(changes).map((k) => [k, avant[k]])) });
+        } finally {
+          f.enCours -= 1;
+        }
+      });
+      return file;
     }
+
+    // Prénom et nom : enregistrés en quittant le champ, ou avec Entrée
+    const champs = {
+      prenom: champ('prenom', 'Prénom', f.saisie.prenom),
+      nom: champ('nom', 'Nom', f.saisie.nom),
+    };
+    for (const [nom, c] of Object.entries(champs)) {
+      const valider = () => {
+        const texte = c.input.value.trim();
+        if (!texte) { c.erreur(`${nom === 'prenom' ? 'Le prénom' : 'Le nom'} ne peut pas rester vide.`); return; }
+        c.erreur('');
+        if (texte !== demande[nom].trim()) sauver({ [nom]: texte });
+      };
+      c.input.addEventListener('input', () => { f.saisie[nom] = c.input.value; if (c.input.value.trim()) c.erreur(''); });
+      c.input.addEventListener('change', valider);
+      c.input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); valider(); } });
+    }
+
+    // Email : « Changer l'adresse » apparaît quand il diffère, puis confirmation
+    const email = champ('email', 'Email', f.saisie.email, {
+      type: 'email', desactive: verrou,
+      aide: soi ? 'Ton email, ton rôle et ton accès se changent depuis un autre compte superviseur.'
+        : p.compte_test ? 'Compte de test : adresse sans boîte mail.' : '',
+    });
+    const btnAdresse = h('button', { type: 'button', class: 'hz-btn hz-btn-sm', onclick: () => changerAdresse() }, 'Changer l’adresse');
+    const actionsAdresse = h('div', { class: 'adresse-actions' }, btnAdresse,
+      h('button', { type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm', onclick: () => remettreAdresse() }, 'Garder l’ancienne'));
+    const emailModifie = () => f.saisie.email.trim().toLowerCase() !== demande.email;
+    function majAdresse() {
+      actionsAdresse.hidden = !emailModifie();
+      btnLien.disabled = emailModifie();
+    }
+    function remettreAdresse() {
+      f.saisie.email = demande.email;
+      email.input.value = demande.email;
+      email.erreur('');
+      majAdresse();
+      email.input.focus();
+    }
+    async function changerAdresse() {
+      const nouvelle = f.saisie.email.trim().toLowerCase();
+      const probleme = problemeEmail(nouvelle, id);
+      if (probleme) { email.erreur(probleme); email.input.focus(); return; }
+      const ok = await confirmer({
+        titre: `Changer l’adresse de ${nom()} ?`,
+        corps: `Ses sessions ouvertes seront fermées. Il faudra se reconnecter avec ${nouvelle} : l’ancienne adresse ne permettra plus d’entrer.`,
+        libelle: 'Changer l’adresse', danger: false,
+      });
+      if (!ok || !estOuverte()) { if (estOuverte()) email.input.focus(); return; }
+      f.saisie.email = nouvelle;
+      email.input.value = nouvelle;
+      sauver({ email: nouvelle }, etat, () => { if (estOuverte()) majAdresse(); annoncer(`Adresse de ${nom()} changée`); });
+      majAdresse();
+    }
+    email.input.addEventListener('input', () => {
+      f.saisie.email = email.input.value;
+      const probleme = problemeEmail(f.saisie.email, id);
+      email.erreur(probleme && (email.input.hasAttribute('aria-invalid') || probleme.startsWith('Cet')) ? probleme : '');
+      majAdresse();
+    });
+    email.input.addEventListener('blur', () => { if (emailModifie()) email.erreur(problemeEmail(f.saisie.email, id) ?? ''); });
+    email.input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && emailModifie()) { ev.preventDefault(); changerAdresse(); }
+    });
+
+    // Rôle
+    const aide = h('div', { class: 'hz-field-msg' }, aideExercices(f.saisie.role));
+    const roles = segmente({
+      libelle: 'Rôle', desactive: verrou, valeur: f.saisie.role,
+      options: [{ id: 'prof', libelle: 'Prof' }, { id: 'superviseur', libelle: 'Superviseur' }],
+      surChoix: (code) => {
+        if (code === demande.role) return;
+        f.saisie.role = code;
+        roles.definir(code);
+        aide.textContent = aideExercices(code);
+        sauver({ role: code }, etat, (avant) => annoncer(
+          `${nom()} est maintenant ${code === 'superviseur' ? 'superviseur' : 'prof'}`,
+          { faire: () => { if (estOuverte()) { f.saisie.role = avant.role; roles.definir(avant.role); aide.textContent = aideExercices(avant.role); } sauverHorsFiche({ role: avant.role }); } },
+        ));
+      },
+    });
+    /** « Annuler » d'un message : fiche peut-être fermée entre-temps. */
+    function sauverHorsFiche(changes) {
+      if (estOuverte()) { sauver(changes); return; }
+      const cible = trouver(id);
+      if (!cible) return;
+      ecrire(id, { ...saisieDe(cible), ...changes }).then(rafraichir).then(() => annoncer('Remis comme avant')).catch((error) => alerter(enClair(error)));
+    }
+
+    // Exercices
+    const cases = exercices.map((e) => caseACocher({
+      libelle: e.nom, valeur: e.id, cochee: f.saisie.exercices.includes(e.id),
+      surChangement: (ev) => {
+        const garde = f.saisie.exercices.filter((x) => x !== e.id);
+        f.saisie.exercices = (ev.target.checked ? [...garde, e.id] : garde).sort();
+        sauver({ exercices: f.saisie.exercices }, etatExercices);
+      },
+    }));
 
     // Accès
-    async function envoyer(cible) {
-      btnLien.disabled = true;
-      noteLien.className = 'hz-field-msg';
-      noteLien.textContent = 'Envoi…';
-      const { ok, message } = await envoyerLien(cible.email);
-      noteLien.textContent = ok ? '' : message;
-      noteLien.classList.toggle('is-error', !ok);
-      if (ok) annoncer(`Lien envoyé à ${cible.email}`); else alerter(message);
-      maj();
-    }
-    function lien() { return envoyer(p); }
+    const btnLien = h('button', { type: 'button', class: 'hz-btn', onclick: () => envoyer(trouver(id) ?? p, noteLien) }, 'Envoyer le lien de connexion');
+    const noteLien = h('div', { class: 'hz-field-msg' });
 
+    async function desactiver() {
+      const ok = await confirmer({
+        titre: `Désactiver le compte de ${nom()} ?`,
+        corps: 'Ses sessions ouvertes seront fermées et la connexion deviendra impossible. Ses notes, commentaires et calques restent ; le compte pourra être réactivé.',
+        libelle: 'Désactiver',
+      });
+      if (ok) changerActif(false);
+    }
     async function changerActif(actif) {
       const { data, error } = await supabase.from('profs').update({ actif }).eq('id', id).select('id');
       const refus = error ? enClair(error) : data.length ? null : 'Réservé au superviseur.';
       if (refus) { alerter(refus); return; }
       await rafraichir().catch(() => {});
       if (fiche?.id === id) montrerFiche(id, fiche.estModifiee() ? fiche.saisie : null);
-      annoncer(`Compte de ${nomProf(p)} ${actif ? 'réactivé' : 'désactivé'}`, { faire: () => changerActif(!actif) });
+      if (actif) annoncer(`Compte de ${nom()} réactivé`, { faire: () => changerActif(false) });
+      else annoncer(`Compte de ${nom()} désactivé`);
     }
 
-    const acces = p && h('section', { class: 'hz-section fiche-acces', 'aria-label': 'Accès' },
+    const acces = h('section', { class: 'hz-section fiche-acces', 'aria-label': 'Accès' },
       h('div', { class: 'hz-section-head' }, h('h3', { class: 'hz-section-title' }, 'Accès')),
       h('p', { class: 'fiche-note' }, p.actif
         ? `Dernière connexion : ${dateConnexion(p.derniere_connexion)}.`
         : 'Compte désactivé : connexion impossible. Ses notes, commentaires et calques sont conservés.'),
       p.actif && !p.compte_test ? [btnLien, noteLien] : null,
-      soi ? null : h('button', { type: 'button', class: 'hz-btn', id: 'btn-actif', onclick: () => changerActif(!p.actif) },
-        p.actif ? 'Désactiver le compte' : 'Réactiver le compte'));
+      soi ? null : p.actif
+        ? h('button', { type: 'button', class: 'hz-btn hz-btn-danger', id: 'btn-actif', onclick: desactiver }, 'Désactiver le compte')
+        : h('button', { type: 'button', class: 'hz-btn', id: 'btn-actif', onclick: () => changerActif(true) }, 'Réactiver le compte'));
 
-    const titre = h('h2', { id: 'fiche-titre', tabindex: '-1' }, p ? nomProf(p) : 'Nouveau prof');
+    const titre = h('h2', { id: 'fiche-titre', tabindex: '-1' }, nomProf(p));
     vider($('fiche'),
-      h('div', { class: 'fiche-tete' }, titre,
+      h('div', { class: 'fiche-tete' }, h('div', { class: 'fiche-nom' }, titre, etat),
         boutonIcone('fermer', 'Fermer la fiche (Échap)', fermerFiche)),
-      h('form', { class: 'fiche-form', novalidate: true, onsubmit: soumettre },
+      h('div', { class: 'fiche-form' },
         h('div', { class: 'fiche-identite' }, champs.prenom.element, champs.nom.element),
-        champs.email.element,
+        h('div', { class: 'fiche-email' }, email.element, actionsAdresse),
+        h('div', { class: 'hz-field' }, h('span', { class: 'hz-field-label' }, 'Rôle'), roles.element),
         h('div', { class: 'hz-field' },
-          h('span', { class: 'hz-field-label' }, 'Rôle'),
-          roles.element),
-        h('div', { class: 'hz-field' },
-          h('span', { class: 'hz-field-label' }, 'Exercices assignés'),
-          aideExercices,
-          h('div', { class: 'cases', role: 'group', 'aria-label': 'Exercices assignés' }, cases)),
-        erreurGenerale,
-        h('div', { class: 'fiche-actions' }, enregistrer)),
+          h('div', { class: 'libelle-etat' }, h('span', { class: 'hz-field-label' }, 'Exercices assignés'), etatExercices),
+          aide,
+          h('div', { class: 'cases', role: 'group', 'aria-label': 'Exercices assignés' }, cases))),
       acces);
-    maj();
-    $('fiche').hidden = false;
-    $('fiche').scrollTop = 0;
-    afficherListe();
-    (p ? titre : champs.prenom.input).focus();
+    for (const nom of ['prenom', 'nom']) if (!f.saisie[nom].trim()) champs[nom].erreur(`${nom === 'prenom' ? 'Le prénom' : 'Le nom'} ne peut pas rester vide.`);
+    if (emailModifie()) email.erreur(problemeEmail(f.saisie.email, id) ?? '');
+    majAdresse();
+    titre.focus();
+  }
+
+  /** Lien de connexion. @param note message sous le bouton, si la fiche est ouverte */
+  async function envoyer(cible, note = null) {
+    if (note) { note.className = 'hz-field-msg'; note.textContent = 'Envoi…'; }
+    const { ok, message } = await envoyerLien(cible.email);
+    if (note) { note.textContent = ok ? '' : message; note.classList.toggle('is-error', !ok); }
+    if (ok) annoncer(`Lien envoyé à ${cible.email}`); else alerter(message);
   }
 
   $('btn-ajouter').addEventListener('click', () => { if (!fiche || fiche.id) ouvrirFiche(null); });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && fiche) fermerFiche(); });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && fiche && !document.querySelector('dialog[open]')) fermerFiche();
+  });
+  const enAttente = () => fiche?.occupee || fiche?.enCours > 0 || fiche?.estModifiee();
   window.addEventListener('beforeunload', (ev) => {
-    if (fiche?.occupee || fiche?.estModifiee()) { ev.preventDefault(); ev.returnValue = ''; }
+    if (enAttente()) { ev.preventDefault(); ev.returnValue = ''; }
   });
   document.addEventListener('avant-rechargement', (ev) => {
-    if (!fiche?.occupee && !fiche?.estModifiee()) return;
+    if (!enAttente()) return;
     ev.preventDefault();
-    alerter('Enregistre ou ferme la fiche avant de recharger');
+    alerter(fiche.id ? 'Termine ou ferme la fiche avant de recharger' : 'Ajoute le prof ou ferme la fiche avant de recharger');
   });
 
   afficherListe();

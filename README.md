@@ -11,6 +11,8 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `index.html` | Connexion : saisie de l'email, envoi du lien |
 | `promo.html`, `js/promo.js` | Promo : liste des élèves, filtre par département, livraison, correction, export |
 | `eleve.html`, `js/eleve.js` | Élève : fichiers de l'exercice, visionneuse, grille, J/K pour naviguer |
+| `exercices.html`, `js/exercices.js` | Exercices (superviseur) : critères notés et dossiers du rendu, enregistrés à chaque clic |
+| `profs.html`, `js/profs.js` | Profs (superviseur) : fiches enregistrées seules ; adresse et désactivation confirmées |
 | `js/livraison.js` | **Quels fichiers pour quel exercice** : dossiers, captures, tri des dossiers partagés (fonctions pures, testées) |
 | `js/drive.js` | Lecture du Drive (dossiers, images, morceaux de vidéo) + cache de session |
 | `js/liste-fichiers.js`, `js/periodique.js` | Nouveaux dépôts ajoutés sans saut d'affichage ; tâches de fond toutes les 3 minutes |
@@ -54,7 +56,7 @@ Règles d'accès : tout prof actif lit tout. Le superviseur écrit `profs`, `ele
 
 ## Gérer les profs
 
-Écran **Profs** (lien en haut à droite, superviseur seulement) : ajouter, modifier, assigner des exercices, envoyer le lien de connexion, désactiver ou réactiver.
+Écran **Profs** (dans la Nav, superviseur seulement) : ajouter, modifier, assigner des exercices, envoyer le lien de connexion, désactiver ou réactiver. Pas de bouton « Enregistrer » : prénom, nom (en quittant le champ), rôle (avec « Annuler ») et exercices s'enregistrent seuls. Changer l'adresse et désactiver un compte demandent une confirmation ; seul un nouveau prof a son bouton « Ajouter le prof ».
 
 - Un prof ne se supprime jamais : désactivé, il garde ses notes, commentaires et calques.
 - Désactiver un prof ou changer son email ferme ses sessions en cours.
@@ -209,10 +211,10 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 | 9 | Layout | DELIVERY | LAYOUT | chara + enviro | OBSERVATION |
 | 10 | Animation | aucun (hors Drive) | — | chara + enviro | OBSERVATION, RIG/ANIMATION |
 
-- **Dossiers** : zéro, un ou plusieurs par exercice ; le superviseur les coche dans « Réglages de l'exercice » (Promo), avec les critères actifs. **Aucun dossier = rendu hors Drive** : pas de vignettes, la grille seule ; colonne Livraison « hors Drive ».
+- **Dossiers** : zéro, un ou plusieurs par exercice ; le superviseur les règle sur l'écran **Exercices**, avec les critères actifs. **Aucun dossier = rendu hors Drive** : pas de vignettes, la grille seule ; colonne Livraison « hors Drive ».
 - **Tri** : quand deux exercices partagent un dossier, chacun ne garde que ses fichiers (voir « Fichiers livrés »). Ceux de l'exercice voisin restent dans « Tout le rendu ».
 - **Sélecteur d'exercice** en haut de Promo et de l'écran Élève ; choix mémorisé dans le navigateur. Tout suit l'exercice : grille, fichiers mis en avant, colonnes Livraison et Correction, export.
-- **Critères actifs par exercice** : réglés par le superviseur (« Réglages de l'exercice » sur Promo). Même grille de niveaux pour tous.
+- **Critères actifs par exercice** : réglés par le superviseur sur l'écran **Exercices**. Même grille de niveaux pour tous.
 - **Non concerné** : un exercice réservé à un département affiche « Non concerné » pour les élèves de l'autre département (grille, Promo). Département vide : l'élève est traité comme concerné.
 
 **Notation (écran Élève, à droite)**

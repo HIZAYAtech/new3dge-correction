@@ -1,0 +1,33 @@
+/* Écran Exercices : ce qui s'ajoute à css/ecran.css. Gabarit Réglages de la charte : les exercices
+   à gauche, les réglages au milieu de ce qui reste, sur 640 px. */
+
+.ecran.reglages { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
+
+/* Exercices, à gauche */
+.exercices { min-height: 0; overflow: auto; border-right: 1px solid var(--rule); padding: var(--space-4) var(--space-2) var(--space-12); scrollbar-width: thin; }
+.exercices .hz-list-row { padding: var(--space-2) var(--space-3); border-bottom: 0; } /* pas de filet : le survol suffit */
+.exercices .hz-list-meta { font-size: 13px; line-height: 18px; }
+#choix-exercice, .hz-toolbar-actions > .hz-menu { display: none; }
+
+/* Réglages */
+.reglages .liste > .hz-toolbar, .reglages .contenu {
+  padding-left: max(var(--space-6), (100% - 640px) / 2); padding-right: max(var(--space-6), (100% - 640px) / 2);
+}
+.reglages .hz-toolbar-title { outline: none; }
+.reglages .hz-toolbar-sub { font-family: var(--font-sans); white-space: normal; color: var(--ink-2); }
+.reglages .contenu { gap: var(--space-8); }
+.reglages .hz-section-head { align-items: baseline; justify-content: space-between; }
+.enregistre { font-size: 13px; line-height: 18px; color: var(--ink-3); text-align: right; }
+.enregistre.erreur { color: var(--danger); }
+.aide { margin: 0 0 var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-2); max-width: 520px; }
+
+/* Une ligne par réglage : le nom à gauche, l'interrupteur à droite */
+.lignes { display: flex; flex-direction: column; }
+.lignes .hz-switch-row { flex-direction: row-reverse; justify-content: space-between; min-height: 40px; gap: var(--space-4); }
+.lignes .hz-switch { flex: none; zoom: 0.75; }
+
+@media (max-width: 900px) {
+  .ecran.reglages { grid-template-columns: minmax(0, 1fr); }
+  .exercices { display: none; }
+  .hz-toolbar-actions > .hz-menu { display: inline-flex; }
+}

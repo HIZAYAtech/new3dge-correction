@@ -3,15 +3,14 @@ import { exigerProf } from './auth.js';
 import { afficherCadre } from './entete.js';
 import { listerEleves, FILTRES, filtreCourant, choisirFiltre, retenirOrdre, nomComplet, libelleDepartement } from './eleves.js';
 import { arbreEleve, viderCache, heureLecture } from './drive.js';
-import { ARBORESCENCE, RIEN, vueExercice, statut, tousLesFichiers } from './livraison.js';
+import { RIEN, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
-import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
+import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, libelleDepartements } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, sansCompteTest } from './grille.js';
-import { estSuperviseur } from './droits.js';
 import { optionsExercices } from './vues.js';
 import { copier } from './presse-papiers.js';
-import { boutonIcone, caseACocher, etat, interrupteur, menu, messages, pastille, recherche, tableau } from './charte.js';
+import { boutonIcone, etat, interrupteur, menu, messages, pastille, recherche, tableau } from './charte.js';
 
 const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
 const DUREE_COPIE = 15 * 1000; // le temps d'aller dans le Sheet
@@ -234,74 +233,6 @@ async function demarrer(prof) {
       for (const e of eleves) remplir(e, h('span', { class: 'erreur', title: err.message }, 'Notes illisibles'));
     }
     if (tri.colonne === 'correction') ranger();
-  }
-
-  // --- Réglages du superviseur : critères actifs et dossiers ------------------------
-  function fermerReglages() {
-    $('fiche').hidden = true;
-    $('btn-reglages').setAttribute('aria-expanded', 'false');
-    $('btn-reglages').focus();
-  }
-
-  /** Cases à cocher enregistrées à chaque clic. */
-  function groupe({ titre, aide = null, options, coches, enregistrer }) {
-    const message = h('div', { class: 'hz-field-msg', role: 'status' });
-    const cases = options.map((o) => caseACocher({
-      valeur: o.id, libelle: o.libelle, cochee: coches.includes(o.id),
-      surChangement: async (ev) => {
-        const choix = cases.map((c) => c.querySelector('input')).filter((c) => c.checked).map((c) => c.value);
-        message.className = 'hz-field-msg';
-        message.textContent = 'Enregistrement…';
-        try {
-          await enregistrer(choix);
-          message.textContent = 'Enregistré';
-        } catch (err) {
-          ev.target.checked = !ev.target.checked;
-          message.className = 'hz-field-msg is-error';
-          message.textContent = err.message;
-        }
-      },
-    }));
-    return h('section', { class: 'hz-section', 'aria-label': titre },
-      h('div', { class: 'hz-section-head' }, h('h3', { class: 'hz-section-title' }, titre), h('span', { class: 'hz-section-spacer' }), message),
-      aide ? h('div', { class: 'hz-field-msg' }, aide) : null,
-      h('div', { class: 'cases' }, cases));
-  }
-
-  function ouvrirReglages() {
-    const titre = h('h2', { id: 'fiche-titre', tabindex: '-1' }, 'Réglages de l’exercice');
-    vider($('fiche'),
-      h('div', { class: 'fiche-tete' }, titre, boutonIcone('fermer', 'Fermer (Échap)', fermerReglages)),
-      groupe({
-        titre: 'Critères notés', coches: exercice.criteres_actifs,
-        options: exercice.grille.criteres.map((c) => ({ id: c.code, libelle: c.libelle })),
-        async enregistrer(codes) {
-          exercice.criteres_actifs = await majCriteresActifs(exercice.id, codes);
-          chargerCorrections();
-        },
-      }),
-      groupe({
-        titre: 'Dossiers du rendu', coches: exercice.dossiers,
-        aide: [
-          'Aucun dossier : rendu hors Drive.',
-          exercice.elements?.length ? `Dossier partagé : seuls comptent les fichiers ${exercice.elements.join(', ')}, et ceux à trier.` : null,
-        ].filter(Boolean).join(' '),
-        options: ARBORESCENCE.map((d) => ({ id: d, libelle: d })),
-        async enregistrer(dossiers) {
-          exercice.dossiers = await majDossiers(exercice.id, dossiers);
-          for (const e of eleves) afficherLivraison(e);
-        },
-      }));
-    $('fiche').hidden = false;
-    $('fiche').scrollTop = 0;
-    $('btn-reglages').setAttribute('aria-expanded', 'true');
-    titre.focus();
-  }
-
-  if (exercice && estSuperviseur(prof)) {
-    $('btn-reglages').hidden = false;
-    $('btn-reglages').addEventListener('click', () => ($('fiche').hidden ? ouvrirReglages() : fermerReglages()));
-    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('fiche').hidden) fermerReglages(); });
   }
 
   // --- Notes à coller dans le Sheet -----------------------------------------------

@@ -14,3 +14,11 @@
 .fiche-acces > .hz-section-head { padding-bottom: 0; }
 .fiche-acces.hz-section { width: 100%; }
 .fiche-note { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+
+/* Sans bouton Enregistrer : « Enregistré » à côté du nom, et des exercices */
+.fiche-nom { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); min-width: 0; }
+.enregistre { font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.libelle-etat { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.fiche-email { display: flex; flex-direction: column; gap: var(--space-2); }
+.adresse-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fiche-acces #btn-actif.hz-btn-danger { margin-left: calc(-1 * var(--space-2)); }

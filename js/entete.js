@@ -11,7 +11,7 @@ export const compte = (prof) => h('span', { class: 'compte' },
 const ETROIT = matchMedia('(max-width: 900px)'); // comme css/ecran.css
 
 /**
- * Cadre des écrans Promo et Profs : compte en haut à droite ; Nav à gauche pour le superviseur
+ * Cadre des écrans Promo, Exercices et Profs : compte en haut à droite ; Nav à gauche pour le superviseur
  * (un prof n'a qu'une destination), en bas sur un écran étroit.
  */
 export function afficherCadre(prof, page) {
@@ -25,7 +25,7 @@ export function afficherCadre(prof, page) {
   const nav = document.getElementById('nav');
   const lien = (cible, nomIcone, libelle) => h('a', { class: 'hz-nav-item', href: `${cible}.html`, 'aria-current': cible === page && 'page' },
     icone(nomIcone), h('span', { class: 'hz-nav-label' }, libelle));
-  vider(nav, h('div', { class: 'hz-nav-head' }, 'Correction New3dge'), lien('promo', 'revue', 'Promo'), lien('profs', 'personnes', 'Profs'));
+  vider(nav, h('div', { class: 'hz-nav-head' }, 'Correction New3dge'), lien('promo', 'revue', 'Promo'), lien('exercices', 'coche', 'Exercices'), lien('profs', 'personnes', 'Profs'));
   const orienter = () => { nav.className = `hz-nav hz-nav-${ETROIT.matches ? 'bar' : 'rail'}`; };
   orienter();
   ETROIT.addEventListener('change', orienter);
