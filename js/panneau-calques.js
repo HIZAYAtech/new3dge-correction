@@ -2,6 +2,7 @@
 // Il n'affiche et ne modifie rien lui-même : il transmet les gestes à la visionneuse.
 
 import { h, vider } from './dom.js';
+import { boutonIcone, icone, reglage } from './charte.js';
 import { deplacer } from './ordre-calques.js';
 
 const NOM_MAX = 60;
@@ -19,11 +20,7 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
   let glisse = null; // { id, y, pointeur, bouge, ordre }
   let dernierClic = { id: null, t: 0 };
 
-  const oeil = (visible, quoi, onclick) => h('button', {
-    type: 'button', class: 'calque-oeil', 'aria-pressed': String(visible),
-    title: `${visible ? 'Masquer' : 'Afficher'} ${quoi}`, 'aria-label': `${visible ? 'Masquer' : 'Afficher'} ${quoi}`,
-    onclick: (ev) => { ev.stopPropagation(); onclick(!visible); },
-  }, visible ? '👁' : '–');
+  const oeil = (visible, quoi, surClic) => boutonIcone(visible ? 'oeil' : 'oeilBarre', `${visible ? 'Masquer' : 'Afficher'} ${quoi}`, () => surClic(!visible), 16);
 
   function champNom(c) {
     let fini = false;
@@ -61,45 +58,39 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
       class: 'calque-nom',
       title: mien ? `${c.nom}\nDouble-clic pour renommer, glisser pour réordonner` : c.nom,
     }, c.nom),
-    h('span', { class: 'discret calque-nombre', title: `${n} dessin${n > 1 ? 's' : ''}` }, n),
-    mien ? h('button', {
-      type: 'button', class: 'calque-supprimer', title: `Supprimer le calque ${c.nom}`, 'aria-label': `Supprimer le calque ${c.nom}`,
-      onclick: (ev) => { ev.stopPropagation(); gestes.supprimer(c); },
-    }, '×') : null);
+    mien ? boutonIcone('corbeille', `Supprimer le calque ${c.nom}`, () => gestes.supprimer(c), 16) : null,
+    h('span', { class: 'calque-nombre', title: `${n} dessin${n > 1 ? 's' : ''}` }, n));
   }
+
+  const opacite = reglage({
+    libelle: 'Opacité',
+    surApercu: (v) => { if (calqueActif) gestes.apercuOpacite(calqueActif, v); },
+    surChoix: (v) => { if (calqueActif) gestes.opacite(calqueActif, v); },
+  });
+  const liste = h('div', { class: 'calques-corps' });
+  vider(zone,
+    h('div', { class: 'calques-tete' }, h('h2', null, 'Calques'), boutonIcone('plus', 'Nouveau calque', () => gestes.creer())),
+    liste, opacite.element);
+  let calqueActif = null;
 
   function afficher() {
     if (glisse?.bouge) return; // ne pas contrarier un glisser en cours
     const { miens, groupes, actif, estVisible } = etat();
-    const calqueActif = miens.find((c) => c.id === actif);
-    const valeur = h('span', { class: 'calque-pourcent' }, calqueActif ? `${calqueActif.opacite} %` : '—');
-    const curseur = h('input', {
-      type: 'range', min: 0, max: 100, step: 1, 'aria-label': 'Opacité du calque actif', disabled: !calqueActif,
-      oninput: (ev) => { valeur.textContent = `${ev.target.value} %`; gestes.apercuOpacite(calqueActif, Number(ev.target.value)); },
-      onchange: (ev) => gestes.opacite(calqueActif, Number(ev.target.value)),
-    });
-    curseur.value = calqueActif?.opacite ?? 100;
-    const curseurActif = zone.contains(document.activeElement) && document.activeElement.type === 'range';
-
-    vider(zone,
-      h('div', { class: 'calques-tete' },
-        h('h2', null, 'Calques'),
-        h('button', { type: 'button', class: 'secondaire', title: 'Nouveau calque', onclick: () => gestes.creer() }, '+ Calque')),
-      h('label', { class: 'calques-opacite' }, 'Opacité', curseur, valeur),
+    calqueActif = miens.find((c) => c.id === actif) ?? null;
+    opacite.element.hidden = !calqueActif;
+    opacite.definir(calqueActif?.opacite ?? 100, Boolean(calqueActif));
+    vider(liste,
       miens.length
         ? h('ol', { class: 'calques-liste calques-miens' }, miens.map((c) => ligne(c, true)))
-        : h('p', { class: 'discret calques-vide' }, 'Le premier trait crée « Calque 1 ».'),
-      groupes.map((g) => {
-        const visible = g.calques.some(estVisible);
-        return h('div', { class: 'calques-groupe', 'data-prof': g.id },
-          h('div', { class: 'calques-groupe-tete' },
-            oeil(visible, `les calques de ${g.nom}`, (v) => gestes.montrerGroupe(g, v)),
-            h('span', { class: 'calque-nom', title: `Calques de ${g.nom}, verrouillés` }, `🔒 ${g.nom}`)),
-          h('ol', { class: 'calques-liste' }, g.calques.map((c) => ligne(c, false))));
-      }));
+        : h('p', { class: 'calques-vide' }, 'Le premier trait crée « Calque 1 ».'),
+      groupes.map((g) => h('div', { class: 'calques-groupe', 'data-prof': g.id },
+        h('div', { class: 'calques-groupe-tete' },
+          oeil(g.calques.some(estVisible), `les calques de ${g.nom}`, (v) => gestes.montrerGroupe(g, v)),
+          h('span', { class: 'calque-nom', title: `Calques de ${g.nom}, verrouillés` }, g.nom),
+          icone('cadenas', 14)),
+        h('ol', { class: 'calques-liste' }, g.calques.map((c) => ligne(c, false))))));
     const champ = zone.querySelector('.calque-champ');
     if (champ) { champ.focus({ preventScroll: true }); champ.select(); } // tout de suite : la première lettre ne va pas aux raccourcis
-    if (curseurActif) curseur.focus({ preventScroll: true }); // réglage au clavier
   }
 
   // --- Activer (clic) et réordonner (glisser) -----------------------------------
@@ -148,7 +139,6 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
   window.addEventListener('pointermove', surMouvement);
   window.addEventListener('pointerup', surRelache);
   window.addEventListener('pointercancel', surRelache);
-  zone.hidden = false;
 
   return {
     afficher,
@@ -158,7 +148,6 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
       window.removeEventListener('pointerup', surRelache);
       window.removeEventListener('pointercancel', surRelache);
       vider(zone);
-      zone.hidden = true;
     },
   };
 }

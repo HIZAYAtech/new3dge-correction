@@ -26,7 +26,7 @@ export function choisirComparaison(dialogue, { groupes, eleve, imageVignette, pr
   const fichier = (id) => lisibles.flatMap((g) => g.fichiers).find((f) => f.id === id) ?? null;
 
   const avis = h('p', { class: 'discret cmp-avis', role: 'status' });
-  const lancer = h('button', { type: 'submit' }, 'Comparer');
+  const lancer = h('button', { type: 'submit', class: 'hz-btn hz-btn-primary' }, 'Comparer');
 
   const choix = (titre, role, id) => {
     const apercu = h('span', { class: 'vignette-image' });
@@ -35,7 +35,7 @@ export function choisirComparaison(dialogue, { groupes, eleve, imageVignette, pr
       lisibles.map((g) => h('optgroup', { label: g.chemin || 'racine du dossier' },
         g.fichiers.map((f) => h('option', { value: f.id }, sansPrefixe(f.name, eleve))))));
     liste.value = fichier(id)?.id ?? '';
-    return { liste, apercu, element: h('label', { class: 'cmp-choix' }, h('strong', null, titre), liste, apercu) };
+    return { liste, apercu, element: h('label', { class: 'cmp-choix' }, h('span', { class: 'hz-field-label' }, titre), liste, apercu) };
   };
   const avant = choix('Avant', 'avant', proposition.avant);
   const apres = choix('Après', 'apres', proposition.apres);
@@ -65,10 +65,10 @@ export function choisirComparaison(dialogue, { groupes, eleve, imageVignette, pr
   },
   h('div', { class: 'dialogue-tete' },
     h('h2', { id: 'titre-comparer' }, 'Comparer deux fichiers'),
-    h('button', { type: 'button', class: 'secondaire', onclick: fermer }, 'Annuler')),
+    h('button', { type: 'button', class: 'hz-btn hz-btn-plain', onclick: fermer }, 'Annuler')),
   h('div', { class: 'cmp-paire' },
     avant.element,
-    h('button', { type: 'button', class: 'secondaire', title: 'Inverser avant et après', 'aria-label': 'Inverser avant et après', onclick: echanger }, '⇄'),
+    h('button', { type: 'button', class: 'hz-btn', title: 'Inverser avant et après', 'aria-label': 'Inverser avant et après', onclick: echanger }, '⇄'),
     apres.element),
   h('div', { class: 'cmp-valider' }, avis, lancer)));
   maj();

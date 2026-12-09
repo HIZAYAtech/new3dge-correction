@@ -2,7 +2,7 @@
 
 Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
 
-État : **étape 6** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, annotations d'image en calques, review vidéo et commentaires sur une image précise, comparaison de deux fichiers, notation par curseur, export.
+État : **étape 6** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, annotations d'image en calques, review vidéo et commentaires sur une image précise, comparaison de deux fichiers, notation par échelle, export.
 
 ## Structure
 
@@ -30,7 +30,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/grille.js` | Critères actifs, avancement, texte d'export (fonctions pures, testées) |
 | `js/evaluations.js` | Exercices, notes, commentaire général, critères actifs (Supabase) |
 | `js/panneau-grille.js` | Grille de notation de l'écran Élève |
-| `js/curseur.js` | Curseur de notation à 6 crans (souris, clavier, accessible) |
+| `js/echelle.js` | Échelle de notation à 6 traits (souris, clavier, accessible) |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
 | `scripts/serveur-local.sh` | Site en local, sur ce Mac uniquement |
@@ -152,14 +152,14 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouv
 - L'image n'est jamais modifiée : les annotations sont dessinées par-dessus (SVG).
 - Une ligne de `annotations` par forme ; coordonnées relatives à l'image (0..1), épaisseur et taille du texte relatives au plus grand côté : rendu identique quels que soient le zoom et l'écran. Format : `js/formes.js`.
 - Survol d'une forme : nom du prof et date.
-- Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ✓ ») ; en cas d'erreur elle est retirée de l'écran.
+- Chaque forme est enregistrée dès qu'elle est terminée (« Enregistré ») ; en cas d'erreur elle est retirée de l'écran.
 
 ### Calques
 
-En bas à gauche quand une image est ouverte ; le premier de la liste est au-dessus.
+Dans un panneau sur l'image, fermé au départ (bouton « Calques » des outils) ; le premier de la liste est au-dessus.
 
 - **+ Calque** en crée un ; le premier trait crée « Calque 1 » tout seul. Les dessins vont sur le calque **actif** (un clic pour le choisir).
-- Double-clic : renommer. Glisser : réordonner. Œil : afficher ou masquer. Curseur : opacité du calque actif. × : supprimer, avec ses dessins (confirmation).
+- Double-clic : renommer. Glisser : réordonner. Œil : afficher ou masquer. Curseur : opacité du calque actif. Corbeille : supprimer, avec ses dessins (confirmation, sauf calque vide).
 - Un calque appartient à un élève, un fichier, un **exercice** et un **prof** : la même image ouverte dans un autre exercice a d'autres calques.
 - Ceux des autres profs sont groupés par prof, verrouillés, et masqués à chaque ouverture ; l'œil les affiche. Le superviseur les voit d'emblée, sans pouvoir les modifier.
 
@@ -179,13 +179,13 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - Un commentaire garde le numéro de l'image. Pour l'afficher, la vidéo est amenée au milieu de cette image : même résultat sur tous les postes. Après chaque saut, l'outil vérifie l'image affichée (Safari se trompe parfois) et recommence si besoin.
 - Un commentaire appartient à un élève, un fichier, un **exercice** et un **prof**. Chacun ne voit que les siens ; la case « Voir les commentaires des autres profs », décochée à chaque ouverture, montre les autres en lecture seule. Le superviseur voit tout, avec un filtre par prof.
 - Un clic sur un commentaire, ou sur son repère, met en pause et y va. Chacun ne modifie et ne supprime que les siens (RLS).
-- Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Un curseur de note atteint avec Tab les garde.
+- Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Une échelle de note atteinte avec Tab les garde.
 - **Lecture progressive** : `<video>` ne sait pas envoyer le jeton Google. Elle lit une adresse du site que `sw-video.js` (service worker) intercepte ; il demande les octets à la page, qui les lit chez Google par morceaux de 2 Mo et les garde en mémoire. Sans service worker : téléchargement complet.
 - .mov, MP4 abîmé ou faux : message et lien Drive.
 
 ## Comparaison
 
-« Comparer… » (en haut de l'écran Élève) : deux images, ou deux vidéos, du même élève. Proposés d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu ; un autre fichier déjà ouvert passe devant.
+« Comparer » (au-dessus de l'image) : deux images, ou deux vidéos, du même élève. Proposés d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu ; un autre fichier déjà ouvert passe devant.
 
 - **Côte à côte** ou **volet** (curseur vertical à glisser, avant à gauche, après à droite) ; **M** bascule, **Échap** quitte, ⇄ inverse.
 - Vidéos : mêmes raccourcis que la review. Elles sont calées sur le **temps** : exactement en pause, à une image près en lecture. Avertissement si les cadences ou les durées diffèrent.
@@ -216,11 +216,11 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 
 **Notation (écran Élève, à droite)**
 
-- Curseur à 6 crans : Trop Insuffisant → Insuffisant → Satisfaisant → Bien → Très Bien → Excellent. Pendant le déplacement, le niveau s'affiche en toutes lettres avec sa description ; **enregistré au relâchement**. Au repos, la description est en info-bulle.
-- **Non noté** : piste en pointillés, sans poignée, « non noté » — jamais un niveau par défaut. Le premier clic choisit directement n'importe quel cran.
-- **Non Rendu** et **Triche** : boutons à part ; le curseur se grise. Recliquer sur le bouton actif, ou sur **×**, retire la note.
-- Clavier sur un curseur sélectionné : ← → (enregistré après une courte pause), Début / Fin, Suppr pour effacer.
-- Commentaire général enregistré automatiquement ; « Tout en Non Rendu » (confirmation s'il y a déjà des notes) ; survol du nom d'un critère : dernier correcteur et date.
+- Six traits par critère : Trop Insuffisant → Insuffisant → Satisfaisant → Bien → Très Bien → Excellent. Un clic note, **enregistré au relâchement** ; au survol, le niveau visé s'affiche en toutes lettres, puis sa description à côté.
+- **Non noté** : traits éteints, « À noter » — jamais un niveau par défaut.
+- **Non Rendu**, **Triche** et **Effacer** apparaissent au survol du critère. Recliquer sur le bouton actif retire la note.
+- Clavier sur une échelle sélectionnée : ← → (enregistré après une courte pause), Début / Fin, Suppr pour effacer.
+- Commentaire général enregistré automatiquement ; replié tant qu'il est vide ; « Tout en Non Rendu » dans le menu ⋯, avec « Annuler » juste après ; survol du nom d'un critère : dernier correcteur et date.
 - Grille repliable (bouton ou **G**), état mémorisé ; J / K attendent la fin des enregistrements.
 
 **Promo et export**

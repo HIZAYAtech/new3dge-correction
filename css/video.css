@@ -1,0 +1,68 @@
+/* Écran Élève : vidéo et comparaison, en attendant qu'elles passent entièrement à la charte (étape 5). */
+
+.vv { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; }
+.vv-scene { position: relative; flex: 1; min-height: 144px; overflow: hidden; cursor: pointer; background: var(--surface-sunken); outline: none; }
+.vv-video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vv-ecran { position: absolute; inset: 0; }
+.vv-message { pointer-events: none; }
+.vv-barre { position: relative; flex: none; height: 24px; cursor: pointer; touch-action: none; }
+.vv-piste { position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: var(--fill-hover); border-radius: 2px; overflow: hidden; }
+.vv-avance { width: 0; height: 100%; background: var(--ink); }
+.vv-tete { position: absolute; top: 9px; width: 4px; height: 14px; margin-left: -2px; background: var(--ink); border-radius: 2px; pointer-events: none; }
+.vv-marque { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -5px; padding: 0; background: var(--accent); border: 0; border-radius: 50%; cursor: pointer; }
+.vv-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex: none; }
+:is(.vv-commandes, .cmp-tete) .hz-btn { font-weight: 400; }
+:is(.vv-commandes, .cmp-tete) .hz-btn[aria-pressed="true"] { color: var(--on-ink); background: var(--ink); }
+.vv-compteur { font-family: var(--font-mono); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.vv-compteur strong { font-weight: 400; }
+.vv-compteur .discret { color: var(--ink-3); }
+.vv-commenter { margin-left: auto; }
+.vv-commentaires { flex: none; max-height: 38%; overflow: auto; }
+.vv-commentaires:has(.vv-saisie:not([hidden])) { max-height: 50%; }
+.vv-liste-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding-block: var(--space-2); }
+.vv-liste-tete h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; }
+.vv-etat { margin-left: auto; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.vv-saisie { display: grid; gap: var(--space-2); padding-top: var(--space-2); }
+.vv-saisie-titre { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.vv-saisie-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.vv-liste { list-style: none; margin: 0 calc(-1 * var(--space-2)) 0 0; padding: 0; }
+.vv-commentaire { display: flex; align-items: flex-start; gap: var(--space-2); border-radius: var(--radius-field); }
+.vv-commentaire.actif { background: var(--accent-wash); }
+.vv-aller { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); padding: var(--space-2); font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--radius-field); cursor: pointer; }
+.vv-aller:hover { background: var(--fill); }
+:is(.vv-aller, .vv-marque):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.vv-repere { font-family: var(--font-mono); font-size: 13px; line-height: 18px; }
+.vv-texte { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vv-actions { display: flex; padding: var(--space-1) 0; }
+.vv-actions .hz-btn { font-weight: 400; color: var(--ink-2); }
+.filtre-auteurs { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.filtre-auteurs input { margin: 0; accent-color: var(--ink); }
+:is(.filtre-auteurs, .cmp-choix) select { font: inherit; font-size: 13px; line-height: 18px; height: 32px; min-width: 0; padding: 0 var(--space-2); color: var(--ink); background: var(--fill); border: 0; border-radius: var(--radius-field); }
+
+:is(.filtre-auteurs, .cmp-choix) select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Comparaison */
+.cmp-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); flex: none; }
+.cmp-noms { display: flex; align-items: center; gap: var(--space-3); min-width: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.cmp-nom { min-width: 0; overflow-wrap: anywhere; }
+.cmp-nom strong { font-weight: 400; color: var(--ink-3); }
+.cmp-note { font-size: 13px; line-height: 18px; color: var(--warn); }
+.cmp-cadre { position: absolute; inset: 0; background: var(--surface-sunken); overflow: hidden; }
+.cmp-scene[data-mode="cote-a-cote"] .cmp-avant { right: calc(50% + 1px); }
+.cmp-scene[data-mode="cote-a-cote"] .cmp-apres { left: calc(50% + 1px); }
+.cmp-scene[data-mode="cote-a-cote"] .cmp-poignee { display: none; }
+.cmp-scene[data-mode="volet"] .cmp-avant { z-index: 1; clip-path: inset(0 calc(100% - var(--volet)) 0 0); }
+.cmp-poignee { position: absolute; z-index: 2; top: 0; bottom: 0; left: var(--volet); width: 32px; margin-left: -16px; cursor: ew-resize; touch-action: none; }
+.cmp-poignee::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: #fff; }
+.cmp-poignee::after { content: "⇔"; position: absolute; top: 50%; left: 0; width: 32px; height: 32px; margin-top: -16px; display: grid; place-items: center; color: #141414; background: #fff; border-radius: 50%; font-size: 15px; }
+.cmp-images { cursor: default; }
+.dialogue { width: min(880px, calc(100vw - 2 * var(--space-6))); max-height: 85vh; padding: var(--space-6); color: var(--ink); background: var(--surface-raised); border: 0; border-radius: var(--radius-sheet); overflow: auto; }
+.dialogue::backdrop { background: rgba(20, 20, 20, 0.28); }
+:root[data-theme="dark"] .dialogue::backdrop { background: rgba(0, 0, 0, 0.6); }
+.dialogue-tete { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
+.dialogue-tete h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; }
+.cmp-paire { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-4); align-items: center; }
+.cmp-choix { display: grid; gap: var(--space-2); }
+.cmp-choix select { width: 100%; height: 36px; padding-inline: var(--space-3); }
+.cmp-choix .vignette-image { font-size: 13px; color: var(--ink-3); }
+.cmp-valider { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-4); margin-top: var(--space-6); }

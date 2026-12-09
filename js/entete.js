@@ -3,20 +3,10 @@ import { deconnecter } from './auth.js';
 import { estSuperviseur } from './droits.js';
 import { icone, interrupteurSombre, menu } from './charte.js';
 
-/** Barre du haut de l'écran Élève, en attendant qu'il passe à la charte. */
-export function afficherEntete(prof) {
-  const barre = document.getElementById('barre');
-  vider(
-    barre,
-    h('a', { class: 'titre-app', href: 'promo.html' }, 'Correction New3dge'),
-    h('span', { class: 'utilisateur' },
-      estSuperviseur(prof) ? h('a', { href: 'profs.html' }, 'Profs') : null,
-      interrupteurSombre(),
-      h('span', null, prof.nom),
-      h('button', { type: 'button', class: 'secondaire', onclick: deconnecter }, 'Déconnexion')),
-  );
-  barre.hidden = false;
-}
+/** Interrupteur « Sombre » et menu du compte, en haut à droite de chaque écran. */
+export const compte = (prof) => h('span', { class: 'compte' },
+  interrupteurSombre(),
+  menu({ libelle: prof.nom, classe: 'hz-btn hz-btn-plain hz-btn-sm', options: [{ id: 'sortir', libelle: 'Se déconnecter' }], surChoix: deconnecter }).element);
 
 const ETROIT = matchMedia('(max-width: 900px)'); // comme css/ecran.css
 
@@ -28,9 +18,7 @@ export function afficherCadre(prof, page) {
   const barre = document.getElementById('barre');
   vider(barre,
     h('span', { class: 'titre-app' }, 'Correction New3dge'),
-    h('span', { class: 'compte' },
-      interrupteurSombre(),
-      menu({ libelle: prof.nom, classe: 'hz-btn hz-btn-plain hz-btn-sm', options: [{ id: 'sortir', libelle: 'Se déconnecter' }], surChoix: deconnecter }).element));
+    compte(prof));
   barre.hidden = false;
   if (!estSuperviseur(prof)) return;
 

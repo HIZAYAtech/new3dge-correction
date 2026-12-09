@@ -1,6 +1,6 @@
 import { exigerProf } from './auth.js';
-import { afficherEntete } from './entete.js';
-import { listerEleves, ordrePromo, nomComplet } from './eleves.js';
+import { compte } from './entete.js';
+import { listerEleves, ordrePromo, nomComplet, libelleDepartement } from './eleves.js';
 import { arbreEleve, heureLecture, estImage, estVideo, oublierImage } from './drive.js';
 import { completer, sansSaut } from './liste-fichiers.js';
 import { toutesLes } from './periodique.js';
@@ -12,16 +12,24 @@ import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { ouvrirComparaison } from './comparaison.js';
 import { choisirComparaison } from './dialogue-comparer.js';
 import { propositionComparaison } from './choix-comparaison.js';
-import { listerExercices, exerciceCourant, choisirExercice, libelleDepartements } from './evaluations.js';
+import { listerExercices, exerciceCourant, choisirExercice } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
-import { remplirMenuExercices } from './vues.js';
+import { optionsExercices } from './vues.js';
+import { boutonIcone, icone, menu, messages, segmente } from './charte.js';
 import { peutNoter } from './droits.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 const CLE_VUE = 'eleve:vue'; // 'exercice' ou 'rendu', gardée d'un élève à l'autre
 const PERIODE_DRIVE = 3 * 60 * 1000; // nouveaux dépôts cherchés en arrière-plan
 const LECTURE_RECENTE = 20 * 1000; // à l'ouverture, pas de relecture si le Drive vient d'être lu
+
+// Affichages du fichier ouvert, au-dessus de l'image.
+const SORTES = { image: estImage, sequence: estVideo };
+const sorteDe = (f) => Object.keys(SORTES).find((s) => SORTES[s](f.name)) ?? null;
+
+/** Nom de fichier qui passe à la ligne après un « _ » ou avant son extension, plutôt qu'au milieu d'un mot. */
+const nomCoupable = (nom) => nom.split(/(?<=[_\- ])|(?=\.\w+$)/).flatMap((bout) => [h('wbr'), bout]);
 
 const $ = (id) => document.getElementById(id);
 
@@ -36,7 +44,9 @@ function explication(nom) {
 }
 
 async function demarrer(prof) {
-  afficherEntete(prof);
+  $('compte').replaceWith(compte(prof));
+  $('retour').prepend(icone('gauche', 14));
+  $('barre').hidden = false;
   const id = new URLSearchParams(window.location.search).get('id');
 
   let eleves;
@@ -55,9 +65,7 @@ async function demarrer(prof) {
 
   document.title = `${nomComplet(eleve)} — Correction New3dge`;
   $('titre').textContent = nomComplet(eleve);
-  vider($('departement'), eleve.departement
-    ? h('span', { class: `badge dept-${eleve.departement}` }, eleve.departement)
-    : h('span', { class: 'discret' }, 'département non renseigné'));
+  $('departement').textContent = eleve.departement ? `${eleve.departement[0].toUpperCase()}${eleve.departement.slice(1)}` : `Département ${libelleDepartement(null)}`;
   $('page').hidden = false;
 
   let exercice = exerciceCourant(exercices, prof);
@@ -67,14 +75,15 @@ async function demarrer(prof) {
   let visionneuse = null; // visionneuse ouverte (image, vidéo ou comparaison)
   let comparee = null; // { avant, apres } : identifiants, pendant une comparaison
   let panneau = null; // grille de notation
-  const colonnes = document.querySelector('.colonnes');
+  const travail = $('page');
+  const avis = messages($('avis'));
 
   // Avant de changer d'élève ou d'exercice : attendre la fin des enregistrements.
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
   const peutFermer = () => visionneuse?.peutFermer?.() ?? true; // faux : commentaire vidéo à garder
   installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
-  installerRepli(colonnes);
-  installerVues(colonnes);
+  installerRepli(travail);
+  installerVues(travail);
   // Nouvelle version du site : rien n'est rechargé avant la fin des enregistrements.
   document.addEventListener('avant-rechargement', (ev) => {
     if (!peutFermer()) { ev.preventDefault(); return; }
@@ -84,25 +93,27 @@ async function demarrer(prof) {
   });
 
   // --- Exercice -----------------------------------------------------------------
-  const choix = $('choix-exercice');
-  remplirMenuExercices(choix, {
-    exercices, prof, choisi: exercice, libelle: (x) => (estConcerne(x, eleve) ? x.nom : `${x.nom} (non concerné)`),
+  const options = () => optionsExercices(exercices, prof, exercice, (x) => (estConcerne(x, eleve) ? x.nom : `${x.nom} (non concerné)`));
+  const choix = exercice && menu({
+    libelle: exercice.nom, classe: 'hz-btn hz-btn-sm', options: options(),
+    async surChoix(id) {
+      document.activeElement?.blur(); // J, K, T et les outils répondent tout de suite
+      if (id === exercice.id || !peutFermer()) return;
+      await terminerEcritures().catch(() => {});
+      exercice = exercices.find((x) => x.id === id);
+      choisirExercice(id);
+      choix.definir(options(), exercice.nom);
+      ouvrirGrille();
+      afficherFichiers();
+      visionneuse?.changerExercice?.(exercice); // calques et commentaires de cet exercice
+    },
   });
-  choix.addEventListener('change', async () => {
-    if (!peutFermer()) { choix.value = exercice.id; return; }
-    choix.blur(); // J, K, T et les outils répondent tout de suite
-    await terminerEcritures().catch(() => {});
-    exercice = exercices.find((x) => x.id === choix.value);
-    choisirExercice(exercice.id);
-    ouvrirGrille();
-    afficherFichiers();
-    visionneuse?.changerExercice?.(exercice); // calques et commentaires de cet exercice
-  });
+  if (choix) $('choix-exercice').replaceWith(choix.element);
 
   function ouvrirGrille() {
     panneau?.detruire();
     panneau = exercice
-      ? ouvrirPanneauGrille($('grille'), { eleve, exercice, lectureSeule: !peutNoter(prof, exercice) })
+      ? ouvrirPanneauGrille($('grille'), { eleve, exercice, avis, lectureSeule: !peutNoter(prof, exercice) })
       : (vider($('grille'), h('p', { class: 'discret' }, 'Aucun exercice.')), null);
   }
 
@@ -123,11 +134,12 @@ async function demarrer(prof) {
       fichiers = tousLesFichiers(arbre);
     }
     $('etat-drive').textContent = `Drive lu à ${heureLecture(lueA)}`;
+    permettreAffichages();
   }
 
   /** Ouvre un fichier, ou aucun (null). L'exercice et la grille ne changent pas. */
   function selectionner(idFichier) {
-    if (idFichier === selection && visionneuse) return; // déjà ouvert
+    if (idFichier === selection && visionneuse && !comparee) return; // déjà ouvert
     if (!peutFermer()) return;
     selection = idFichier;
     for (const el of document.querySelectorAll('[data-fichier]')) {
@@ -152,8 +164,8 @@ async function demarrer(prof) {
       onclick: () => selectionner(f.id),
     },
     h('span', { class: 'vignette-image' }, imageCarte(f, taille), nouveau ? h('span', { class: 'vignette-nouveau' }, 'Nouveau') : null),
-    h('span', { class: 'vignette-legende' }, sansPrefixe(f.name, eleve)),
-    f.aTrier ? h('span', { class: 'a-trier' }, 'à trier') : null);
+    h('span', { class: 'vignette-legende' }, nomCoupable(sansPrefixe(f.name, eleve))),
+    f.aTrier ? h('span', { class: 'a-trier' }, 'À trier') : null);
   }
 
   let vue = null; // fichiers de l'exercice choisi
@@ -165,7 +177,7 @@ async function demarrer(prof) {
     carte.title = titreCarte(f);
     if (carte.dataset.etat === etatFichier(f)) return;
     carte.dataset.etat = etatFichier(f);
-    carte.querySelector('.vignette-legende').textContent = sansPrefixe(f.name, eleve);
+    vider(carte.querySelector('.vignette-legende'), nomCoupable(sansPrefixe(f.name, eleve)));
     carte.querySelector('.vignette-image').firstChild.replaceWith(imageCarte(f, Number(carte.dataset.taille)));
     if (visionneuse?.idFichier !== f.id && !visionneuse?.comparaison) oublierImage(f.id);
   }
@@ -179,19 +191,14 @@ async function demarrer(prof) {
 
   /** Vue « Exercice » : ses rendus en grandes vignettes, captures repliées dessous. */
   function completerExercice(nouveau) {
-    $('titre-exercice').textContent = exercice ? exercice.nom : 'Fichiers de l’exercice';
-    const note = $('note-exercice');
     const zone = $('fichiers-exercice');
     if (!exercice || !arbre) return [];
-    const concerne = estConcerne(exercice, eleve);
-    note.hidden = concerne;
-    note.textContent = concerne ? '' : `Non concerné : exercice réservé aux ${libelleDepartements(exercice)}.`;
     vue = vueExercice(arbre, exercice, eleve);
     const etat = statut(vue);
     const dossiers = exercice.dossiers.join(' + ');
     if (!exercice.dossiers.length) {
-      $('compte-exercice').textContent = 'hors Drive';
-      vider(zone, h('p', { class: 'discret' }, 'Rendu hors Drive : aucun fichier à montrer pour cet exercice. Toute la livraison reste dans « Tout le rendu » (T).'));
+      $('compte-exercice').textContent = 'Hors Drive';
+      vider(zone, h('p', { class: 'discret' }, 'Aucun fichier à montrer pour cet exercice. Toute la livraison reste dans « Tout le rendu » (T).'));
       return [];
     }
     $('compte-exercice').textContent = etat.vide ? dossiers : `${dossiers} · ${etat.texte}`;
@@ -202,12 +209,12 @@ async function demarrer(prof) {
     ], {
       creerListe: ({ cle }) => (cle === 'rendus'
         ? h('div', null, h('p', { class: 'discret', 'data-vide': true }, 'Rien de reconnu pour cet exercice. Toute la livraison reste dans « Tout le rendu » (T).'), vignettes())
-        : h('details', { class: 'captures' }, h('summary', null), vignettes())),
+        : h('details', { class: 'captures' }, h('summary', null, icone('droite', 14), h('span')), vignettes())),
       creerCarte: (f) => carteFichier(f, { nouveau }),
       majCarte,
       retirerCarte,
     });
-    const resume = zone.querySelector('.captures > summary');
+    const resume = zone.querySelector('.captures > summary > span');
     if (resume) resume.textContent = `Captures (${vue.captures.length})`;
     return ajouts;
   }
@@ -225,7 +232,7 @@ async function demarrer(prof) {
     $('compte-rendu').textContent = `${fichiers.length} fichier${fichiers.length > 1 ? 's' : ''}`;
     const ajouts = completer(zone, groupes.map((g) => ({ cle: g.chemin, fichiers: g.fichiers })), {
       creerListe: ({ cle }) => h('section', { class: 'groupe', 'data-chemin': cle },
-        h('h3', null, cle || 'racine du dossier', ' ', h('span', { class: 'discret' })),
+        h('h3', null, cle || 'Racine du dossier', ' ', h('span')),
         h('div', { class: 'vignettes' })),
       creerCarte: (f) => carteFichier(f, { taille: 320, classe: classe(f), nouveau }),
       majCarte,
@@ -269,68 +276,91 @@ async function demarrer(prof) {
     try {
       retenir(await arbreEleve(eleve.drive_folder_id, { forcer: true }));
       montrerNouveaux();
-      $('btn-comparer').disabled = false;
     } catch { /* Drive injoignable : prochain essai dans trois minutes */ } finally {
       relecture = false;
     }
   }
 
+  // --- Affichages : Image, Comparer, Séquence ---------------------------------------
+  const vus = {}; // dernier fichier ouvert de chaque sorte
+  const affichages = segmente({
+    libelle: 'Affichage',
+    options: [{ id: 'image', libelle: 'Image' }, { id: 'comparer', libelle: 'Comparer', titre: 'Comparer deux fichiers' }, { id: 'sequence', libelle: 'Séquence' }],
+    valeur: null,
+    surChoix: (id) => (id === 'comparer' ? choisirPaire() : selectionner(aOuvrir(id).id)),
+  });
+  $('affichages').replaceWith(affichages.element);
+
+  /** La dernière image (ou vidéo) vue ; sinon la première de l'exercice ; sinon la première de la livraison. */
+  function aOuvrir(sorte) {
+    const deExercice = vue?.affiches ?? new Set();
+    const bons = fichiers.filter((f) => SORTES[sorte](f.name));
+    return bons.find((f) => f.id === vus[sorte]) ?? bons.find((f) => vue?.rendus.some((x) => x.id === f.id)) ?? bons.find((f) => deExercice.has(f.id)) ?? bons[0] ?? null;
+  }
+
+  function permettreAffichages() {
+    for (const sorte of Object.keys(SORTES)) affichages.permettre(sorte, Boolean(aOuvrir(sorte)));
+    affichages.permettre('comparer', Object.values(SORTES).some((bon) => fichiers.filter((f) => bon(f.name)).length > 1));
+  }
+  permettreAffichages();
+
   // --- Visionneuse -----------------------------------------------------------------
   /** Ferme la visionneuse ouverte et adapte la page : `mode` = '' (rien), 'fichier' ou 'comparaison'. */
-  function preparerVisionneuse(mode, lisible = true) {
+  function preparerVisionneuse(mode) {
     visionneuse?.detruire();
     visionneuse = null;
     comparee = null;
-    colonnes.classList.toggle('sans-fichier', !mode);
-    colonnes.classList.toggle('en-comparaison', mode === 'comparaison');
-    const zone = $('visionneuse');
-    zone.hidden = !mode;
-    zone.classList.toggle('avec-image', Boolean(mode) && lisible);
-    vider(zone);
-    return zone;
+    travail.classList.toggle('sans-fichier', !mode);
+    travail.classList.toggle('en-comparaison', mode === 'comparaison');
+    $('visionneuse').hidden = !mode;
+    vider($('fichier-ouvert'));
+    vider($('visionneuse'));
+    return $('visionneuse');
   }
 
   function afficherVisionneuse(f) {
-    const lisible = Boolean(f && (estImage(f.name) || estVideo(f.name)));
-    const zone = preparerVisionneuse(f ? 'fichier' : '', lisible);
+    const sorte = f && sorteDe(f);
+    const zone = preparerVisionneuse(f ? 'fichier' : '');
+    affichages.definir(sorte);
     if (!f) return;
-    const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
-    const corps = h('div', { class: 'vis-corps' });
-    vider(zone,
-      h('div', { class: 'vis-entete' },
-        h('div', null,
-          h('h2', { class: 'nom-fichier' }, f.name),
-          h('span', { class: 'discret' }, f.chemin || 'racine du dossier')),
-        h('div', { class: 'vis-actions' },
-          h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'bouton secondaire' }, 'Ouvrir dans Drive'),
-          h('button', { type: 'button', class: 'secondaire', id: 'btn-fermer', title: 'Fermer le fichier', onclick: () => selectionner(null) }, '✕ Fermer'))),
-      lisible ? corps : h('p', { class: 'discret' }, explication(f.name)));
-    if (!lisible) return;
-    visionneuse = estImage(f.name)
-      ? ouvrirVisionneuseImage(corps, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques') })
-      : ouvrirVisionneuseVideo(corps, { prof, eleve, fichier: f, exercice });
+    const dossier = f.chemin || 'Racine du dossier';
+    const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
+    fermer.id = 'btn-fermer';
+    vider($('fichier-ouvert'),
+      h('h2', { class: 'nom-fichier', title: `${dossier}\n${f.name}` }, nomCoupable(sansPrefixe(f.name, eleve))),
+      h('a', {
+        href: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-plain hz-btn-sm',
+      }, 'Ouvrir dans Drive'),
+      fermer);
+    [...document.querySelectorAll('.vignette.selectionne')].find((c) => c.offsetParent)?.scrollIntoView({ block: 'nearest' });
+    if (!sorte) {
+      vider(zone, h('p', { class: 'illisible' }, explication(f.name)));
+      return;
+    }
+    vus[sorte] = f.id;
+    visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice });
   }
 
   // --- Comparaison -----------------------------------------------------------------
   function comparer(avant, apres) {
     if (!peutFermer()) return;
-    const corps = h('div', { class: 'vis-corps' });
-    vider(preparerVisionneuse('comparaison'), corps);
+    const zone = preparerVisionneuse('comparaison');
+    affichages.definir('comparer');
     comparee = { avant: avant.id, apres: apres.id };
-    visionneuse = ouvrirComparaison(corps, {
+    visionneuse = ouvrirComparaison(zone, {
       prof, eleve, exercice, avant, apres,
       quitter: () => { if (peutFermer()) afficherVisionneuse(fichiers.find((f) => f.id === selection) ?? null); },
       inverser: () => comparer(apres, avant),
     });
   }
 
-  $('btn-comparer').addEventListener('click', () => choisirComparaison($('dialogue-comparer'), {
+  const choisirPaire = () => choisirComparaison($('dialogue-comparer'), {
     groupes: planche(arbre).groupes,
     eleve,
     imageVignette,
     proposition: comparee ?? propositionComparaison(fichiers, eleve, visionneuse?.idFichier ?? null),
     surChoix: comparer,
-  }));
+  });
 
   // --- Lecture du Drive ------------------------------------------------------------
   const afficherErreurDrive = (texte) => {
@@ -347,7 +377,6 @@ async function demarrer(prof) {
     try {
       const lecture = await arbreEleve(eleve.drive_folder_id, { forcer });
       retenir(lecture);
-      $('btn-comparer').disabled = false;
       if (selection && !fichiers.some((f) => f.id === selection)) selection = null;
       afficherFichiers();
       if (visionneuse && (visionneuse.comparaison || visionneuse.idFichier === selection)) {
@@ -371,38 +400,45 @@ async function demarrer(prof) {
   toutesLes(PERIODE_DRIVE, chercherNouveaux);
 }
 
-/** Vues « Exercice » et « Tout le rendu » : boutons et touche T (jamais pendant une saisie). */
-function installerVues(colonnes) {
-  const boutons = [...$('bascule-vue').children];
-  let vue;
+/** Vues « Exercice » et « Tout le rendu » : touche T (jamais pendant une saisie). */
+function installerVues(travail) {
+  let vue = localStorage.getItem(CLE_VUE) === 'rendu' ? 'rendu' : 'exercice';
   const choisir = (v) => {
     vue = v;
     $('vue-exercice').hidden = v !== 'exercice';
     $('vue-rendu').hidden = v !== 'rendu';
-    for (const b of boutons) b.setAttribute('aria-pressed', String(b.dataset.vue === v));
+    $(`vue-${v}`).querySelector('.fichiers-tete').append(drive);
     document.querySelector('.fichiers').scrollTop = 0;
+    bascule.definir(v);
     try { localStorage.setItem(CLE_VUE, v); } catch { /* sans importance */ }
   };
-  choisir(localStorage.getItem(CLE_VUE) === 'rendu' ? 'rendu' : 'exercice');
-  for (const b of boutons) b.addEventListener('click', () => choisir(b.dataset.vue));
+  const drive = document.querySelector('.drive');
+  const titre = 'T pour basculer';
+  const bascule = segmente({
+    libelle: 'Fichiers montrés', petit: true, valeur: vue, surChoix: choisir,
+    options: [{ id: 'exercice', libelle: 'Exercice', titre }, { id: 'rendu', libelle: 'Tout le rendu', titre }],
+  });
+  $('vues').append(bascule.element);
+  choisir(vue);
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || raccourcisInactifs(ev)) return;
-    if (colonnes.classList.contains('en-comparaison')) return; // les fichiers ne sont pas à l'écran
+    if (travail.classList.contains('en-comparaison')) return; // les fichiers ne sont pas à l'écran
     if (ev.key === 't' || ev.key === 'T') choisir(vue === 'rendu' ? 'exercice' : 'rendu');
   });
 }
 
-/** Panneau de la grille repliable : bouton et touche G (jamais pendant une saisie). */
-function installerRepli(colonnes) {
+/** Notation repliable : bouton et touche G (jamais pendant une saisie). */
+function installerRepli(travail) {
   const bouton = $('btn-grille');
+  bouton.append(icone('panneau'));
   const appliquer = (replie) => {
-    colonnes.classList.toggle('grille-repliee', replie);
+    travail.classList.toggle('grille-repliee', replie);
     bouton.setAttribute('aria-expanded', String(!replie));
-    bouton.textContent = replie ? '◂ Grille' : 'Replier ▸';
-    bouton.title = replie ? 'Déplier la grille (G)' : 'Replier la grille (G)';
+    bouton.title = `${replie ? 'Afficher' : 'Replier'} la notation (G)`;
+    bouton.setAttribute('aria-label', `${replie ? 'Afficher' : 'Replier'} la notation`);
     try { localStorage.setItem(CLE_GRILLE_REPLIEE, replie ? '1' : '0'); } catch { /* sans importance */ }
   };
-  const basculer = () => appliquer(!colonnes.classList.contains('grille-repliee'));
+  const basculer = () => appliquer(!travail.classList.contains('grille-repliee'));
   appliquer(localStorage.getItem(CLE_GRILLE_REPLIEE) === '1');
   bouton.addEventListener('click', basculer);
   document.addEventListener('keydown', (ev) => {
@@ -427,14 +463,14 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
     await terminerEcritures().catch(() => {});
     window.location.href = `eleve.html?id=${cible.id}`;
   };
-  const btnP = $('btn-precedent');
-  const btnS = $('btn-suivant');
-  btnP.disabled = !precedent;
-  btnS.disabled = !suivant;
-  if (precedent) btnP.title = `Élève précédent (K) : ${nomComplet(precedent)}`;
-  if (suivant) btnS.title = `Élève suivant (J) : ${nomComplet(suivant)}`;
-  btnP.addEventListener('click', () => aller(precedent));
-  btnS.addEventListener('click', () => aller(suivant));
+  const bouton = (nomIcone, libelle, touche, cible) => {
+    const b = boutonIcone(nomIcone, libelle, () => aller(cible));
+    b.title = `${cible ? nomComplet(cible) : libelle} (${touche})`;
+    b.disabled = !cible;
+    return b;
+  };
+  $('position').textContent = `${index + 1} / ${ordre.length}`;
+  $('position').after(bouton('gauche', 'Élève précédent', 'K', precedent), bouton('droite', 'Élève suivant', 'J', suivant));
 
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -446,7 +482,8 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
 
 function afficherErreurPage(message) {
   const page = $('page');
-  vider(page, h('div', { class: 'page' }, h('p', { class: 'erreur' }, message), h('a', { href: 'promo.html' }, '← Retour à la promo')));
+  page.className = '';
+  vider(page, h('p', { class: 'erreur page-erreur' }, message));
   page.hidden = false;
 }
 

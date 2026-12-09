@@ -6,6 +6,7 @@
 // et enregistrées en coordonnées relatives (voir formes.js).
 
 import { h, vider, raccourcisInactifs } from './dom.js';
+import { boutonIcone, confirmer, icone } from './charte.js';
 import { urlImage } from './drive.js';
 import {
   chargerCalques, creerCalque, modifierCalque, supprimerCalque, creerAnnotation, supprimerAnnotation,
@@ -18,17 +19,20 @@ import {
 } from './formes.js';
 
 export const OUTILS = [
-  { cle: 'deplacer', touche: 'v', libelle: 'Déplacer', icone: '✋' },
-  { cle: 'pinceau', touche: 'b', libelle: 'Pinceau', icone: '✎' },
-  { cle: 'fleche', touche: 'a', libelle: 'Flèche', icone: '↗' },
-  { cle: 'rect', touche: 'r', libelle: 'Rectangle', icone: '▭' },
-  { cle: 'texte', touche: 'x', libelle: 'Texte', icone: 'T' },
-  { cle: 'gomme', touche: 'e', libelle: 'Gomme (ses annotations)', icone: '⌫' },
+  { cle: 'deplacer', touche: 'v', libelle: 'Déplacer', icone: 'deplacer' },
+  { cle: 'pinceau', touche: 'b', libelle: 'Pinceau', icone: 'pinceau' },
+  { cle: 'fleche', touche: 'a', libelle: 'Flèche', icone: 'fleche' },
+  { cle: 'rect', touche: 'r', libelle: 'Rectangle', icone: 'rectangle' },
+  { cle: 'texte', touche: 'x', libelle: 'Texte', icone: 'texte' },
+  { cle: 'gomme', touche: 'e', libelle: 'Gomme (ses annotations)', icone: 'gomme' },
 ];
 
 const ZOOM_MIN = 0.02;
 const ZOOM_MAX = 32;
+const PLACE_OUTILS = 72; // px sous l'image, pour que les outils ne la couvrent pas
+const DUREE_ENREGISTRE = 2000;
 const CLE_PREFS = 'visionneuse:prefs';
+let calquesOuverts = false; // fermés à l'ouverture de la page, puis gardés d'une image à l'autre
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
 function svg(balise, attributs = {}) {
@@ -58,7 +62,7 @@ function couleurDeTouche(ev) {
  * Ouvre la visionneuse dans `zone`.
  * @returns {{ idFichier: string, recharger: () => Promise<void>, changerExercice, attendre, detruire: () => void }}
  */
-export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, zoneCalques }) {
+export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice }) {
   const prefs = lirePrefs();
   const etat = {
     outil: OUTILS.some((o) => o.cle === prefs.outil) ? prefs.outil : 'deplacer',
@@ -87,20 +91,41 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
   let file = Promise.resolve(); // les écritures partent dans l'ordre
 
   // --- Construction ---------------------------------------------------------
-  const boutonsOutils = OUTILS.map((o) => h('button', {
-    type: 'button', class: 'vi-outil', 'data-outil': o.cle,
-    title: `${o.libelle} (${o.touche.toUpperCase()})`, 'aria-label': o.libelle,
-    onclick: () => choisirOutil(o.cle),
-  }, h('span', { 'aria-hidden': 'true' }, o.icone)));
+  const boutonsOutils = OUTILS.map((o) => {
+    const b = boutonIcone(o.icone, o.libelle, () => choisirOutil(o.cle));
+    b.title = `${o.libelle} (${o.touche.toUpperCase()})`;
+    b.dataset.outil = o.cle;
+    return b;
+  });
+  let couleursOuvertes = false; // repliées derrière celle en cours
   const boutonsCouleurs = COULEURS.map((c) => h('button', {
-    type: 'button', class: 'vi-couleur', 'data-couleur': c.hex,
+    type: 'button', class: 'hz-iconbtn vi-couleur', 'data-couleur': c.hex,
     title: `${c.nom} (${c.touche})`, 'aria-label': c.nom, style: `--c:${c.hex}`,
-    onclick: () => choisirCouleur(c.hex),
+    onclick: () => {
+      const choix = couleursOuvertes;
+      montrerCouleurs(!couleursOuvertes);
+      if (choix) choisirCouleur(c.hex);
+    },
   }));
-  const btnAnnuler = h('button', { type: 'button', class: 'secondaire', title: 'Annuler (Ctrl+Z)', onclick: () => annuler() }, 'Annuler');
-  const btnMasquer = h('button', { type: 'button', class: 'secondaire', title: 'Masquer / afficher les annotations (H)', onclick: () => basculerMasque() }, 'Masquer');
-  const btnAjuster = h('button', { type: 'button', class: 'secondaire', title: 'Ajuster à la zone (F)', onclick: () => ajuster() }, 'Ajuster');
-  const etatEnregistrement = h('span', { class: 'vi-enregistrement', 'aria-live': 'polite' });
+  const avecTouche = (bouton, touche) => { bouton.title += ` (${touche})`; return bouton; };
+  const btnMasquer = h('button', { type: 'button', class: 'hz-iconbtn', onclick: () => basculerMasque() });
+  const btnCalques = h('button', {
+    type: 'button', class: 'hz-iconbtn', title: 'Calques', 'aria-label': 'Calques', 'aria-controls': 'calques', onclick: () => montrerCalques(!calquesOuverts),
+  }, icone('calques'));
+  const filet = () => h('span', { class: 'vi-filet', 'aria-hidden': 'true' });
+  // Ce qui flotte sur l'image : translucide et sombre, quel que soit le thème.
+  const outils = h('div', { class: 'vi-outils hz-glass is-capsule', 'data-theme': 'dark', hidden: true },
+    h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Outils' }, boutonsOutils),
+    filet(),
+    h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Couleurs' }, boutonsCouleurs),
+    filet(),
+    h('div', { class: 'vi-groupe' },
+      avecTouche(boutonIcone('annuler', 'Annuler', () => annuler()), 'Cmd+Z'),
+      btnMasquer,
+      avecTouche(boutonIcone('ajuster', 'Ajuster à la fenêtre', () => ajuster()), 'F'),
+      btnCalques));
+  const zoneCalques = h('section', { class: 'calques hz-glass is-panel', 'data-theme': 'dark', id: 'calques', 'aria-label': 'Calques', hidden: true });
+  const etatEnregistrement = h('span', { class: 'vi-enregistrement hz-glass is-capsule', 'data-theme': 'dark', 'aria-live': 'polite' });
   const image = h('img', { class: 'vi-image', alt: fichier.name, draggable: 'false' });
   const calque = svg('svg', { class: 'vi-calque' });
   const gFormes = svg('g');
@@ -116,25 +141,41 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
   const scene = h('div', { class: 'vi-scene', tabindex: '0', 'aria-label': `Image ${fichier.name}` },
     plan, saisie, bulle, message);
 
-  vider(zone, h('div', { class: 'vi' },
-    h('div', { class: 'vi-barre' },
-      h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Outils' }, boutonsOutils),
-      h('div', { class: 'vi-groupe', role: 'toolbar', 'aria-label': 'Couleurs' }, boutonsCouleurs),
-      h('div', { class: 'vi-groupe' }, btnAnnuler, btnMasquer, btnAjuster),
-      etatEnregistrement),
-    scene));
+  vider(zone, h('div', { class: 'vi' }, scene, etatEnregistrement, zoneCalques, outils));
 
   // --- Affichage --------------------------------------------------------------
   function majBarre() {
     for (const b of boutonsOutils) b.setAttribute('aria-pressed', String(b.dataset.outil === etat.outil));
-    for (const b of boutonsCouleurs) b.setAttribute('aria-pressed', String(b.dataset.couleur === etat.couleur));
+    for (const b of boutonsCouleurs) {
+      const enCours = b.dataset.couleur === etat.couleur;
+      b.hidden = !couleursOuvertes && !enCours;
+      b.setAttribute('aria-pressed', String(couleursOuvertes && enCours));
+      if (enCours) b.setAttribute('aria-expanded', String(couleursOuvertes)); else b.removeAttribute('aria-expanded');
+    }
     scene.dataset.outil = etat.espace ? 'deplacer' : etat.outil;
-    btnMasquer.textContent = etat.toutMasque ? 'Afficher' : 'Masquer';
+    const masque = `${etat.toutMasque ? 'Afficher' : 'Masquer'} les annotations`;
+    vider(btnMasquer, icone(etat.toutMasque ? 'oeilBarre' : 'oeil'));
+    btnMasquer.title = `${masque} (H)`;
+    btnMasquer.setAttribute('aria-label', masque);
   }
 
-  function afficherEnregistrement(texte, erreur = false) {
+  function montrerCouleurs(ouvertes) {
+    couleursOuvertes = ouvertes;
+    majBarre();
+  }
+
+  function montrerCalques(ouverts) {
+    calquesOuverts = ouverts;
+    zoneCalques.hidden = !ouverts;
+    btnCalques.setAttribute('aria-expanded', String(ouverts));
+  }
+
+  let minuterieEtat = null;
+  function afficherEnregistrement(texte, erreur = false, duree = null) {
+    clearTimeout(minuterieEtat);
     etatEnregistrement.textContent = texte;
     etatEnregistrement.classList.toggle('erreur', erreur);
+    if (duree) minuterieEtat = setTimeout(() => afficherEnregistrement(''), duree);
   }
 
   function appliquerTransformation() {
@@ -146,9 +187,10 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     if (!etat.l) return;
     const r = scene.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    etat.zoom = Math.min(r.width / etat.l, r.height / etat.h) * 0.96;
+    const haut = Math.max(r.height - PLACE_OUTILS, r.height / 2);
+    etat.zoom = Math.min(r.width / etat.l, haut / etat.h);
     etat.tx = (r.width - etat.l * etat.zoom) / 2;
-    etat.ty = (r.height - etat.h * etat.zoom) / 2;
+    etat.ty = Math.min((r.height - etat.h * etat.zoom) / 2, haut - etat.h * etat.zoom); // au milieu, sans passer sous les outils
     etat.ajuste = true;
     appliquerTransformation();
   }
@@ -200,7 +242,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
       const taille = c.taille * ref;
       const texte = svg('text', {
         x: c.x * l, y: c.y * haut, fill: c.couleur,
-        'font-size': taille, 'font-family': 'system-ui, -apple-system, sans-serif', 'font-weight': 600,
+        'font-size': taille, style: 'font-family: var(--font-sans)', 'font-weight': 500,
         'dominant-baseline': 'hanging',
         // Contour sombre fin : un texte blanc reste lisible sur un rendu clair.
         stroke: '#000', 'stroke-opacity': 0.85, 'stroke-width': taille * 0.14, 'stroke-linejoin': 'round',
@@ -318,9 +360,14 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
         });
         dessiner();
       },
-      supprimer(c) {
+      async supprimer(c) {
         const n = etat.annotations.filter((a) => a.calqueId === c.id).length;
-        if (!window.confirm(`Supprimer le calque « ${c.nom} »${n ? ` et ${n > 1 ? `ses ${n} dessins` : 'son dessin'}` : ''} ?`)) return;
+        if (n && !(await confirmer({
+          titre: `Supprimer le calque « ${c.nom} » ?`,
+          corps: `${n > 1 ? `Ses ${n} dessins seront perdus` : 'Son dessin sera perdu'} définitivement.`,
+          libelle: 'Supprimer le calque',
+        }))) return;
+        if (etat.detruit || !etat.calques.includes(c)) return; // image ou exercice changé entre-temps
         oublierCalque(c.id);
         enregistrer(() => supprimerCalque(c.id), () => chargerLesAnnotations());
       },
@@ -358,12 +405,12 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
       .then(operation)
       .then(() => {
         etat.enCours -= 1;
-        if (!etat.enCours) afficherEnregistrement('Enregistré ✓');
+        if (!etat.enCours) afficherEnregistrement('Enregistré', false, DUREE_ENREGISTRE);
       })
       .catch((err) => {
         etat.enCours -= 1;
         siEchec?.();
-        afficherEnregistrement(`Erreur : ${err.message}`, true);
+        afficherEnregistrement(`Non enregistré : ${err.message}`, true);
       });
     return file;
   }
@@ -412,7 +459,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     abandonnerGeste();
     const entree = etat.historique.pop();
     if (!entree) {
-      afficherEnregistrement('Rien à annuler.');
+      afficherEnregistrement('Rien à annuler', false, DUREE_ENREGISTRE);
       return;
     }
     const a = entree.annotation;
@@ -441,7 +488,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     if (!a) return;
     if (a.profId !== prof.id) {
       if (etat.geste?.refus !== a.id) {
-        afficherEnregistrement(`Annotation de ${a.profNom} : seul son auteur peut l'effacer.`, true);
+        afficherEnregistrement(`Annotation de ${a.profNom} : seul son auteur peut l'effacer.`, false, 2 * DUREE_ENREGISTRE);
         if (etat.geste) etat.geste.refus = a.id;
       }
       return;
@@ -469,6 +516,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     if (!saisie.hidden) validerTexte();
     ev.preventDefault();
     scene.focus({ preventScroll: true });
+    if (couleursOuvertes) montrerCouleurs(false);
     bulle.hidden = true;
     const outil = etat.espace || ev.button === 1 ? 'deplacer' : etat.outil;
     const p = relatif(ev);
@@ -606,7 +654,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
       if (!etat.espace) { etat.espace = true; majBarre(); }
       return;
     }
-    if (ev.key === 'Escape') { abandonnerGeste(); return; }
+    if (ev.key === 'Escape') { abandonnerGeste(); if (couleursOuvertes) montrerCouleurs(false); return; }
     const couleur = couleurDeTouche(ev);
     if (couleur) { choisirCouleur(couleur.hex); return; }
     const touche = ev.key.toLowerCase();
@@ -657,8 +705,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
         ? "Image illisible : ce fichier n'est pas une image JPG ou PNG valide. Ouvre-le dans le Drive pour vérifier."
         : `Impossible de charger l'image : ${err.message}`;
       message.classList.add('erreur');
-      zoneCalques.hidden = true; // rien à annoter
-      return;
+      return; // rien à annoter : pas d'outils
     }
     if (etat.detruit) return;
     etat.l = image.naturalWidth;
@@ -668,6 +715,8 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     calque.setAttribute('viewBox', `0 0 ${etat.l} ${etat.h}`);
     message.hidden = true;
     plan.hidden = false;
+    outils.hidden = false;
+    montrerCalques(calquesOuverts);
     ajuster();
     await chargerLesAnnotations();
   }
@@ -698,6 +747,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     attendre: () => file,
     detruire() {
       etat.detruit = true;
+      clearTimeout(minuterieEtat);
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('keyup', surRelache);
       window.removeEventListener('blur', surPerteFocus);

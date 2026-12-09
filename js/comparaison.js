@@ -26,7 +26,7 @@ export function ouvrirComparaison(zone, { prof, eleve, exercice, avant, apres, q
 
   // --- Construction ---------------------------------------------------------
   const bouton = (props, ...enfants) => h('button', {
-    type: 'button', class: 'secondaire', onmousedown: (ev) => ev.preventDefault(), ...props,
+    type: 'button', class: 'hz-btn hz-btn-sm', onmousedown: (ev) => ev.preventDefault(), ...props,
   }, ...enfants);
   const note = h('span', { class: 'cmp-note', role: 'status' });
   const btnsMode = [[COTE, 'Côte à côte'], [VOLET, 'Volet']].map(([mode, nom]) => bouton({ 'data-mode': mode, title: `${nom} (M pour basculer)`, onclick: () => choisirMode(mode) }, nom));
@@ -71,7 +71,7 @@ export function ouvrirComparaison(zone, { prof, eleve, exercice, avant, apres, q
     h('div', { class: 'cmp-tete' },
       h('div', { class: 'cmp-noms' }, nomFichier('Avant', avant), bouton({ title: 'Inverser avant et après', 'aria-label': 'Inverser avant et après', onclick: inverser }, '⇄'), nomFichier('Après', apres)),
       note,
-      h('div', { class: 'vi-groupe' }, btnsMode, bouton({ class: 'secondaire cmp-quitter', title: 'Quitter la comparaison (Échap)', onclick: quitter }, 'Quitter'))),
+      h('div', { class: 'vi-groupe' }, btnsMode, bouton({ class: 'hz-btn hz-btn-sm cmp-quitter', title: 'Quitter la comparaison (Échap)', onclick: quitter }, 'Quitter'))),
     scene,
     panneau?.bas));
 

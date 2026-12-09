@@ -1,10 +1,10 @@
-import { h, vider } from './dom.js';
 import { groupesExercices } from './droits.js';
 
-/** Menu des exercices (Élève) : ceux du prof d'abord. */
-export function remplirMenuExercices(menu, { exercices, prof, choisi, libelle }) {
-  vider(menu, groupesExercices(exercices, prof).flatMap((g) => {
-    const options = g.exercices.map((x) => h('option', { value: x.id, selected: x.id === choisi?.id }, libelle(x)));
-    return g.titre ? h('optgroup', { label: g.titre }, options) : options;
-  }));
-}
+/**
+ * Options du menu des exercices (Promo, Élève) : ceux du prof d'abord.
+ * @param libelle (exercice) => string
+ */
+export const optionsExercices = (exercices, prof, choisi, libelle) => groupesExercices(exercices, prof).flatMap((g) => [
+  ...(g.titre ? [{ titre: g.titre }] : []),
+  ...g.exercices.map((x) => ({ id: x.id, choisi: x.id === choisi.id, libelle: libelle(x) })),
+]);

@@ -1,73 +1,83 @@
-// Grille de notation de l'écran Élève, pour l'exercice choisi.
+// Notation de l'écran Élève, pour l'exercice choisi.
 //
-// Par critère : un curseur à 6 crans (Trop insuffisant → Excellent), enregistré au
-// relâchement ; « Non Rendu » et « Triche » à part ; recliquer sur le bouton actif ou
-// sur × retire la note. Un critère non noté est grisé (« non noté »).
-// Commentaire général enregistré automatiquement.
+// Par critère : une échelle de 6 niveaux (Trop insuffisant → Excellent), un clic suffit ;
+// « Non Rendu », « Triche » et « Effacer » apparaissent au survol ou au clavier.
+// Commentaire général replié tant qu'il est vide. Tout s'enregistre seul.
 // Exercice non assigné au prof : tout est affiché, rien n'est modifiable.
 
 import { h, vider } from './dom.js';
+import { icone, menu } from './charte.js';
 import {
-  criteresActifs, niveauParCode, niveauxCurseur, estConcerne, COMMENTAIRE, NON_RENDU, TRICHE, HORS_CURSEUR,
+  criteresActifs, niveauParCode, niveauxCurseur, nomCritere, estConcerne, COMMENTAIRE, NON_RENDU, TRICHE, HORS_CURSEUR,
 } from './grille.js';
 import {
   chargerNotes, noter, effacerNote, noterPlusieurs, enregistrerCommentaire, libelleDepartements,
 } from './evaluations.js';
-import { creerCurseur } from './curseur.js';
+import { creerEchelle } from './echelle.js';
 import { nomProf } from './droits.js';
 
 const DELAI_COMMENTAIRE = 1000;
+const DELAI_BULLE = 400; // survol d'un niveau avant d'en lire la description
+const DUREE_ENREGISTRE = 2000;
 
 const dateCourte = (iso) => new Date(iso).toLocaleString('fr-FR', {
   day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 });
 
-const panneauVide = () => ({ recharger: async () => {}, attendre: async () => {}, detruire() {} });
+const titre = () => h('h2', { class: 'notation-titre' }, 'Notation');
 
 /**
+ * @param avis  messages() de js/charte.js, pour « Annuler »
  * @returns {{ recharger: () => Promise<void>, attendre: () => Promise<void>, detruire: () => void }}
  */
-export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = false }) {
+export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule = false }) {
   const grille = exercice.grille;
 
   if (!estConcerne(exercice, eleve)) {
-    vider(zone, h('div', { class: 'grille-non-concerne' },
-      h('strong', null, 'Non concerné'),
-      h('p', null, `L’exercice « ${exercice.nom} » est réservé aux ${libelleDepartements(exercice)} ; cet élève est en ${eleve.departement}.`),
-      h('p', { class: 'discret' }, 'Choisis un autre exercice dans le sélecteur en haut de l’écran.')));
-    return panneauVide();
+    vider(zone, h('div', { class: 'notation-tete' }, titre()), h('div', { class: 'grille-non-concerne' },
+      h('p', null, `Élève non concerné : « ${exercice.nom} » est réservé aux ${libelleDepartements(exercice)}.`)));
+    return { recharger: async () => {}, attendre: async () => {}, detruire() {} };
   }
 
   const actifs = criteresActifs(grille, exercice);
-  const crans = niveauxCurseur(grille);
+  const niveaux = niveauxCurseur(grille);
+  const niveauNR = niveauParCode(grille, NON_RENDU);
+  const niveauT = niveauParCode(grille, TRICHE);
   const notes = new Map(); // critère → { niveau, profNom, majLe }
   const blocs = new Map();
   let commentaireEnregistre = '';
+  let commentaireOuvert = false;
   let minuterie = null;
   let enCours = 0;
   let file = Promise.resolve();
   let detruit = false;
 
+  // --- Construction ------------------------------------------------------------
   const etat = h('span', { class: 'grille-etat', 'aria-live': 'polite' });
   const liste = h('div', { class: 'grille-criteres' });
-  const commentaire = h('textarea', {
-    id: 'commentaire-general', class: 'grille-commentaire', rows: '4',
-    placeholder: lectureSeule ? 'Aucun commentaire' : 'Commentaire général pour cet élève…', 'aria-label': 'Commentaire général',
-    readonly: lectureSeule,
-  });
-  const btnNonRendu = h('button', { type: 'button', class: 'secondaire', onclick: () => toutNonRendu() }, 'Tout en Non Rendu');
+  const bulle = h('div', { class: 'grille-bulle', role: 'tooltip', hidden: true });
+  const commentaire = h('textarea', { id: 'commentaire-general', class: 'hz-input', rows: '3', readonly: lectureSeule });
+  const champ = h('div', { class: 'hz-field', hidden: true },
+    h('label', { class: 'hz-field-label', for: 'commentaire-general' }, 'Commentaire général'),
+    h('div', { class: 'hz-input-wrap is-multiline' }, commentaire));
+  const btnCommenter = h('button', {
+    type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm', hidden: true,
+    onclick: () => { commentaireOuvert = true; majCommentaire(); commentaire.focus(); },
+  }, icone('plus', 16), 'Ajouter un commentaire');
 
   vider(zone,
-    h('div', { class: 'grille-tete' },
-      h('span', { class: 'discret' }, eleve.departement ? '' : 'Département non renseigné'),
-      etat),
-    lectureSeule ? h('p', { class: 'discret grille-lecture-seule' }, 'Lecture seule : cet exercice ne t’est pas assigné.') : null,
-    actifs.length ? liste : h('p', { class: 'discret' }, 'Aucun critère actif pour cet exercice.'),
-    h('label', { class: 'grille-label', for: 'commentaire-general' }, 'Commentaire général'),
-    commentaire,
-    lectureSeule ? null : h('div', { class: 'grille-actions' }, btnNonRendu));
+    h('div', { class: 'notation-tete' }, titre(), etat,
+      lectureSeule || !actifs.length ? null : menu({
+        etiquette: 'Plus d’options', options: [{ id: 'nr', libelle: `Tout en ${niveauNR.libelle}` }], surChoix: () => toutNonRendu(),
+      }).element),
+    lectureSeule ? h('p', { class: 'grille-lecture-seule' }, 'Lecture seule : cet exercice ne t’est pas assigné.') : null,
+    actifs.length ? liste : h('p', { class: 'grille-lecture-seule' }, 'Aucun critère actif pour cet exercice.'),
+    h('div', { class: 'grille-commentaire' }, btnCommenter, champ),
+    bulle);
 
+  let minuterieEtat = null;
   function afficherEtat(texte, erreur = false) {
+    clearTimeout(minuterieEtat);
     etat.textContent = texte;
     etat.classList.toggle('erreur', erreur);
   }
@@ -77,45 +87,43 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
     afficherEtat('Enregistrement…');
     file = file.then(operation).then(() => {
       enCours -= 1;
-      if (!enCours && !detruit) afficherEtat('Enregistré ✓');
+      if (enCours || detruit) return;
+      afficherEtat('Enregistré');
+      minuterieEtat = setTimeout(() => afficherEtat(''), DUREE_ENREGISTRE);
     }).catch((err) => {
       enCours -= 1;
       siEchec?.();
-      afficherEtat(`Erreur : ${err.message}`, true);
+      afficherEtat(`Non enregistré : ${err.message}`, true);
     });
     return file;
   }
 
   // --- Critères ---------------------------------------------------------------
-  const niveauNR = niveauParCode(grille, NON_RENDU);
-  const niveauT = niveauParCode(grille, TRICHE);
-
   for (const c of actifs) {
-    const nom = h('span', { class: 'grille-critere-nom' }, c.libelle);
-    const choisi = h('span', { class: 'grille-niveau-choisi' });
-    const effacer = h('button', {
-      type: 'button', class: 'grille-effacer', title: 'Effacer la note', 'aria-label': `Effacer la note : ${c.libelle}`,
-      onclick: () => choisir(c.code, null),
-    }, '×');
-    const description = h('p', { class: 'grille-description', hidden: true });
-    const curseur = creerCurseur({
-      niveaux: crans,
-      libelle: c.libelle,
-      surApercu: (n) => apercu(c.code, n),
+    const nom = h('span', { class: 'hz-scale-name' }, nomCritere(c));
+    const mot = h('span', { class: 'hz-scale-word' });
+    const echelle = creerEchelle({
+      niveaux,
+      libelle: nomCritere(c),
+      surApercu: (n, geste) => apercu(c.code, n, geste),
       surChoix: (code) => choisir(c.code, code),
     });
-    const bouton = (niveau) => h('button', {
-      type: 'button', class: `grille-hors niveau-${niveau.code}`, 'data-niveau': niveau.code, 'aria-pressed': 'false',
-      title: `${niveau.libelle} — ${niveau.description} (recliquer pour retirer)`,
+    const hors = (niveau) => h('button', {
+      type: 'button', class: 'grille-hors', 'data-niveau': niveau.code, 'aria-pressed': 'false',
+      title: `${niveau.description} Recliquer pour retirer.`,
       onclick: () => choisir(c.code, notes.get(c.code)?.niveau === niveau.code ? null : niveau.code),
     }, niveau.libelle);
-    const btnNR = bouton(niveauNR);
-    const btnT = bouton(niveauT);
-    const bloc = h('div', { class: 'grille-critere', 'data-critere': c.code },
-      h('div', { class: 'grille-critere-tete' }, nom, h('span', { class: 'grille-critere-valeur' }, choisi, effacer)),
-      h('div', { class: 'grille-ligne', inert: lectureSeule }, curseur.element, btnNR, btnT),
-      description);
-    blocs.set(c.code, { bloc, nom, choisi, effacer, description, curseur, btnNR, btnT });
+    const btnNR = hors(niveauNR);
+    const btnT = hors(niveauT);
+    const effacer = h('button', {
+      type: 'button', class: 'grille-hors grille-effacer', 'aria-label': `Effacer la note : ${nomCritere(c)}`,
+      onclick: () => { choisir(c.code, null); echelle.element.focus(); },
+    }, 'Effacer');
+    const bloc = h('div', { class: 'grille-critere hz-scale', 'data-critere': c.code },
+      h('div', { class: 'hz-scale-head' }, nom, mot),
+      h('div', { class: 'grille-ligne', inert: lectureSeule }, echelle.element),
+      lectureSeule ? null : h('div', { class: 'grille-horsligne' }, btnNR, btnT, effacer));
+    blocs.set(c.code, { bloc, nom, mot, echelle, effacer, btnNR, btnT });
     liste.append(bloc);
   }
 
@@ -125,33 +133,53 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
     const note = notes.get(code);
     const niveau = niveauParCode(grille, note?.niveau);
     const hors = HORS_CURSEUR.includes(note?.niveau);
-    b.curseur.definir(hors ? null : note?.niveau ?? null, hors);
-    b.choisi.textContent = niveau?.libelle ?? 'non noté';
-    b.choisi.title = niveau?.description ?? '';
-    b.choisi.classList.toggle('vide', !niveau);
-    b.effacer.hidden = !niveau || lectureSeule;
+    b.echelle.definir(hors ? null : note?.niveau ?? null, hors);
+    ecrireMot(b, niveau, false);
+    b.effacer.hidden = !niveau;
     b.btnNR.setAttribute('aria-pressed', String(note?.niveau === NON_RENDU));
     b.btnT.setAttribute('aria-pressed', String(note?.niveau === TRICHE));
     b.bloc.classList.toggle('est-note', Boolean(niveau));
     b.bloc.dataset.niveau = note?.niveau ?? '';
-    b.nom.title = note ? `Noté par ${note.profNom}, le ${dateCourte(note.majLe)}` : 'Non noté';
+    b.nom.title = note ? `Noté par ${note.profNom}, le ${dateCourte(note.majLe)}` : '';
   }
 
-  /** Pendant le déplacement : niveau en toutes lettres et sa description. */
-  function apercu(code, niveau) {
+  function ecrireMot({ mot }, niveau, vise) {
+    mot.textContent = niveau?.libelle ?? 'À noter';
+    mot.className = `hz-scale-word${vise ? ' is-preview' : ''}${niveau ? '' : ' is-empty'}${!vise && niveau && HORS_CURSEUR.includes(niveau.code) ? ` est-${niveau.code}` : ''}`;
+  }
+
+  /** Niveau visé : son nom à la place du choisi, et sa description à côté du panneau. */
+  function apercu(code, niveau, geste) {
     const b = blocs.get(code);
     if (niveau) {
-      b.choisi.textContent = niveau.libelle;
-      b.choisi.classList.remove('vide');
-      b.description.textContent = niveau.description;
-      b.description.hidden = false;
-      b.bloc.classList.add('apercu');
+      ecrireMot(b, niveau, !geste && notes.get(code)?.niveau !== niveau.code);
+      montrerBulle(b.echelle.element, niveau.description, geste);
     } else {
-      b.description.hidden = true;
-      b.bloc.classList.remove('apercu');
+      cacherBulle();
       majCritere(code);
     }
   }
+
+  let minuterieBulle = null;
+  function montrerBulle(element, texte, vite) {
+    bulle.textContent = texte;
+    clearTimeout(minuterieBulle);
+    const placer = () => {
+      const r = element.getBoundingClientRect();
+      const bord = zone.parentElement.getBoundingClientRect().left;
+      const aCote = bord > 320;
+      bulle.style.right = `${window.innerWidth - (aCote ? bord - 12 : r.right)}px`;
+      bulle.style.top = `${aCote ? r.top + r.height / 2 : r.bottom + 4}px`;
+      bulle.classList.toggle('a-cote', aCote);
+      bulle.hidden = false;
+    };
+    if (vite || !bulle.hidden) placer(); else minuterieBulle = setTimeout(placer, DELAI_BULLE);
+  }
+  function cacherBulle() {
+    clearTimeout(minuterieBulle);
+    bulle.hidden = true;
+  }
+  liste.addEventListener('focusout', cacherBulle);
 
   function choisir(code, niveau) {
     const avant = notes.get(code);
@@ -169,22 +197,40 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
     if (avant?.niveau === niveau) { majCritere(code); return; }
     notes.set(code, { niveau, profNom: 'moi', majLe: new Date().toISOString() });
     majCritere(code);
-    enregistrer(async () => { appliquer([await noter(eleve.id, exercice.id, code, niveau)]); }, restaurer);
+    enregistrer(async () => { confirmer([await noter(eleve.id, exercice.id, code, niveau)]); }, restaurer);
   }
 
+  /** « Annuler » rend à chaque critère sa note d'avant, sauf s'il a été renoté entre-temps. */
   function toutNonRendu() {
-    const autres = actifs.filter((c) => notes.get(c.code)?.niveau && notes.get(c.code).niveau !== NON_RENDU);
-    if (autres.length && !window.confirm(`Remplacer ${autres.length === 1 ? 'la note existante' : `les ${autres.length} notes existantes`} par « Non Rendu » ?`)) return;
     const avant = new Map(notes);
-    for (const c of actifs) notes.set(c.code, { niveau: NON_RENDU, profNom: 'moi', majLe: new Date().toISOString() });
-    actifs.forEach((c) => majCritere(c.code));
-    enregistrer(
-      async () => { appliquer(await noterPlusieurs(eleve.id, exercice.id, actifs.map((c) => c.code), NON_RENDU)); },
-      () => { notes.clear(); for (const [k, v] of avant) notes.set(k, v); actifs.forEach((c) => majCritere(c.code)); },
-    );
+    const changes = actifs.map((c) => c.code).filter((code) => avant.get(code)?.niveau !== NON_RENDU);
+    if (!changes.length) { avis.annoncer(`Tout est déjà en ${niveauNR.libelle}`); return; }
+    const restaurer = () => changes.forEach((code) => {
+      if (notes.get(code)?.niveau !== NON_RENDU) return;
+      if (avant.has(code)) notes.set(code, avant.get(code)); else notes.delete(code);
+      majCritere(code);
+    });
+    for (const code of changes) {
+      notes.set(code, { niveau: NON_RENDU, profNom: 'moi', majLe: new Date().toISOString() });
+      majCritere(code);
+    }
+    enregistrer(async () => { confirmer(await noterPlusieurs(eleve.id, exercice.id, changes, NON_RENDU)); }, () => { avis.fermer(); restaurer(); });
+    avis.annoncer(`Tout est en ${niveauNR.libelle}`, {
+      faire() {
+        const aRendre = changes.filter((code) => notes.get(code)?.niveau === NON_RENDU);
+        restaurer();
+        enregistrer(async () => {
+          for (const code of aRendre) {
+            const note = avant.get(code);
+            if (note) confirmer([await noter(eleve.id, exercice.id, code, note.niveau)]);
+            else await effacerNote(eleve.id, exercice.id, code);
+          }
+        }, charger);
+      },
+    });
   }
 
-  /** Lignes renvoyées par la base → état local (nom du dernier correcteur, date). */
+  /** Lignes lues en base → état local. */
   function appliquer(lignes) {
     for (const l of lignes) {
       if (l.critere === COMMENTAIRE) continue;
@@ -193,7 +239,17 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
     }
   }
 
+  /** Note enregistrée : nom du correcteur et date, sauf si le critère a changé depuis. */
+  const confirmer = (lignes) => appliquer(lignes.filter((l) => notes.get(l.critere)?.niveau === l.niveau));
+
   // --- Commentaire ------------------------------------------------------------
+  function majCommentaire() {
+    champ.hidden = !commentaireOuvert && !commentaire.value.trim();
+    btnCommenter.hidden = lectureSeule || !champ.hidden;
+    commentaire.style.height = 'auto'; // à la hauteur du texte
+    if (!champ.hidden) commentaire.style.height = `${commentaire.scrollHeight}px`;
+  }
+
   function enregistrerCommentaireMaintenant() {
     clearTimeout(minuterie);
     minuterie = null;
@@ -206,10 +262,15 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
   }
   commentaire.addEventListener('input', () => {
     clearTimeout(minuterie);
-    afficherEtat('Modifié…');
+    afficherEtat('');
+    majCommentaire();
     minuterie = setTimeout(enregistrerCommentaireMaintenant, DELAI_COMMENTAIRE);
   });
-  commentaire.addEventListener('blur', enregistrerCommentaireMaintenant);
+  commentaire.addEventListener('blur', () => {
+    enregistrerCommentaireMaintenant();
+    commentaireOuvert = false;
+    majCommentaire();
+  });
   // Fermeture d'onglet avec une écriture en attente : on enregistre et on prévient.
   const avantDepart = (ev) => {
     if (minuterie) enregistrerCommentaireMaintenant();
@@ -219,17 +280,20 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
 
   // --- Chargement -------------------------------------------------------------
   async function charger() {
-    afficherEtat('Chargement…');
     try {
       const lignes = await chargerNotes(exercice.id, eleve.id);
       if (detruit) return;
+      if (enCours) { file.then(charger); return; } // une note vient d'être posée : relire après elle
       notes.clear();
       appliquer(lignes);
       actifs.forEach((c) => majCritere(c.code));
       const com = lignes.find((l) => l.critere === COMMENTAIRE);
-      commentaireEnregistre = com?.commentaire ?? '';
-      if (document.activeElement !== commentaire) commentaire.value = commentaireEnregistre;
-      afficherEtat('');
+      if (document.activeElement !== commentaire) {
+        commentaireEnregistre = com?.commentaire ?? '';
+        commentaire.value = commentaireEnregistre;
+      }
+      majCommentaire();
+      if (!enCours && etat.classList.contains('erreur')) afficherEtat('');
     } catch (err) {
       afficherEtat(`Notes non chargées : ${err.message}`, true);
     }
@@ -241,10 +305,15 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, lectureSeule = fals
   return {
     recharger: charger,
     /** Promesse résolue quand toutes les écritures (notes, commentaire) sont terminées. */
-    attendre: () => enregistrerCommentaireMaintenant(),
+    attendre() {
+      if (liste.contains(document.activeElement)) document.activeElement.blur(); // note en cours de choix au clavier
+      return enregistrerCommentaireMaintenant();
+    },
     detruire() {
       detruit = true;
       clearTimeout(minuterie);
+      clearTimeout(minuterieBulle);
+      avis.fermer();
       window.removeEventListener('beforeunload', avantDepart);
     },
   };

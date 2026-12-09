@@ -4,17 +4,31 @@ import { h, vider } from './dom.js';
 
 // --- Icônes : trait de 1,5 px, grille de 24 --------------------------------------
 const TRACES = {
+  ajuster: ['M8 3H5a2 2 0 0 0-2 2v3', 'M21 8V5a2 2 0 0 0-2-2h-3', 'M3 16v3a2 2 0 0 0 2 2h3', 'M16 21h3a2 2 0 0 0 2-2v-3'],
   alerte: ['M12 4l9 16H3z', 'M12 10v4', 'M12 17h.01'],
   annuler: ['M9 14L4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11'],
   bas: ['M6 9l6 6 6-6'],
+  cadenas: ['M6 11h12v9H6z', 'M8 11V8a4 4 0 0 1 8 0v3'],
+  calques: ['M12 3l9 4.5-9 4.5-9-4.5z', 'M3 12l9 4.5 9-4.5', 'M3 16.5l9 4.5 9-4.5'],
   coche: ['M5 12.5l4.5 4.5L19 7.5'],
+  corbeille: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12', 'M9 7V4h6v3'],
+  deplacer: ['M18 11V6a2 2 0 0 0-4 0', 'M14 10V4a2 2 0 0 0-4 0v2', 'M10 10.5V6a2 2 0 0 0-4 0v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
   droite: ['M9 6l6 6-6 6'],
   fermer: ['M6 6l12 12', 'M18 6L6 18'],
+  fleche: ['M7 7h10v10', 'M7 17L17 7'],
   gauche: ['M15 6l-6 6 6 6'],
+  gomme: ['M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21', 'M5.082 11.09l8.828 8.828'],
+  oeil: ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+  oeilBarre: ['M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49', 'M14.084 14.158a3 3 0 0 1-4.242-4.242', 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143', 'M2 2l20 20'],
+  panneau: ['M4 5h16v14H4z', 'M15 5v14'],
   personnes: ['M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6', 'M16 4.5a3.5 3.5 0 0 1 0 6.5', 'M18 14.5c1.8.8 3 2.8 3 5.5'],
+  pinceau: ['M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z', 'M15 5l4 4'],
+  plus: ['M12 5v14', 'M5 12h14'],
   recherche: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M20 20l-4-4'],
+  rectangle: ['M4 6h16v12H4z'],
   revue: ['M4 5h16v11H9l-5 4z', 'M8.5 10.5l2 2 4-4'],
   options: ['M4.1 12a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0', 'M11.1 12a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0', 'M18.1 12a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0'],
+  texte: ['M12 5v14', 'M5 8V5h14v3', 'M9.5 19h5'],
 };
 
 export function svg(attributs, traces) {
@@ -33,9 +47,9 @@ export const icone = (nom, taille = 18) => svg({
   'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
 }, TRACES[nom]);
 
-export const boutonIcone = (nom, libelle, surClic) => h('button', {
+export const boutonIcone = (nom, libelle, surClic, taille = 18) => h('button', {
   type: 'button', class: 'hz-iconbtn', 'aria-label': libelle, title: libelle, onclick: surClic,
-}, icone(nom));
+}, icone(nom, taille));
 
 // --- Goutte : pleine au repos, de verre le temps d'un geste ------------------------
 const ELAN = 'cubic-bezier(.3, .7, .4, 1)';
@@ -57,22 +71,27 @@ function animerGoutte(goutte, etapes, duree) {
 }
 
 /**
- * Segmented : un choix parmi deux à quatre.
- * @param options [{ id, libelle }]
- * @returns {{ element: HTMLElement, definir: (id) => void }}
+ * Segmented : un choix parmi deux à quatre (ou aucun : null).
+ * @param options [{ id, libelle, titre }]
+ * @returns {{ element: HTMLElement, definir: (id) => void, permettre: (id, oui: boolean) => void }}
  */
 export function segmente({ libelle, options, valeur, desactive = false, petit = false, surChoix }) {
   let choisi = valeur;
   let place = null; // { x, l } : où est la goutte
   const goutte = h('span', { class: 'hz-seg-drop', 'aria-hidden': 'true' });
   const boutons = options.map((o) => h('button', {
-    type: 'button', 'data-choix': o.id, disabled: desactive, onclick: () => surChoix(o.id),
+    type: 'button', 'data-choix': o.id, disabled: desactive, title: o.titre, onclick: () => surChoix(o.id),
   }, o.libelle));
   const element = h('div', { class: `hz-seg${petit ? ' hz-seg-sm' : ''}`, role: 'group', 'aria-label': libelle }, goutte, boutons);
 
   function placer(anime) {
     const b = boutons.find((x) => x.dataset.choix === choisi);
-    if (!b?.offsetWidth) return; // pas encore affiché : ResizeObserver y reviendra
+    if (!b) { // aucun choix : pas de goutte
+      place = null;
+      goutte.classList.remove('is-ready');
+      return;
+    }
+    if (!b.offsetWidth) return; // pas encore affiché : ResizeObserver y reviendra
     const de = place;
     const a = { x: b.offsetLeft, l: b.offsetWidth };
     place = a;
@@ -96,7 +115,8 @@ export function segmente({ libelle, options, valeur, desactive = false, petit = 
   }
   definir(valeur, false);
   new ResizeObserver(() => placer(false)).observe(element); // affichage, police chargée
-  return { element, definir };
+  const permettre = (id, oui) => { boutons.find((b) => b.dataset.choix === id).disabled = !oui; };
+  return { element, definir, permettre };
 }
 
 /**
@@ -125,6 +145,46 @@ export function interrupteur({ libelle, allume = false, desactive = false, surCh
   }
   definir(allume);
   return { element: h('label', { class: 'hz-switch-row' }, bouton, h('span', null, libelle)), definir };
+}
+
+/**
+ * Slider : une valeur en %, réglée en voyant l'effet.
+ * @param surApercu (valeur) pendant le geste ; surChoix (valeur) une fois relâché
+ * @returns {{ element: HTMLElement, definir: (valeur: number, possible: boolean) => void }}
+ */
+export function reglage({ libelle, surApercu, surChoix }) {
+  const lue = h('span', { class: 'hz-slider-value' });
+  const champ = h('input', { type: 'range', class: 'hz-range', min: 0, max: 100, step: 1, 'aria-label': libelle });
+  const goutte = h('span', { class: 'hz-range-drop', 'aria-hidden': 'true' });
+  const piste = h('div', { class: 'hz-range-wrap' }, champ, goutte);
+  let tenu = false;
+  function montrer() {
+    lue.textContent = champ.disabled ? '—' : `${champ.value} %`;
+    piste.style.setProperty('--p', champ.value / 100);
+    champ.style.setProperty('--pct', `${champ.value}%`);
+  }
+  champ.addEventListener('input', () => { montrer(); surApercu(Number(champ.value)); });
+  champ.addEventListener('change', () => surChoix(Number(champ.value)));
+  const tenir = (oui) => {
+    if (tenu === oui) return;
+    tenu = oui;
+    piste.classList.toggle('is-dragging', oui);
+    goutte.classList.toggle('is-liquid', oui);
+    if (oui) return;
+    const etape = (echelle, offset, verre = false) => ({ transform: `translate(-50%, -50%) scale(${echelle})`, offset, verre });
+    animerGoutte(goutte, [etape('1.6, 1.5', 0, true), etape('0.9, 1.08', 0.45), etape('1.05, 0.97', 0.72), etape('1', 1)], 460);
+  };
+  champ.addEventListener('pointerdown', () => { if (!champ.disabled) tenir(true); });
+  for (const fin of ['pointerup', 'pointercancel', 'change', 'blur']) champ.addEventListener(fin, () => tenir(false));
+  return {
+    element: h('div', { class: 'hz-slider' }, h('div', { class: 'hz-slider-head' }, h('span', { class: 'hz-slider-label' }, libelle), lue), piste),
+    definir(valeur, possible) {
+      if (tenu) return; // ne pas contrarier un geste en cours
+      champ.disabled = !possible;
+      champ.value = valeur;
+      montrer();
+    },
+  };
 }
 
 /** Interrupteur « Sombre » de l'outil (js/theme.js). */

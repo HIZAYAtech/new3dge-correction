@@ -18,6 +18,19 @@ export function criteresActifs(grille, exercice) {
   return grille.criteres.filter((c) => actifs.has(c.code));
 }
 
+// Noms affichés dans la grille de l'écran Élève. La base garde les intitulés du Sheet, en capitales.
+const NOMS_CRITERES = {
+  'rigueur-brief': 'Rigueur, respect de brief et efficacité de production',
+  'rigueur-fichier': 'Rigueur et gestion de fichier / scène',
+  observation: 'Observation / sens artistique / logique',
+  modeling: 'Modeling / sculpt',
+  lookdev: 'Lookdev / surfacing',
+  'rig-animation': 'Rig / animation',
+  lighting: 'Lighting / rendering',
+  compositing: 'Compositing / color grading',
+};
+export const nomCritere = (critere) => NOMS_CRITERES[critere.code] ?? critere.libelle;
+
 export const niveauParCode = (grille, code) => grille.niveaux.find((n) => n.code === code) ?? null;
 
 /** Convention : un élève de test a le nom « TEST » (exclu de l'export). */

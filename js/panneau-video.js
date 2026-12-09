@@ -35,7 +35,7 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   // --- Construction ---------------------------------------------------------
   // Un bouton cliqué à la souris ne prend pas le focus : Espace et les flèches restent à la vidéo.
   const bouton = (props, ...enfants) => h('button', {
-    type: 'button', class: 'secondaire', onmousedown: (ev) => ev.preventDefault(), ...props,
+    type: 'button', class: 'hz-btn hz-btn-sm', onmousedown: (ev) => ev.preventDefault(), ...props,
   }, ...enfants);
 
   const avance = h('div', { class: 'vv-avance' });
@@ -46,7 +46,7 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   const btnLecture = bouton({ title: 'Lecture / pause (Espace)', 'aria-label': 'Lecture', onclick: () => lecteur.basculer() }, '▶');
   const btnsVitesse = VITESSES.map((v) => bouton({ 'data-vitesse': v, title: `Vitesse × ${v}`, onclick: () => { lecteur.vitesse = v; } }, String(v)));
   const btnBoucle = bouton({ title: 'Lire en boucle (L)', 'aria-pressed': 'false', onclick: () => basculerBoucle() }, 'Boucle');
-  const btnCommenter = bouton({ class: 'vv-commenter', title: 'Commenter cette image (C)', onclick: () => rediger() }, 'Commenter (C)');
+  const btnCommenter = bouton({ class: 'hz-btn hz-btn-sm vv-commenter', title: 'Commenter cette image (C)', onclick: () => rediger() }, 'Commenter (C)');
   const compteur = h('span', { class: 'vv-compteur' }, '—');
   const commandes = h('div', { class: 'vv-commandes' },
     h('div', { class: 'vi-groupe' },
@@ -59,15 +59,15 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
     btnCommenter);
 
   const etiquetteSaisie = h('label', { class: 'vv-saisie-titre', for: 'vv-texte' });
-  const texte = h('textarea', { id: 'vv-texte', class: 'grille-commentaire', rows: '2', maxlength: TEXTE_MAX });
-  const btnEnregistrer = bouton({ class: '', onclick: () => enregistrer() }, 'Enregistrer');
+  const texte = h('textarea', { id: 'vv-texte', class: 'hz-input', rows: '2', maxlength: TEXTE_MAX });
+  const btnEnregistrer = bouton({ class: 'hz-btn hz-btn-sm hz-btn-primary', onclick: () => enregistrer() }, 'Enregistrer');
   const formulaire = h('div', { class: 'vv-saisie', hidden: true },
-    etiquetteSaisie, texte,
+    etiquetteSaisie, h('div', { class: 'hz-input-wrap is-multiline' }, texte),
     h('div', { class: 'vv-saisie-actions' },
       btnEnregistrer,
-      bouton({ onclick: () => annulerSaisie() }, 'Annuler'),
+      bouton({ class: 'hz-btn hz-btn-plain hz-btn-sm', onclick: () => annulerSaisie() }, 'Annuler'),
       h('span', { class: 'discret' }, 'Entrée enregistre · Maj+Entrée : à la ligne · Échap annule')));
-  const etatEnregistrement = h('span', { class: 'vi-enregistrement', 'aria-live': 'polite' });
+  const etatEnregistrement = h('span', { class: 'vi-enregistrement vv-etat', 'aria-live': 'polite' });
   const titreListe = h('h3', null, 'Commentaires');
   const filtre = creerFiltreAuteurs({
     prof,
@@ -155,8 +155,8 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
         h('span', { class: 'discret' }, `${c.profNom} · ${dateCourte(c.creeLe)}${c.modifie ? ' · modifié' : ''}`),
         h('span', { class: 'vv-texte' }, c.texte)),
       c.profId === prof.id ? h('div', { class: 'vv-actions' },
-        bouton({ title: 'Modifier ce commentaire', onclick: () => rediger(c) }, 'Modifier'),
-        bouton({ title: 'Supprimer ce commentaire', onclick: () => supprimer(c) }, 'Supprimer')) : null)));
+        bouton({ class: 'hz-btn hz-btn-plain hz-btn-sm', title: 'Modifier ce commentaire', onclick: () => rediger(c) }, 'Modifier'),
+        bouton({ class: 'hz-btn hz-btn-plain hz-btn-sm', title: 'Supprimer ce commentaire', onclick: () => supprimer(c) }, 'Supprimer')) : null)));
     const parImage = new Map();
     for (const c of visibles) parImage.set(c.image, [...(parImage.get(c.image) ?? []), c]);
     vider(marques, [...parImage].map(([k, l]) => bouton({
@@ -287,7 +287,7 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   const rendreFocus = (ev) => {
     if (ev.type === 'click' && ev.detail === 0) return; // clic déclenché au clavier
     setTimeout(() => {
-      if (etat.detruit || document.querySelector('dialog[open]')) return;
+      if (etat.detruit || document.querySelector('dialog[open], .hz-menu-pop')) return;
       if (ev.type === 'click' && saisieEnCours(ev)) return;
       scene.focus({ preventScroll: true });
     });

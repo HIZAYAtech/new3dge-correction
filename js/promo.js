@@ -8,7 +8,8 @@ import { h, vider, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
 import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, majCriteresActifs, majDossiers, libelleDepartements } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, sansCompteTest } from './grille.js';
-import { estSuperviseur, groupesExercices } from './droits.js';
+import { estSuperviseur } from './droits.js';
+import { optionsExercices } from './vues.js';
 import { copier } from './presse-papiers.js';
 import { boutonIcone, caseACocher, etat, interrupteur, menu, messages, pastille, recherche, tableau } from './charte.js';
 
@@ -66,13 +67,7 @@ async function demarrer(prof) {
     $('nom-exercice').textContent = exercice.nom;
     $('choix-exercice').replaceWith(menu({
       libelle: 'Changer d’exercice', classe: 'hz-btn hz-btn-sm',
-      options: groupesExercices(exercices, prof).flatMap((g) => [
-        ...(g.titre ? [{ titre: g.titre }] : []),
-        ...g.exercices.map((x) => ({
-          id: x.id, choisi: x.id === exercice.id,
-          libelle: x.departements.length === 1 ? `${x.nom} (${libelleDepartements(x)})` : x.nom,
-        })),
-      ]),
+      options: optionsExercices(exercices, prof, exercice, (x) => (x.departements.length === 1 ? `${x.nom} (${libelleDepartements(x)})` : x.nom)),
       // Le Drive est en cache : recharger la page est instantané et repart d'un état propre.
       surChoix: (id) => { if (id !== exercice.id) { choisirExercice(id); window.location.reload(); } },
     }).element);
