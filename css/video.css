@@ -70,12 +70,15 @@
 .hz-compare-handle { z-index: 2; left: var(--volet); cursor: ew-resize; }
 .hz-compare-handle::before { content: ""; position: absolute; inset: 0 -15px; } /* plus facile à saisir */
 .cmp-scene:hover .hz-compare-knob { transform: translate(-50%, -50%) scale(1.1); }
-.cmp-etiquette { position: absolute; top: var(--space-3); max-width: calc(50% - 2 * var(--space-3)); z-index: 3; }
-.cmp-etiquette-avant { left: var(--space-3); }
-.cmp-etiquette-apres { right: var(--space-3); }
-.cmp-etiquette .hz-menu { max-width: 100%; }
-.cmp-etiquette .hz-menu > .hz-btn { height: auto; min-height: 28px; padding-block: 5px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; border-radius: var(--radius-float); }
-.cmp-etiquette .hz-menu > .hz-btn:hover { background: var(--surface-float-hover); }
+/* Fichiers comparés, dans la barre : Avant ⇆ Après. Sur une ligne s'ils tiennent (mesuré dans js/comparaison.js),
+   sinon sur une seconde ligne, sous le mode et la fermeture. */
+.cmp-fichiers { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+.cmp-etiquette { flex: none; }
+.cmp-etiquette .hz-menu > .hz-btn { height: auto; min-height: 32px; padding-block: 5px; font-weight: 400; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.en-comparaison .fichier-ouvert.cmp-deux-lignes { flex-wrap: wrap; row-gap: var(--space-2); }
+.cmp-deux-lignes .cmp-fichiers { order: 1; flex: 1 1 100%; min-width: 0; }
+.cmp-deux-lignes .cmp-etiquette { flex: 0 1 auto; min-width: 0; }
+.cmp-deux-lignes .cmp-etiquette .hz-menu, .cmp-deux-lignes .cmp-etiquette .hz-menu > .hz-btn { max-width: 100%; }
 .cmp-etiquette .hz-menu-chev { flex: none; }
 
 @media (max-width: 1000px) {

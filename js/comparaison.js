@@ -19,7 +19,7 @@ const PAS_VOLET = 0.05; // flèches, poignée sélectionnée au clavier
 const lireMode = () => { try { return localStorage.getItem(CLE_MODE) === VOLET ? VOLET : COTE; } catch { return COTE; } };
 
 /**
- * @param tete      élément au-dessus de l'image : mode, inversion, fermeture
+ * @param tete      élément au-dessus de l'image : mode, fichiers, inversion, fermeture
  * @param groupes   [{ chemin, fichiers }] : les fichiers comparables, par dossier
  * @param changer   (role 'avant' | 'apres', id) => void : rouvre avec un autre fichier
  * @param inverser  () => void : rouvre dans l'autre sens
@@ -42,18 +42,28 @@ export function ouvrirComparaison(zone, {
   const fermer = boutonIcone('fermer', 'Quitter la comparaison', quitter);
   fermer.id = 'btn-fermer';
   fermer.title += ' (Échap)';
-  vider(tete, modes.element, boutonIcone('inverser', 'Inverser avant et après', inverser), note, fermer);
-
   const cadre = (role, contenu) => h('div', { class: `cmp-cadre cmp-${role}` }, contenu);
   const etiquette = (role, mot, f) => {
     const choix = menu({
-      libelle: `${mot} · ${sansPrefixe(f.name, eleve)}`, classe: 'hz-btn hz-btn-sm hz-glass is-capsule', aGauche: role === 'avant',
+      libelle: `${mot} · ${sansPrefixe(f.name, eleve)}`, classe: 'hz-btn hz-btn-sm', aGauche: true,
       surChoix: (id) => { if (id !== f.id) changer(role, id); },
       options: groupes.flatMap((g) => [{ titre: g.chemin || 'Racine du dossier' }, ...g.fichiers.map((x) => ({ id: x.id, libelle: sansPrefixe(x.name, eleve), choisi: x.id === f.id }))]),
     });
-    choix.element.firstChild.dataset.theme = 'dark'; // le bouton flotte sur l'image ; le menu garde le thème de la page
     return h('div', { class: `cmp-etiquette cmp-etiquette-${role}`, title: `${f.chemin ? `${f.chemin}/` : ''}${f.name}` }, choix.element);
   };
+  // Dans la barre, au-dessus de l'image : rien ne la cache. Avant ⇆ Après.
+  vider(tete, modes.element,
+    h('div', { class: 'cmp-fichiers' }, etiquette('avant', 'Avant', avant), boutonIcone('inverser', 'Inverser avant et après', inverser), etiquette('apres', 'Après', apres)),
+    note, fermer);
+  // Sur une ligne si tout y tient ; sinon les fichiers passent dessous, la fermeture reste en haut à droite.
+  const ranger = () => {
+    tete.classList.remove('cmp-deux-lignes');
+    if (tete.scrollWidth > tete.clientWidth + 1) tete.classList.add('cmp-deux-lignes');
+  };
+  const surveillance = new ResizeObserver(ranger);
+  surveillance.observe(tete);
+  document.fonts?.ready.then(() => { if (!detruit) ranger(); });
+
   const poignee = h('div', {
     class: 'hz-compare-handle', role: 'slider', tabindex: '0', 'aria-label': 'Position du volet', 'aria-valuemin': '0', 'aria-valuemax': '100',
   }, h('span', { class: 'hz-compare-knob' }, icone('gauche', 14), icone('droite', 14)));
@@ -147,7 +157,7 @@ export function ouvrirComparaison(zone, {
 
   if (video) panneau = creerPanneauVideo({ scene, lecteur: double, prof, eleve, exercice, fichier: apres, zone: zoneCommentaires, avis, montrerPanneau });
   vider(zone, h('div', { class: 'vv cmp', 'aria-live': 'off' },
-    h('div', { class: 'cmp-ecran' }, scene, etiquette('avant', 'Avant', avant), etiquette('apres', 'Après', apres)),
+    h('div', { class: 'cmp-ecran' }, scene),
     panneau?.bas));
 
   // --- Clavier ------------------------------------------------------------------
@@ -172,6 +182,8 @@ export function ouvrirComparaison(zone, {
     detruire() {
       if (detruit) return;
       detruit = true;
+      surveillance.disconnect();
+      tete.classList.remove('cmp-deux-lignes');
       document.removeEventListener('keydown', surTouche);
       panneau?.detruire();
       double?.detruire();
