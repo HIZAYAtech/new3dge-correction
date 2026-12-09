@@ -6,7 +6,7 @@
 /* Fiche d'un prof */
 .fiche-form { display: flex; flex-direction: column; gap: var(--space-6); }
 .fiche-identite { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.fiche-actions { position: sticky; bottom: 0; z-index: 1; padding: var(--space-3) 0; background: var(--surface); border-top: 1px solid var(--rule); } /* toujours à portée */
+.fiche-actions { position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * var(--space-6)); padding: var(--space-3) var(--space-6); background: var(--surface-float); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); } /* toujours à portée ; ce qui défile passe dessous, flouté */
 .fiche .hz-seg { align-self: flex-start; }
 .fiche .hz-seg:has(:disabled) { opacity: .4; }
 .fiche .hz-seg button:disabled { cursor: default; }

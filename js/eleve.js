@@ -7,7 +7,7 @@ import { completer, sansSaut } from './liste-fichiers.js';
 import { toutesLes } from './periodique.js';
 import { fabriqueVignettes } from './vignettes.js';
 import { vueExercice, statut, planche, tousLesFichiers, sansPrefixe } from './livraison.js';
-import { h, vider, raccourcisInactifs, messageChargement } from './dom.js';
+import { h, vider, nomFichier, raccourcisInactifs, messageChargement } from './dom.js';
 import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { ouvrirComparaison } from './comparaison.js';
@@ -30,9 +30,6 @@ const LECTURE_RECENTE = 20 * 1000; // à l'ouverture, pas de relecture si le Dri
 // Affichages du fichier ouvert, au-dessus de l'image.
 const SORTES = { image: estImage, sequence: estVideo };
 const sorteDe = (f) => Object.keys(SORTES).find((s) => SORTES[s](f.name)) ?? null;
-
-/** Nom de fichier qui passe à la ligne après un « _ » ou avant son extension, plutôt qu'au milieu d'un mot. */
-const nomCoupable = (nom) => nom.split(/(?<=[_\- ])|(?=\.\w+$)/).flatMap((bout) => [h('wbr'), bout]);
 
 const $ = (id) => document.getElementById(id);
 
@@ -187,7 +184,7 @@ async function demarrer(prof) {
       onclick: () => selectionner(f.id),
     },
     h('span', { class: 'vignette-image' }, imageCarte(f, taille), estVideo(f.name) ? h('span', { class: 'vignette-video hz-glass', 'data-theme': 'dark' }, icone('lecture', 16)) : null, nouveau ? h('span', { class: 'vignette-nouveau' }, 'Nouveau') : null),
-    h('span', { class: 'vignette-legende' }, nomCoupable(sansPrefixe(f.name, eleve))),
+    h('span', { class: 'vignette-legende' }, nomFichier(sansPrefixe(f.name, eleve))),
     f.aTrier ? h('span', { class: 'a-trier', title: A_TRIER }, 'À trier') : null);
   }
 
@@ -201,7 +198,7 @@ async function demarrer(prof) {
     carte.dataset.nom = cheminCarte(f);
     if (carte.dataset.etat === etatFichier(f)) return;
     carte.dataset.etat = etatFichier(f);
-    vider(carte.querySelector('.vignette-legende'), nomCoupable(sansPrefixe(f.name, eleve)));
+    vider(carte.querySelector('.vignette-legende'), nomFichier(sansPrefixe(f.name, eleve)));
     carte.querySelector('.vignette-image').firstChild.replaceWith(imageCarte(f, Number(carte.dataset.taille)));
     if (visionneuse?.idFichier !== f.id && !visionneuse?.comparaison) oublierImage(f.id);
   }
@@ -357,12 +354,14 @@ async function demarrer(prof) {
     $('visionneuse').hidden = !mode;
     rangement?.arreter();
     rangement = null;
-    vider($('visionneuse'));
-    return $('visionneuse');
+    // Le titre (nom du fichier…) sur une ligne au-dessus, jamais sur l'image ; le reste dans le corps.
+    const corps = h('div', { class: 'visionneuse-corps' });
+    vider($('visionneuse'), h('div', { class: 'vi-titre', id: 'titre-visionneuse' }), corps);
+    return corps;
   }
 
   let rangement = null; // capsule posée sur l'image : se range quand la place manque
-  /** Sur le fichier ouvert : son nom au coin, et une capsule « Ouvrir dans Drive », fermer. */
+  /** Sur le fichier ouvert : son nom en titre, au-dessus ; sur l'image, une capsule « Ouvrir dans Drive », fermer. */
   function poserSurImage(zone, f) {
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
     const drive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-sm' }, 'Ouvrir dans Drive');
@@ -371,8 +370,9 @@ async function demarrer(prof) {
     const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
     fermer.id = 'btn-fermer';
     const dossier = f.chemin || 'Racine du dossier';
-    const gauche = h('div', { class: 'sur-gauche' }, h('h2', { class: 'nom-fichier', title: `${dossier}\n${f.name}` }, nomCoupable(sansPrefixe(f.name, eleve))));
-    const enregistrement = zone.querySelector('.vi-enregistrement'); // « Enregistré » : sous le nom
+    vider($('titre-visionneuse'), h('h2', { class: 'nom-fichier', title: `${dossier}\n${f.name}` }, nomFichier(sansPrefixe(f.name, eleve))));
+    const gauche = h('div', { class: 'sur-gauche' });
+    const enregistrement = zone.querySelector('.vi-enregistrement'); // « Enregistré » : au coin, face à la capsule
     if (enregistrement) gauche.append(enregistrement);
     const capsule = h('div', { class: 'sur-actions hz-glass is-capsule', 'data-theme': 'dark' }, drive, plus.element, fermer);
     const bandeau = h('div', { class: 'sur-image', id: 'fichier-ouvert' }, gauche, capsule);
@@ -407,6 +407,7 @@ async function demarrer(prof) {
     const zone = preparerVisionneuse('tableau');
     affichages.definir('tableau');
     visionneuse = ouvrirTableau(zone, {
+      titre: $('titre-visionneuse'),
       groupes: () => (arbre ? planche(arbre).groupes : null),
       etatDe: etatFichier,
       classe: classeDansRendu,
@@ -475,7 +476,7 @@ async function demarrer(prof) {
     derniere = comparee;
     surligner([avant.id, apres.id]);
     visionneuse = ouvrirComparaison(zone, {
-      prof, eleve, exercice, avant, apres, ...pourCommenter,
+      prof, eleve, exercice, avant, apres, ...pourCommenter, titre: $('titre-visionneuse'),
       groupes: planche(arbre).groupes.map((g) => ({ ...g, fichiers: g.fichiers.filter(sorteDe) })).filter((g) => g.fichiers.length),
       changer(role, id) {
         if (id === (role === 'avant' ? apres : avant).id) { comparer(apres, avant); return; }
@@ -597,7 +598,7 @@ function installerNoms(travail) {
   const cacher = () => { bulle.hidden = true; };
   const montrer = (carte) => {
     if (!carte || !mediasACote(travail)) { cacher(); return; }
-    vider(bulle, nomCoupable(carte.querySelector('.vignette-legende').textContent), carte.querySelector('.a-trier') && h('span', null, carte.querySelector('.a-trier').title));
+    vider(bulle, nomFichier(carte.querySelector('.vignette-legende').textContent), carte.querySelector('.a-trier') && h('span', null, carte.querySelector('.a-trier').title));
     bulle.hidden = false;
     const r = carte.querySelector('.vignette-image').getBoundingClientRect();
     const c = colonne.getBoundingClientRect();

@@ -16,6 +16,19 @@ export function h(balise, props, ...enfants) {
   return el;
 }
 
+/**
+ * Nom de fichier à l'écran (préfixe de l'élève déjà retiré) : il ne passe à la ligne qu'aux séparateurs
+ * (après « _ », « - » ou une espace, avant un « . »), jamais au milieu d'un mot, et n'est jamais coupé
+ * par « … ». L'extension, plus discrète, est à part.
+ */
+export function nomFichier(nom) {
+  const point = nom.lastIndexOf('.');
+  const base = point > 0 ? nom.slice(0, point) : nom;
+  const extension = point > 0 ? nom.slice(point) : '';
+  const bouts = base.split(/(?<=[_\- ])|(?=\.)/).flatMap((bout, i) => (i ? [h('wbr'), bout] : [bout]));
+  return h('span', { class: 'nom' }, bouts, extension ? [h('wbr'), h('span', { class: 'nom-ext' }, extension)] : null);
+}
+
 export function vider(el, ...enfants) {
   el.replaceChildren(...enfants.flat().filter((e) => e != null && e !== false));
 }

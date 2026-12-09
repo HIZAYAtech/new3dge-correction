@@ -8,6 +8,9 @@
 .vv-message { pointer-events: none; }
 .vv-frise { position: relative; flex: none; padding-top: var(--space-3); }
 .vv-frise .hz-range { width: 100%; }
+/* La progression d'une vidéo est en rouge New3dge (la marque, comme sur YouTube) */
+.vv-frise .hz-range::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--brand) 0 var(--pct), var(--fill-hover) var(--pct) 100%); }
+.vv-frise .hz-range::-moz-range-progress { background: var(--brand); }
 .vv-marques { position: absolute; left: 14px; right: 14px; top: 0; height: 0; } /* 14 : demi-goutte, aux deux bouts de la piste */
 .vv-marque { position: absolute; left: calc(100% * var(--p)); top: var(--space-1); width: 16px; height: 16px; margin-left: -8px; padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; z-index: 1; }
 .vv-marque::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--accent); transition: transform var(--duration-1) var(--ease-out); }
@@ -23,13 +26,14 @@
 .vv-commandes > .hz-menu:last-child { margin-left: auto; }
 .vv-commandes.vv-serre { flex-wrap: wrap; } /* en dernier recours seulement */
 .vv-commandes .hz-scrub-frame { min-width: 13ch; }
+.vv-commandes .hz-btn { height: 32px; } /* même hauteur que les boutons ronds de la barre */
 .vv-reglages { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: auto; }
 .vv-reglages .hz-btn { font-weight: 400; color: var(--ink-2); }
 .vv-reglages .hz-menu-pop { top: auto; bottom: calc(100% + 6px); min-width: 128px; transform-origin: bottom right; }
-.vv-reglages [aria-pressed="true"] { color: var(--on-ink); background: var(--ink); }
+.vv-reglages [aria-pressed="true"] { color: var(--ink); background: var(--pill-on); box-shadow: inset 0 1px 0 -0.5px var(--pill-edge-hi), inset 0 0 0 0.5px var(--pill-edge-lo); }
 
 /* Commentaires : sous la notation, comme les calques */
-.commentaires { flex: none; max-height: clamp(280px, 45%, 520px); display: flex; flex-direction: column; border-top: 1px solid var(--rule); padding: var(--space-3) 0 var(--space-6) var(--space-6); }
+.commentaires { flex: none; max-height: clamp(280px, 45%, 520px); display: flex; flex-direction: column; padding: var(--space-3) 0 var(--space-6) var(--space-6); }
 .commentaires-tete { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); min-height: 32px; padding-right: var(--space-6); margin-bottom: var(--space-2); }
 .commentaires-tete .filtre-auteurs { margin-left: auto; }
 .commentaires-tete .hz-btn { margin-right: calc(-1 * var(--space-3)); font-weight: 400; color: var(--ink-2); }
@@ -71,10 +75,6 @@
 .hz-compare-handle::before { content: ""; position: absolute; inset: 0 -15px; } /* plus facile à saisir */
 .cmp-scene:hover .hz-compare-knob { transform: translate(-50%, -50%) scale(1.1); }
 /* Noms des fichiers comparés, en mono, aux coins du bas : avant à gauche, après à droite (comme Compare) */
-.cmp-tag { position: absolute; z-index: 3; bottom: var(--space-3); max-width: calc(50% - 2 * var(--space-3)); width: max-content; }
-.cmp-tag.is-left { left: var(--space-3); }
-.cmp-tag.is-right { right: var(--space-3); text-align: right; }
-.cmp-actions .hz-seg-souple { margin-right: var(--space-1); }
 /* Écarts entre les deux vidéos : à côté du timecode, sur une ligne */
 .cmp-statut { flex: none; display: inline-flex; align-items: center; gap: var(--space-3); margin-right: var(--space-3); }
 .cmp-statut:empty { display: none; }

@@ -34,7 +34,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
   const grille = exercice.grille;
 
   if (!estConcerne(exercice, eleve)) {
-    vider(zone, h('div', { class: 'notation-tete' }, titre()), h('div', { class: 'grille-non-concerne' },
+    vider(zone, h('div', { class: 'notation-tete' }, titre()), h('div', { class: 'notation-corps grille-non-concerne' },
       h('p', null, `Élève non concerné : « ${exercice.nom} » est réservé aux ${libelleDepartements(exercice)}.`)));
     return { recharger: async () => {}, attendre: async () => {}, detruire() {} };
   }
@@ -70,9 +70,10 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
       lectureSeule || !actifs.length ? null : menu({
         etiquette: 'Plus d’options', options: [{ id: 'nr', libelle: `Tout en ${niveauNR.libelle}` }], surChoix: () => toutNonRendu(),
       }).element),
-    lectureSeule ? h('p', { class: 'grille-lecture-seule' }, 'Lecture seule : cet exercice ne vous est pas assigné.') : null,
-    actifs.length ? liste : h('p', { class: 'grille-lecture-seule' }, 'Aucun critère actif pour cet exercice.'),
-    h('div', { class: 'grille-commentaire' }, btnCommenter, champ),
+    h('div', { class: 'notation-corps' }, // seul le corps défile : rien ne passe sous l'en-tête
+      lectureSeule ? h('p', { class: 'grille-lecture-seule' }, 'Lecture seule : cet exercice ne vous est pas assigné.') : null,
+      actifs.length ? liste : h('p', { class: 'grille-lecture-seule' }, 'Aucun critère actif pour cet exercice.'),
+      h('div', { class: 'grille-commentaire' }, btnCommenter, champ)),
     bulle);
 
   let minuterieEtat = null;

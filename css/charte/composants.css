@@ -491,50 +491,61 @@ body { margin: 0; font-family: var(--font-sans); background: var(--surface); col
 .hz-scale-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { .hz-scale-bar i, .hz-scale-word { transition: none; } }
 
-/* ───────────────────────── Formes, gouttes et surfaces flottantes ─────────────────────────
+/* ───────────────────────── Gouttes liquides (variante d'essai) ─────────────────────────
    Le verre a été essayé sur les panneaux, les barres et le lecteur, puis retiré : sur ces
-   surfaces, il alourdit et date l'interface. On garde :
+   surfaces, il alourdit et date l'interface. Il ne reste que deux choses :
    1. Formes concentriques : tout ce qu'on presse est une capsule ; un champ a 12 px ;
       un menu 20 px ; une feuille 28 px.
    2. Les contrôles ont une goutte : pleine au repos, elle devient du verre le temps
       d'un geste, courbe ce qu'il y a dessous, puis revient pleine en rebondissant.
-   3. Ce qui flotte sur une image (.hz-glass) est translucide : environ 72 % d'opacité et
-      un flou, sans reflet, sans bord, sans biseau.
-   Tout le reste (barre latérale, inspecteur, barre d'outils, menus, toasts, feuilles)
-   suit le socle : surfaces pleines, filets d'un seul côté, aucun cadre. */
+   Tout le reste (barre latérale, inspecteur, barre d'outils, menus, toasts, feuilles,
+   lecteur) suit le socle : surfaces pleines, filets d'un seul côté, aucun cadre. */
 :root { --spring: cubic-bezier(.3, 1.4, .5, 1); --spring-soft: cubic-bezier(.3, 1.2, .5, 1); }
 
-/* Surface flottante translucide : un peu de l'image passe à travers, floutée.
-   Pas de reflet, pas de bord clair, pas de biseau : seulement la transparence et le flou. */
-.hz-glass { position: relative; border: 0; background: var(--surface-float); color: var(--ink);
-  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
-.hz-glass.is-capsule { border-radius: var(--radius-pill); }
-.hz-glass.is-panel { border-radius: var(--radius-float); }
+/* Surface flottante en verre : translucide, floutée, avec la lumière qui accroche le biseau.
+   - la partie plus lumineuse en haut à gauche (float-sheen), en dégradé droit, pas en dôme ;
+   - un reflet sur le biseau (::before) qui longe tout le bord gauche et s'éteint le long du bord haut ;
+   - un contre-reflet et une lueur très courts au bord bas (float-rim-low, float-bevel) : le verre reste plat.
+   Aucune déformation de l'image derrière : ni lentille, ni ondulation. */
+.hz-glass { position: relative; isolation: isolate; border: 0; color: var(--ink);
+  background: linear-gradient(165deg, var(--float-sheen) 0%, transparent 42%), var(--surface-float);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 -4px 6px -6px var(--float-bevel); }
+/* le reflet longe le bord gauche (s'éteignant vers le bas) et le bord haut (s'éteignant vers la droite),
+   en distances fixes : sur un grand panneau, il ne fait jamais le tour. Contre-reflet court en bas à droite. */
+.hz-glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background:
+    radial-gradient(8px 95% at 0 0, var(--float-rim), transparent),
+    radial-gradient(70% 8px at 0 0, var(--float-rim), transparent),
+    radial-gradient(30% 8px at 100% 100%, var(--float-rim-low), transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; }
+.hz-glass.is-capsule { border-radius: 999px; }
+.hz-glass.is-panel { border-radius: 20px; }
 .hz-glass.is-button { cursor: pointer; transition: background-color var(--duration-1) var(--ease-out), transform 320ms var(--spring); }
-.hz-glass.is-button:hover { background: var(--surface-float-hover); }
+.hz-glass.is-button:hover { background: linear-gradient(165deg, var(--float-sheen) 0%, transparent 42%), var(--surface-float-hover); }
 .hz-glass.is-button:active { transform: scale(0.94); transition-duration: var(--duration-1); }
 .hz-glass .hz-iconbtn { background: transparent; }
 .hz-glass .hz-iconbtn:hover { background: var(--fill-hover); }
 
 /* ── Formes : tout ce qu'on presse est une capsule ── */
-.hz-btn, .hz-iconbtn, .hz-stepper, .hz-stepper-btn, .hz-tag, .hz-badge, .hz-bulk, .hz-toast, .hz-progress-track, .hz-progress-bar { border-radius: var(--radius-pill); }
+.hz-btn, .hz-iconbtn, .hz-stepper, .hz-stepper-btn, .hz-tag, .hz-badge, .hz-bulk, .hz-toast, .hz-progress-track, .hz-progress-bar { border-radius: 999px; }
 .hz-btn { padding: 0 var(--space-4); }
 .hz-btn.hz-btn-sm { padding: 0 var(--space-3); }
 .hz-btn, .hz-iconbtn { transition: background-color var(--duration-1) var(--ease-out), opacity var(--duration-1) var(--ease-out), transform 320ms var(--spring); }
 .hz-btn:active, .hz-iconbtn:active, .hz-btn.is-active { transform: scale(.94); transition-duration: var(--duration-1); }
-.hz-input-wrap { border-radius: var(--radius-field); }
+.hz-input-wrap { border-radius: 12px; }
 .hz-check-box { border-radius: 6px; }
-.hz-nav-item, .hz-menu-pop .hz-menu-item { border-radius: var(--radius-field); }
-.hz-menu-pop { border-radius: var(--radius-float); padding: var(--space-2); }
-.hz-confirm { border-radius: var(--radius-sheet); }
+.hz-nav-item, .hz-menu-pop .hz-menu-item { border-radius: 12px; }
+.hz-menu-pop { border-radius: 20px; padding: var(--space-2); }
+.hz-confirm { border-radius: 28px; }
 
 /* ── La goutte : recette commune ── */
 .hz-switch-knob, .hz-range-drop, .hz-seg-drop { will-change: transform; }
 .hz-liquid, .hz-switch-knob.is-liquid, .hz-range-drop.is-liquid, .hz-seg-drop.is-liquid,
 .hz-switch:active .hz-switch-knob, .hz-switch-row.is-active .hz-switch-knob, .hz-slider.is-active .hz-range-drop {
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(255, 255, 255, 0.5),
-    inset 0 0 8px rgba(255, 255, 255, 0.28), inset 0 -6px 10px -6px rgba(0, 0, 0, 0.16), 0 8px 20px -6px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(255, 255, 255, 0.5), inset 0 0 8px rgba(255, 255, 255, 0.28), inset 0 -6px 10px -6px rgba(0, 0, 0, 0.16);
   backdrop-filter: saturate(115%) brightness(1.05) var(--hz-lens,);
 }
 
@@ -547,7 +558,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--surface); col
 .hz-switch:hover, .hz-switch-row.is-hover .hz-switch { background: var(--line-control); }
 .hz-switch[aria-checked="true"]:hover, .hz-switch-row.is-hover .hz-switch[aria-checked="true"] { background: var(--accent); filter: brightness(1.06); }
 .hz-switch-knob { position: absolute; top: 3px; left: 3px; width: 28px; height: 20px; border-radius: 10px; background: var(--drop);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 3px 8px -2px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
   transition: transform 360ms var(--spring), width 360ms var(--spring), background-color 90ms linear, box-shadow 90ms linear; }
 .hz-switch[aria-checked="true"] .hz-switch-knob { transform: translateX(12px); }
 .hz-switch:active .hz-switch-knob, .hz-switch-row.is-active .hz-switch-knob { width: 32px; transform: scale(1.3); }
@@ -564,7 +575,7 @@ body { margin: 0; font-family: var(--font-sans); background: var(--surface); col
 .hz-range::-moz-range-thumb { width: 28px; height: 28px; background: transparent; box-shadow: none; opacity: 0; }
 .hz-range-drop { position: absolute; top: 50%; left: calc(14px + (100% - 28px) * var(--p, .5)); width: 30px; height: 20px; border-radius: 10px; pointer-events: none;
   background: var(--drop); transform: translate(-50%, -50%);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 3px 8px -2px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
   transition: transform 360ms var(--spring), background-color 90ms linear, box-shadow 90ms linear; }
 .hz-range:hover + .hz-range-drop, .hz-slider.is-hover .hz-range-drop { transform: translate(-50%, -50%) scale(1.08); }
 .hz-range-wrap.is-dragging .hz-range-drop, .hz-slider.is-active .hz-range-drop {
@@ -574,19 +585,205 @@ body { margin: 0; font-family: var(--font-sans); background: var(--surface); col
 .hz-range:disabled + .hz-range-drop { opacity: .4; box-shadow: none; }
 
 /* Sélecteur segmenté : la goutte glisse d'une option à l'autre */
-.hz-seg { position: relative; isolation: isolate; background: var(--fill); border-radius: var(--radius-pill); padding: 3px; gap: 0; }
-.hz-seg button { position: relative; z-index: 1; border-radius: var(--radius-pill); padding: 6px var(--space-4); font-size: 13px; line-height: 18px; }
+.hz-seg { position: relative; isolation: isolate; background: var(--fill); border-radius: 999px; padding: 3px; gap: 0; }
+.hz-seg button { position: relative; z-index: 1; border-radius: 999px; padding: 6px var(--space-4); font-size: 13px; line-height: 18px; }
 .hz-seg-sm button { padding: 4px var(--space-3); }
 .hz-seg button[aria-pressed="true"] { background: transparent; color: var(--ink); }
-.hz-seg-drop { position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0; border-radius: var(--radius-pill); background: var(--seg-drop); opacity: 0;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px -4px rgba(0, 0, 0, 0.16); }
+.hz-seg-drop { position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0; border-radius: 999px; background: var(--seg-drop); opacity: 0;
+  box-shadow: none; }
 .hz-seg-drop.is-ready { opacity: 1; transition: background-color 90ms linear, box-shadow 90ms linear; }
 
 @media (prefers-reduced-transparency: reduce) {
-  .hz-glass { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hz-glass { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .hz-glass::before { display: none; }
   .hz-liquid, .hz-switch-knob.is-liquid, .hz-range-drop.is-liquid, .hz-seg-drop.is-liquid, .hz-switch:active .hz-switch-knob { background: var(--drop); backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hz-glass.is-button, .hz-glass.is-button:hover, .hz-glass.is-button:active { transform: none; }
   .hz-switch-knob, .hz-range-drop, .hz-seg-drop.is-ready { transition: none; }
 }
+
+
+/* ── Panneaux de l'app en verre (essai) ──
+   Même verre que ce qui flotte sur une image : translucide, flouté, la tranche accroche la
+   lumière (reflet le long du bord gauche, éteint le long du bord haut), aucune déformation.
+   La barre d'outils reste posée sur le fond, sans verre. */
+.hz-shell {
+  background:
+    radial-gradient(55% 60% at 92% 4%, var(--glow-warm), transparent 70%),
+    radial-gradient(50% 60% at 4% 100%, var(--glow-cool), transparent 70%),
+    var(--backdrop);
+  padding: var(--space-3); gap: var(--space-3); box-sizing: border-box;
+}
+.hz-nav-rail, .hz-shell-inspector { border: 0; border-radius: var(--radius-float, 20px); height: auto; }
+.hz-nav-rail, .hz-shell-inspector, .hz-menu-pop, .hz-toast, .hz-bulk, .hz-confirm {
+  position: relative; isolation: isolate; color: var(--ink);
+  background: linear-gradient(165deg, var(--float-sheen) 0%, transparent 42%), var(--surface-float);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 -4px 6px -6px var(--float-bevel);
+}
+.hz-nav-rail::before, .hz-shell-inspector::before, .hz-menu-pop::before, .hz-toast::before, .hz-bulk::before, .hz-confirm::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background:
+    radial-gradient(8px 95% at 0 0, var(--float-rim), transparent),
+    radial-gradient(70% 8px at 0 0, var(--float-rim), transparent),
+    radial-gradient(30% 8px at 100% 100%, var(--float-rim-low), transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.hz-shell-main { background: transparent; }
+.hz-toolbar { background: transparent; }
+.hz-menu-pop .hz-menu-item { color: var(--ink); }
+.hz-menu-pop .hz-menu-item:hover, .hz-menu-pop .hz-menu-item:focus-visible, .hz-menu-pop .hz-menu-item.is-hover { background: var(--fill-hover); }
+.hz-menu-pop .hz-menu-item .hz-icon { color: var(--ink-2); }
+.hz-menu-pop .hz-menu-item.is-danger, .hz-menu-pop .hz-menu-item.is-danger .hz-icon { color: var(--danger); }
+.hz-menu-pop .hz-menu-hint { color: var(--ink-3); }
+.hz-menu-pop .hz-menu-sep { background: var(--rule); }
+.hz-toast, .hz-bulk { color: var(--ink); }
+.hz-toast-icon, .hz-toast .hz-btn-plain, .hz-toast .hz-iconbtn, .hz-bulk .hz-btn-plain, .hz-bulk .hz-iconbtn { color: var(--ink); }
+/* jamais une goutte sur une goutte : posée sur un panneau de verre, la goutte reste pleine (le composant le fait aussi) */
+:is(.hz-glass, .hz-nav-rail, .hz-shell-inspector, .hz-menu-pop, .hz-toast, .hz-bulk, .hz-confirm) :is(.hz-switch-knob, .hz-range-drop) {
+  background: var(--drop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:is(.hz-glass, .hz-nav-rail, .hz-shell-inspector, .hz-menu-pop, .hz-toast, .hz-bulk, .hz-confirm) .hz-seg-drop {
+  background: var(--seg-drop) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-transparency: reduce) {
+  .hz-nav-rail, .hz-shell-inspector, .hz-menu-pop, .hz-toast, .hz-bulk, .hz-confirm { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .hz-nav-rail::before, .hz-shell-inspector::before, .hz-menu-pop::before, .hz-toast::before, .hz-bulk::before, .hz-confirm::before { display: none; }
+  .hz-shell { background: var(--surface); }
+}
+
+
+/* ── New3dge : le rouge est la marque, pas l'interface ──
+   Accent d'interface neutre (noir / blanc). Le rouge #B92330 n'apparaît que pour la marque et
+   les moments forts, dont la progression d'une vidéo, comme sur YouTube. */
+.hz-switch[aria-checked="true"] .hz-switch-knob { background: var(--drop-on); }
+.hz-scrub-range::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--brand) 0 var(--pct), var(--fill-hover) var(--pct) 100%); }
+.hz-scrub-range::-moz-range-progress { background: var(--brand); }
+.hz-scrub-marks i { background: var(--ink); }
+.hz-brand { color: var(--brand-ink); }
+.hz-live { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 999px; background: var(--brand); color: var(--on-brand); font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+
+
+/* ── Barres : groupe d'actions de la barre d'outils, sélecteur segmenté ──
+   Le compromis retenu (façon barre d'outils de Safari) : une capsule à peine plus claire
+   que le fond, dont la tranche accroche la lumière en haut et s'efface vers le bas.
+   Pas de flou, pas de biseau épais, aucune déformation. */
+.hz-toolbar-actions, .hz-seg {
+  position: relative; isolation: isolate; border-radius: 999px; background: var(--bar-fill);
+}
+.hz-toolbar-actions { padding: 4px; gap: 2px; }
+.hz-toolbar-actions::before, .hz-seg::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+  background: linear-gradient(180deg, var(--bar-edge-hi) 0%, var(--bar-edge-lo) 55%, var(--bar-edge-lo) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* dans une barre, les boutons n'ont pas de fond au repos : une seule épaisseur */
+.hz-toolbar-actions .hz-iconbtn, .hz-toolbar-actions .hz-btn:not(.hz-btn-primary):not(.hz-btn-danger-solid) { background: transparent; border-radius: 999px; }
+.hz-toolbar-actions .hz-iconbtn:hover, .hz-toolbar-actions .hz-btn:not(.hz-btn-primary):not(.hz-btn-danger-solid):hover { background: var(--fill-hover); }
+/* une barre dans une barre perd sa propre capsule ; sa goutte reste */
+.hz-toolbar-actions .hz-seg { background: transparent; }
+.hz-toolbar-actions .hz-seg::before { display: none; }
+
+
+/* ── Barre d'onglets du téléphone : une capsule de verre qui flotte au-dessus du contenu ──
+   Le contenu défile dessous. L'onglet courant est une goutte plus claire (seg-drop), pas un trait. */
+.hz-nav-bar {
+  position: relative; isolation: isolate; border: 0; border-radius: 999px; padding: 4px; gap: 0;
+  background: var(--tabbar-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: none;
+}
+.hz-nav-bar::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, var(--bar-edge-hi) 0%, var(--bar-edge-lo) 55%, var(--bar-edge-lo) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.hz-nav-bar .hz-nav-item { border-radius: 999px; padding: 6px var(--space-1) 5px; font-size: 11px; line-height: 14px;
+  transition: background-color var(--duration-2) var(--ease-out), transform 320ms var(--spring); }
+.hz-nav-bar .hz-nav-item:active { transform: scale(.94); }
+.hz-nav-bar .hz-nav-item[aria-current="page"] { background: var(--tab-select); box-shadow: none; }
+.hz-nav-bar .hz-nav-item[aria-current="page"]::before { display: none; }
+@media (prefers-reduced-transparency: reduce) {
+  .hz-nav-bar { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+
+/* ── Sécurité des bords ──
+   Rien ne touche un bord arrondi. Dans une capsule, un texte qui n'est pas lui-même un bouton
+   garde au moins 12 px de chaque côté ; un bouton-icône rond reste à 4 px, concentrique.
+   Dans un panneau de 20 px, le contenu garde au moins 16 px. */
+.hz-toolbar-actions > :not(.hz-iconbtn):not(.hz-btn):not(.hz-seg):not(.hz-menu):not(.hz-field):not(button) { padding-inline: var(--space-3); }
+.hz-glass.is-capsule > span:not(.hz-iconbtn), .hz-glass.is-capsule > div:not(.hz-iconbtn) { padding-inline-end: var(--space-3); }
+
+
+/* ── Rien ne saute : ce qui apparaît en poussant le reste s'ouvre en glissant ── */
+.hz-reveal { display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows var(--duration-3) var(--ease-out), opacity var(--duration-2) var(--ease-out); }
+.hz-reveal.is-open { grid-template-rows: 1fr; opacity: 1; }
+.hz-reveal-in { min-height: 0; overflow: hidden; }
+.hz-field > .hz-field-reveal { margin-top: -6px; }
+.hz-field > .hz-field-reveal .hz-field-msg { padding-top: 6px; }
+:root { view-transition-name: none; }
+::view-transition-group(*) { animation-duration: var(--duration-3); animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--duration-2); }
+@media (prefers-reduced-motion: reduce) { .hz-reveal { transition: none; } }
+
+/* La sélection se lit par un écart modéré avec son support, jamais par un saut de contraste :
+   goutte blanc voilé sur une barre, goutte un peu plus sombre sur du verre clair. */
+.hz-seg-drop { box-shadow: none; }
+
+
+/* ── Pastilles de sélection (modèle : les onglets de Safari) ──
+   Ce qui n'est pas choisi n'a pas de fond, seulement son texte. Ce qui est choisi est une
+   pastille un peu plus claire que son support (pill-on), dont la tranche fine se lit de tous
+   côtés, un peu plus nette en haut. Jamais d'aplat noir ou blanc franc. */
+.hz-tag:not(.is-static):not(.is-removable) { position: relative; background: transparent; color: var(--ink-2); }
+.hz-tag:not(.is-static):not(.is-removable):hover, .hz-tag:not(.is-static):not(.is-removable).is-hover { background: var(--fill-hover); color: var(--ink); }
+.hz-tag[aria-pressed="true"], .hz-tag[aria-pressed="true"]:hover,
+.hz-tag:not(.is-static):not(.is-removable)[aria-pressed="true"], .hz-tag:not(.is-static):not(.is-removable)[aria-pressed="true"]:hover { background: var(--pill-on); color: var(--ink); }
+.hz-tag[aria-pressed="true"] .hz-tag-count { opacity: .6; }
+.hz-tag[aria-pressed="true"]::before, .hz-seg-drop::before, .hz-nav-bar .hz-nav-item[aria-current="page"]::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(180deg, var(--pill-edge-hi), var(--pill-edge-lo));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.hz-tag[aria-pressed="true"], .hz-seg-drop { box-shadow: none; }
+.hz-nav-bar .hz-nav-item { position: relative; }
+.hz-nav-bar .hz-nav-item[aria-current="page"] { background: var(--tab-select); box-shadow: none; }
+
+/* Le fond d'une barre n'a pas de tranche : seule la pastille choisie en a une (onglets de Safari). */
+.hz-toolbar-actions::before, .hz-seg::before, .hz-nav-bar::before { display: none; }
+.hz-tag[aria-pressed="true"], .hz-seg-drop, .hz-nav-bar .hz-nav-item[aria-current="page"] {
+  box-shadow: inset 0 1px 0 -0.5px var(--pill-edge-hi); }
+
+/* Aucune ombre portée, nulle part. Les gouttes se détachent de leur piste par un filet intérieur très fin. */
+.hz-switch-knob, .hz-range-drop { box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14); }
+
+/* Des pastilles de filtre sont toujours posées dans une barre (comme les onglets de Safari) :
+   sans barre, la pastille choisie n'a rien contre quoi se lire. */
+.hz-pillbar { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bar-fill); }
+
+
+/* ── Listes sans traits de séparation ──
+   Les lignes se séparent par l'espace, pas par un trait : un trait par ligne charge l'écran.
+   Le survol et la sélection restent un fond arrondi (12 px), en retrait des bords. */
+.hz-list-row, .hz-list-item { border-bottom: 0; }
+.hz-list-row { border-radius: 12px; }
+.hz-list-item { border-radius: 12px; transition: background-color var(--duration-2) var(--ease-out); }
+.hz-list-item:hover { background: var(--fill); }
+.hz-list-item > .hz-list-row:hover { background: transparent; }
+/* La ligne choisie est un fond arrondi, sans barre latérale. */
+.hz-list-row[aria-selected="true"]::before, .hz-list-row[aria-current="true"]::before { display: none; }
+/* Sécurité des bords : le texte garde 12 px du bord arrondi du survol. */
+.hz-list-row { padding-inline: var(--space-3); }
+/* Les sections se séparent par l'espace, sans filet. */
+.hz-section { border-top: 0; }
+
+
+/* ── Barre de sélection d'un tableau : elle s'ouvre en glissant (Reveal), jamais d'un coup ── */
+.hz-bulk-reveal .hz-bulk { position: relative; top: 0; animation: none; margin-bottom: var(--space-3); }
+/* Un menu flotte au-dessus de la page : il garde sa position absolue sous le verre, sinon il pousserait le reste. */
+.hz-menu-pop { position: absolute; }

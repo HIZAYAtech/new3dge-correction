@@ -49,28 +49,47 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 #btn-medias .hz-icon { transform: scaleX(-1); } /* panneau de gauche */
 #btn-grille { flex: none; margin: 2px calc(-1 * var(--space-2)) 0 auto; }
 
-/* Posé sur l'image, en haut : le nom (mono, collé au coin, sur plusieurs lignes s'il le faut), et une capsule
-   translucide pour les actions. Le dessin reste possible sous le nom. */
-.visionneuse { position: relative; }
+/* Noms de fichiers, partout : à la ligne seulement aux séparateurs (dom.js), jamais au milieu d'un mot ni « … ».
+   L'extension plus discrète. */
+.nom { overflow-wrap: normal; word-break: normal; hyphens: none; }
+.nom-ext { color: var(--ink-3); }
+.vignette-bulle .nom-ext { color: var(--on-ink-2); } /* bulle sombre */
+
+/* Titre de la visionneuse : le nom du fichier (ou des deux comparés, ou le nombre de fichiers du Tableau),
+   une ligne au-dessus de l'image, sur son bord gauche. Jamais posé sur l'image. */
+.visionneuse:not([hidden]) { display: flex; flex-direction: column; }
+.vi-titre { flex: none; margin-bottom: var(--space-2); font-size: 15px; line-height: 22px; color: var(--ink-2); }
+.vi-titre:empty { display: none; }
+.vi-titre h2 { margin: 0; font: inherit; color: inherit; }
+.vi-titre.cmp-titre { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2px; } /* avant, après : chacun au-dessus de sa moitié (filet de 2 entre les deux) */
+.visionneuse-corps { position: relative; flex: 1; min-height: 0; }
+
+/* Ce qui flotte sur l'image, concentrique : capsule de 40 = 4 + bouton rond de 32 + 4, le même écart de 4
+   entre les boutons ; posée à 12 du bord (space-3), en haut comme à droite, et tout ce qui flotte sur un même
+   bord sur la même ligne. */
 .sur-image { position: absolute; z-index: 3; top: var(--space-3); left: var(--space-3); right: var(--space-3); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); pointer-events: none; }
-.sur-gauche { flex: 0 1 auto; min-width: 160px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
-.sur-gauche:empty { min-width: 0; }
-.nom-fichier, .cmp-tag { margin: 0; max-width: 100%; padding: 2px 6px; font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-weight: 400; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-1); overflow-wrap: anywhere; pointer-events: none; }
+.sur-gauche { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .sur-gauche .vi-enregistrement.hz-glass { position: static; max-width: 100%; }
-.sur-actions { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; gap: 2px; padding: var(--space-1); pointer-events: auto; }
+.sur-actions { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; pointer-events: auto; }
 .sur-actions > * { flex: none; }
+.sur-actions, .vi-outils { --ecart: var(--space-1); gap: var(--ecart); padding: var(--ecart); box-sizing: border-box; }
+:is(.sur-actions, .vi-outils) .hz-btn { height: 32px; } /* même hauteur que les boutons ronds */
 .sur-actions .hz-btn { color: var(--ink); font-weight: 400; text-decoration: none; background: transparent; }
 .sur-actions .hz-btn:hover { background: var(--fill-hover); }
 .sur-actions .hz-iconbtn { color: var(--ink); }
-.sur-actions .hz-seg { background: transparent; }
-.sur-filet { width: 1px; height: 16px; margin-inline: var(--space-1); background: var(--rule); }
+.sur-actions .hz-seg { padding: 0; gap: var(--ecart); background: transparent; }
+.sur-actions .hz-seg button { padding-block: 7px; } /* 32 de haut, comme les boutons ronds */
+.sur-actions .hz-seg-drop { top: 0; bottom: 0; }
+.sur-filet { width: 1px; height: 16px; background: var(--rule); }
+/* La charte donne 12 px de marge aux textes posés dans une capsule : pas aux filets ni aux groupes de boutons */
+:is(.sur-actions, .vi-outils).hz-glass.is-capsule > :is(.sur-filet, .vi-filet, .vi-groupe, .hz-seg-souple, .hz-menu, .tb-zoom) { padding-inline-end: 0; }
 .illisible { align-content: center; gap: var(--space-3); }
 .illisible .hz-btn { text-decoration: none; }
 
 /* Barres de défilement fines, dans leur propre place : jamais par-dessus le contenu, rien ne bouge. */
-:is(.fichiers, .notation, .calques-corps, .vv-liste)::-webkit-scrollbar { width: var(--space-3); }
-:is(.fichiers, .notation, .calques-corps, .vv-liste)::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: var(--radius-pill); background: var(--fill-hover) padding-box; }
-:is(.fichiers, .notation, .calques-corps, .vv-liste)::-webkit-scrollbar-thumb:hover { background-color: var(--line-control); }
+:is(.fichiers, .notation-corps, .calques-corps, .vv-liste)::-webkit-scrollbar { width: var(--space-3); }
+:is(.fichiers, .notation-corps, .calques-corps, .vv-liste)::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: var(--radius-pill); background: var(--fill-hover) padding-box; }
+:is(.fichiers, .notation-corps, .calques-corps, .vv-liste)::-webkit-scrollbar-thumb:hover { background-color: var(--line-control); }
 
 /* Fichiers. Défilement compensé par liste-fichiers.js ; barre de défilement dans la marge de droite. */
 .fichiers { grid-area: fichiers; min-height: 0; overflow: hidden scroll; overflow-anchor: none; margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-3)); padding: var(--space-1) var(--space-1) var(--space-8) var(--space-3); }
@@ -80,7 +99,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 /* En colonne : les images seules, leur nom au survol (et sous celles sans aperçu) */
 .travail:not(.sans-fichier) :is(.vignette:not(:has(.vignette-ext)) .vignette-legende, .a-trier) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .travail:not(.sans-fichier) .dossiers-vides { display: none; }
-.vignette-video.hz-glass { position: absolute; left: var(--space-1); bottom: var(--space-1); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--ink); }
+.vignette-video.hz-glass { position: absolute; left: var(--space-2); bottom: var(--space-2); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--ink); }
 .vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--large, 100%), 1fr)); gap: var(--space-3); }
 #planche .vignettes { --large: 80px; gap: var(--space-3); }
 .sans-fichier .vignettes { --large: 272px; gap: var(--space-8) var(--space-6); }
@@ -91,10 +110,12 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .vignette-image { position: relative; aspect-ratio: 16 / 9; width: 100%; display: grid; place-items: center; overflow: hidden; background: var(--surface-sunken); }
 .vignette-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .vignette-ext { font-family: var(--font-mono); font-size: 13px; color: var(--ink-3); }
-.vignette-legende { font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.vignette-legende { font-size: 13px; line-height: 18px; }
 .vignette .a-trier { margin-top: calc(-1 * var(--space-2)); font-size: 13px; line-height: 18px; color: var(--ink-3); }
 .vignette-nouveau { position: absolute; top: var(--space-2); left: var(--space-2); padding: 0 var(--space-2); font-size: 13px; line-height: 20px; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-pill); }
-.vignette.selectionne::before { content: ""; position: absolute; left: calc(-1 * var(--space-2)); top: 0; bottom: 0; width: 2px; background: var(--accent); }
+/* Le fichier ouvert : un fond arrondi autour de l'image, sans barre latérale */
+.vignette { isolation: isolate; }
+.vignette.selectionne::before { content: ""; position: absolute; z-index: -1; inset: -4px; border-radius: var(--radius-field); background: var(--fill-hover); }
 .vignette.attenue { opacity: .4; }
 .vignette.attenue:is(:hover, :focus-visible, .selectionne) { opacity: 1; }
 .vignette.retiree { opacity: .3; cursor: default; }
@@ -137,24 +158,25 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 /* Ce qui flotte sur l'image : textes secondaires éclaircis, pour rester lisibles sur une image claire */
 .vi > [data-theme="dark"] { --ink-2: #d6d6d6; --ink-3: #d6d6d6; --danger: var(--ink); }
-.vi-outils { position: absolute; left: 0; right: 0; bottom: var(--space-4); width: fit-content; max-width: calc(100% - 2 * var(--space-4)); margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1); padding: var(--space-1); }
-.vi-outils.hz-glass.is-capsule { border-radius: var(--radius-float); }
-.vi-groupe { display: flex; align-items: center; gap: 2px; }
-.vi-filet { width: 1px; height: 16px; margin-inline: var(--space-1); background: var(--rule); }
+.vi-outils { position: absolute; left: 0; right: 0; bottom: var(--space-3); width: fit-content; max-width: calc(100% - 2 * var(--space-3)); margin-inline: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
+.vi-outils.hz-glass.is-capsule { border-radius: var(--radius-float); } /* sur deux lignes : 20 = 4 + demi-bouton de 16 */
+.vi-groupe { display: flex; align-items: center; gap: var(--ecart); }
+.vi-filet { width: 1px; height: 16px; background: var(--rule); }
 .vi-outils .hz-iconbtn { color: var(--ink); }
-.vi-outils .hz-iconbtn[aria-pressed="true"]:not(.vi-couleur) { background: var(--ink); color: var(--on-ink); }
+/* L'outil choisi : une pastille un peu plus claire, biseautée (jamais d'aplat franc) */
+.vi-outils .hz-iconbtn[aria-pressed="true"]:not(.vi-couleur) { background: var(--pill-on); color: var(--ink); box-shadow: inset 0 1px 0 -0.5px var(--pill-edge-hi), inset 0 0 0 0.5px var(--pill-edge-lo); }
 .vi-outils .hz-iconbtn[aria-expanded="true"]:not(.vi-couleur) { background: var(--fill-hover); }
 .vi-couleur::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--c); }
 .vi-couleur[aria-pressed="true"]::before { outline: 2px solid var(--ink); outline-offset: 2px; }
-.vi-enregistrement.hz-glass { position: absolute; top: var(--space-4); left: var(--space-4); max-width: calc(100% - 2 * var(--space-4)); padding: var(--space-1) var(--space-3); font-size: 13px; line-height: 18px; pointer-events: none; }
+.vi-enregistrement.hz-glass { position: absolute; top: var(--space-3); left: var(--space-3); max-width: calc(100% - 2 * var(--space-3)); display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 11px var(--space-4); font-size: 13px; line-height: 18px; pointer-events: none; } /* même hauteur que la capsule d'en face */
 .vi-enregistrement.hz-glass:empty { display: none; }
 .vi-enregistrement.erreur { color: var(--danger); }
 
 /* À droite : la notation, et les calques de l'image dessous, toujours là */
-.cote { grid-area: notation; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--rule); }
+.cote { grid-area: notation; min-height: 0; display: flex; flex-direction: column; margin: var(--space-3) var(--space-3) var(--space-3) 0; } /* panneau de verre (commun.css) */
 
 /* Calques : opacité du calque actif, puis la liste, comme dans Photoshop. Hauteur plafonnée : au-delà, la liste défile. */
-.calques { flex: none; max-height: clamp(240px, 33%, 360px); display: flex; flex-direction: column; border-top: 1px solid var(--rule); padding: var(--space-3) 0 var(--space-6) var(--space-4); }
+.calques { flex: none; max-height: clamp(240px, 33%, 360px); display: flex; flex-direction: column; padding: var(--space-3) 0 var(--space-6) var(--space-4); }
 .calques-tete { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-3) var(--space-1) var(--space-2); }
 .calques-corps { flex: 0 1 auto; min-height: 0; overflow: hidden scroll; }
 .calques .hz-slider { flex: none; padding: 0 calc(var(--space-3) + var(--space-2)) var(--space-2) var(--space-2); gap: 0; }
@@ -174,12 +196,14 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .calques .hz-iconbtn:hover { color: var(--ink); }
 .calque [aria-label^="Supprimer"] { display: none; }
 .calque.mien:is(:hover, :focus-within, .actif) [aria-label^="Supprimer"] { display: inline-flex; }
-.calques-groupe { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--rule); }
+.calques-groupe { margin-top: var(--space-4); }
 .calques-groupe .calques-liste { padding-left: var(--space-4); }
 
 /* Notation */
-.notation { flex: 1; min-height: 0; overflow: hidden scroll; padding: 0 var(--space-3) var(--space-8) var(--space-6); }
-.notation-tete { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) 0; margin-bottom: var(--space-1); background: var(--surface); }
+/* L'en-tête reste en haut ; seul le corps défile (rien ne passe sous le titre, dans le verre) */
+.notation { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.notation-tete { flex: none; display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6); margin-bottom: var(--space-1); }
+.notation-corps { flex: 1; min-height: 0; overflow: hidden scroll; padding: 0 var(--space-1) var(--space-8) var(--space-6); }
 .notation-titre { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; }
 .notation-tete .hz-menu { margin-left: auto; }
 .grille-etat { font-size: 13px; line-height: 18px; color: var(--ink-3); }
@@ -210,7 +234,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .grille-hors:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .grille-effacer { margin-left: auto; }
 .grille-bulle, .vignette-bulle { position: fixed; z-index: 30; max-width: 260px; padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 18px; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-field); pointer-events: none; }
-.vignette-bulle { max-width: 320px; overflow-wrap: anywhere; }
+.vignette-bulle { max-width: 320px; }
 .vignette-bulle > span { display: block; opacity: .7; }
 .grille-bulle.a-cote { transform: translateY(-50%); }
 .grille-commentaire { margin-top: var(--space-8); }
@@ -234,7 +258,8 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .tb-carte .vignette-video.hz-glass { left: 12px; bottom: 12px; width: 56px; height: 56px; }
 .tb-carte .vignette-ext { font-size: 40px; }
 .tb-carte:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.tb-carte.selectionne::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+.tb-carte { isolation: isolate; }
+.tb-carte.selectionne::before { content: ""; position: absolute; z-index: -1; inset: -16px; border-radius: 28px; background: var(--fill-hover); }
 .tb-carte.attenue { opacity: .4; }
 .tb-carte.attenue:is(:hover, :focus-visible, .selectionne) { opacity: 1; }
 .tb-zoom { min-width: 48px; font-family: var(--font-mono); font-size: 13px; line-height: 18px; text-align: center; color: var(--ink-2); }
@@ -251,9 +276,9 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   .travail.en-tableau { grid-template-areas: "vues affichages" "image image" "notation notation"; }
   .fichiers, .visionneuse { max-height: 80vh; }
   .visionneuse { height: 80vh; }
-  .cote { flex-direction: column-reverse; border-left: 0; margin-inline: calc(-1 * var(--space-3)); }
-  .notation { padding: 0 var(--space-3) var(--space-12); overflow: visible; }
-  .calques { border-top: 0; padding-inline: var(--space-1) 0; }
+  .cote { flex-direction: column-reverse; margin: 0 0 var(--space-6); }
+  .notation-corps { padding: 0 var(--space-6) var(--space-8); overflow: visible; }
+  .calques { padding-inline: var(--space-4) 0; }
 }
 @media (max-width: 700px) {
   .travail, .travail.sans-fichier { column-gap: 0; padding-inline: var(--space-4); grid-template: "affichages" auto "image" auto "vues" auto "fichiers" auto "notation" auto / minmax(0, 1fr); }

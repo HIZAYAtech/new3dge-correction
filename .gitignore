@@ -15,3 +15,7 @@ supabase/.branches/
 
 # Données réelles générées (noms des élèves)
 supabase/*.local.sql
+
+# Charte New3dge : archive et contenu (copies dans new3dge-secrets ; seule css/charte/ est publiée)
+skills/
+*.skill

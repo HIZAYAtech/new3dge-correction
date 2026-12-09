@@ -3,7 +3,7 @@
 //
 // Se déplacer : glisser, deux doigts sur le trackpad, flèches (Maj : plus loin).
 // Zoomer : pincer, Ctrl + molette, + et −. F : tout voir. Double-clic ou Entrée : ouvrir le fichier.
-import { h, vider, raccourcisInactifs } from './dom.js';
+import { h, vider, nomFichier, raccourcisInactifs } from './dom.js';
 import { boutonIcone, icone, spinner } from './charte.js';
 
 const L = 320; // carte, en pixels du plan
@@ -11,7 +11,7 @@ const H = 180;
 const ECART_CARTES = 16;
 const ECART_GROUPES = 96;
 const MARGE = 64;
-const HAUT = 48; // px à l'écran, gardés libres en haut : la capsule ne cache aucun titre de dossier
+const HAUT = 64; // px à l'écran, gardés libres en haut : la capsule (12 + 40 + 12) ne cache aucun titre de dossier
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 4;
 const PAS = 80; // px à l'écran, par appui sur une flèche
@@ -72,16 +72,17 @@ function meilleureLargeur(tailles, lE, hE) {
  * @param fermer   () => ferme le tableau
  * @param depart   { tx, ty, zoom } : vue à reprendre (retour d'un fichier), sinon tout voir
  */
-export function ouvrirTableau(zone, { groupes, etatDe, classe, image, nom, video, ouvrir, fermer, depart = null }) {
+export function ouvrirTableau(zone, { titre, groupes, etatDe, classe, image, nom, video, ouvrir, fermer, depart = null }) {
   const etat = { tx: 0, ty: 0, zoom: 1, ajuste: true, choisi: null, geste: null };
   const plan = h('div', { class: 'tb-plan' });
   const scene = h('div', { class: 'tb-scene', tabindex: '0', role: 'application', 'aria-roledescription': 'tableau', 'aria-label': 'Tout le rendu : glisser pour se déplacer, pincer pour zoomer, double-clic pour ouvrir' }, plan);
   const bulle = h('div', { class: 'vignette-bulle', 'aria-hidden': 'true', hidden: true });
   const attente = h('p', { class: 'attente tb-attente', hidden: true });
 
-  // --- Posé sur la surface : le nombre de fichiers au coin, le zoom et la fermeture dans une capsule ---
+  // --- Le nombre de fichiers en titre, au-dessus ; posés sur la surface, le zoom et la fermeture dans une capsule ---
   const lecture = h('span', { class: 'tb-zoom', 'aria-live': 'polite' });
-  const titre = h('h2', { class: 'nom-fichier tb-titre' });
+  const compte = h('h2', { class: 'tb-titre', hidden: true });
+  vider(titre, compte);
   const capsule = h('div', { class: 'sur-actions tb-outils hz-glass is-capsule', 'data-theme': 'dark' },
     boutonIcone('moins', 'Dézoomer (−)', () => zoomerCentre(1 / 1.25)),
     lecture,
@@ -89,7 +90,7 @@ export function ouvrirTableau(zone, { groupes, etatDe, classe, image, nom, video
     boutonIcone('ajuster', 'Tout voir (F)', () => ajuster()),
     h('span', { class: 'sur-filet', 'aria-hidden': 'true' }),
     Object.assign(boutonIcone('fermer', 'Fermer le tableau', fermer), { id: 'btn-fermer' }));
-  vider(zone, h('div', { class: 'tb' }, scene, attente, h('div', { class: 'sur-image' }, h('div', { class: 'sur-gauche' }, titre), capsule)), bulle);
+  vider(zone, h('div', { class: 'tb' }, scene, attente, h('div', { class: 'sur-image' }, h('div', { class: 'sur-gauche' }), capsule)), bulle);
 
   // --- Contenu -------------------------------------------------------------------------
   let dessine = null; // ce qui est à l'écran : rien n'est redessiné si rien n'a changé
@@ -99,16 +100,16 @@ export function ouvrirTableau(zone, { groupes, etatDe, classe, image, nom, video
     if (signature !== null && signature === dessine) return false;
     dessine = signature;
     if (!liste) {
-      titre.textContent = '';
-      titre.hidden = true;
+      compte.textContent = '';
+      compte.hidden = true;
       vider(plan);
       if (attente.hidden) { vider(attente, spinner(), 'Lecture du Drive…'); attente.hidden = false; }
       return true;
     }
     attente.hidden = true;
     const n = liste.reduce((s, g) => s + g.fichiers.length, 0);
-    titre.textContent = `${n} fichier${n > 1 ? 's' : ''}`;
-    titre.hidden = false;
+    compte.textContent = `${n} fichier${n > 1 ? 's' : ''}`;
+    compte.hidden = false;
     const r = scene.getBoundingClientRect();
     const tailles = liste.map((g) => tailleDe(g.fichiers.length));
     const largeur = tailles.length ? meilleureLargeur(tailles, r.width || 1600, (r.height || 1000) - HAUT) : L;
@@ -238,7 +239,7 @@ export function ouvrirTableau(zone, { groupes, etatDe, classe, image, nom, video
   /** Le nom du fichier, aussitôt, au-dessus de la carte survolée. */
   function survoler(carte) {
     if (!carte) { bulle.hidden = true; return; }
-    bulle.textContent = carte.getAttribute('aria-label');
+    vider(bulle, nomFichier(carte.getAttribute('aria-label')));
     bulle.hidden = false;
     const c = carte.getBoundingClientRect();
     const r = scene.getBoundingClientRect();

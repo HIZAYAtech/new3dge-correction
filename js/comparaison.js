@@ -2,7 +2,7 @@
 // Les deux fichiers se changent depuis le menu « Choisir les fichiers… », posé sur l'image. Les commentaires vont sur le
 // fichier « après ». Pas de dessin ici.
 
-import { h, vider, raccourcisInactifs } from './dom.js';
+import { h, vider, nomFichier, raccourcisInactifs } from './dom.js';
 import { boutonIcone, etat, icone, menu, ranger, segmenteSouple } from './charte.js';
 import { urlImage, estVideo } from './drive.js';
 import { creerLecteurDouble } from './lecteur-double.js';
@@ -25,7 +25,7 @@ const lireMode = () => { try { return localStorage.getItem(CLE_MODE) === VOLET ?
  * @param quitter   () => void
  */
 export function ouvrirComparaison(zone, {
-  prof, eleve, exercice, avant, apres, groupes, zoneCommentaires, avis, montrerPanneau, changer, inverser, quitter,
+  prof, eleve, exercice, avant, apres, groupes, zoneCommentaires, avis, montrerPanneau, changer, inverser, quitter, titre,
 }) {
   let detruit = false;
   let panneau = null;
@@ -34,7 +34,7 @@ export function ouvrirComparaison(zone, {
 
   // --- Construction ---------------------------------------------------------
   // Posé sur l'image, en haut : une capsule (Côte à côte / Volet, fichiers, inverser, fermer).
-  // Les noms, en mono, aux coins du bas : avant à gauche, après à droite.
+  // Les noms en titre, au-dessus de l'image, jamais dessus : avant à gauche, après au début de la moitié droite.
   const statut = h('span', { class: 'cmp-statut', role: 'status' }); // vidéos : écarts de cadence ou de durée
   const modes = segmenteSouple({
     libelle: 'Comparer', petit: true, valeur: null, surChoix: choisirMode,
@@ -44,10 +44,13 @@ export function ouvrirComparaison(zone, {
   fermer.id = 'btn-fermer';
   fermer.title += ' (Échap)';
   const nomComplet = (f) => `${f.chemin ? `${f.chemin}/` : ''}${f.name}`;
+  // Par dossier, sous un titre « Avant · DELIVERY » : chaque nom seul sur sa ligne, sans le préfixe de l'élève.
   const listes = () => [['avant', 'Avant', avant], ['apres', 'Après', apres]].flatMap(([role, mot, actuel], i) => [
     ...(i ? [{ separateur: true }] : []),
-    { titre: mot },
-    ...groupes.flatMap((g) => g.fichiers.map((x) => ({ id: `${role}|${x.id}`, libelle: nomComplet(x), choisi: x.id === actuel.id }))),
+    ...groupes.flatMap((g) => [
+      { titre: `${mot} · ${g.chemin || 'Racine du dossier'}` },
+      ...g.fichiers.map((x) => ({ id: `${role}|${x.id}`, libelle: nomFichier(sansPrefixe(x.name, eleve)), choisi: x.id === actuel.id })),
+    ]),
   ]);
   const choisirFichier = (id) => {
     if (id === 'inverser') { inverser(); return; }
@@ -62,7 +65,7 @@ export function ouvrirComparaison(zone, {
     modes.element, choixFichiers.element, btnInverser, plus.element, h('span', { class: 'sur-filet', 'aria-hidden': 'true' }), fermer);
   const bandeau = h('div', { class: 'sur-image' }, h('div', { class: 'sur-gauche' }), capsule);
   const cadre = (role, contenu) => h('div', { class: `cmp-cadre cmp-${role}` }, contenu);
-  const etiquette = (f, cote) => h('span', { class: `cmp-tag is-${cote}`, title: nomComplet(f) }, sansPrefixe(f.name, eleve));
+  const etiquette = (f, cote) => h('h2', { class: `nom-fichier cmp-tag is-${cote}`, title: nomComplet(f) }, nomFichier(sansPrefixe(f.name, eleve)));
 
   const poignee = h('div', {
     class: 'hz-compare-handle', role: 'slider', tabindex: '0', 'aria-label': 'Position du volet', 'aria-valuemin': '0', 'aria-valuemax': '100',
@@ -164,7 +167,9 @@ export function ouvrirComparaison(zone, {
   choisirMode(lireMode());
 
   if (video) panneau = creerPanneauVideo({ scene, lecteur: double, prof, eleve, exercice, fichier: apres, zone: zoneCommentaires, avis, montrerPanneau, statut });
-  const ecran = h('div', { class: 'cmp-ecran' }, scene, etiquette(avant, 'left'), etiquette(apres, 'right'), bandeau);
+  const ecran = h('div', { class: 'cmp-ecran' }, scene, bandeau);
+  titre?.classList.add('cmp-titre');
+  if (titre) vider(titre, etiquette(avant, 'left'), etiquette(apres, 'right'));
   vider(zone, h('div', { class: 'vv cmp', 'aria-live': 'off' }, ecran, panneau?.bas));
   // La place manque : fichiers et inversion dans « Plus d'options », puis le mode en menu déroulant.
   const rangement = ranger(capsule, [

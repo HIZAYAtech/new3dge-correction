@@ -37,6 +37,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/panneau-grille.js` | Grille de notation de l'écran Élève |
 | `js/echelle.js` | Échelle de notation à 6 traits (souris, clavier, accessible) |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
+| `css/charte/`, `css/commun.css` | Charte New3dge : copie de l'archive fournie (gardée hors du dépôt, `skills/` et `*.skill` ignorés ; `tokens.css` corrigé : chemin des polices, rayons) et ce que partagent les écrans. Accent neutre ; le rouge New3dge ne marque que « New3dge » et la progression d'une vidéo ; panneaux en verre sur un fond à halos |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
 | `scripts/serveur-local.sh` | Site en local, sur ce Mac uniquement |
 | `tests/` | Tests de la livraison, des formes, des calques, de l'export, de la vidéo et de la comparaison (`node --test tests/*.test.mjs`) |
@@ -223,7 +224,10 @@ Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le fer
 
 - Au-dessus de l'image : seulement le choix de la vue (Image · Comparer · Séquence · Tableau).
 - En tête de la colonne des fichiers : « Exercice / Tout le rendu » et le bouton qui replie la colonne (une fois repliée, il passe au début de la barre au-dessus de l'image).
-- Sur l'image : le nom du fichier en haut à gauche, et une capsule translucide en haut à droite (Ouvrir dans Drive, fermer ; en Comparer : mode, choix des fichiers, inverser, fermer).
+- Le nom du fichier n'est jamais posé sur l'image : c'est le titre de la visionneuse, une ligne au-dessus, sur son bord gauche (en Comparer, les deux noms, chacun au-dessus de sa moitié ; au Tableau, le nombre de fichiers).
+- Partout (titre, vignettes, Comparer, menus, Tableau), un nom s'affiche sans le préfixe NOM_Prénom de l'élève, l'extension plus discrète, et ne passe à la ligne qu'aux séparateurs (`_`, `-`, `.`) : jamais au milieu d'un mot, jamais de « … » (`nomFichier` dans `js/dom.js`).
+- Sur l'image : une capsule translucide en haut à droite (Ouvrir dans Drive, fermer ; en Comparer : mode, choix des fichiers, inverser, fermer), « Enregistré » en face, en haut à gauche, et les outils de dessin en bas.
+- Ce qui flotte est concentrique : capsule de 40 px, boutons ronds de 32 centrés (4 px en haut, en bas et sur les côtés), 4 px entre deux boutons ; posée à 12 px (space-3) du bord, et tout ce qui flotte sur un même bord sur la même ligne.
 - « Sombre » est dans le menu du nom, en haut à droite, sur tous les écrans.
 - Quand la place manque, dans l'ordre : les actions secondaires passent dans « Plus d'options » (⋯), puis les choix segmentés deviennent des menus déroulants, puis la notation passe sous l'image (fenêtre de 1000 px ou moins). Aucun texte ne passe à la ligne dans une capsule ; aucun nom n'est coupé.
 

@@ -1,25 +1,44 @@
-/* Écrans passés à la charte Hizaya : la couleur des outils New3dge et ce qu'ils partagent.
-   Après css/charte/ (copie telle quelle de la charte, à ne pas modifier). */
+/* Charte New3dge (css/charte/, copie de skills/charte-new3dge) : ce que partagent les écrans de l'outil.
+   Après css/charte/. L'accent d'interface est neutre (noir / blanc) ; le rouge New3dge (--brand) ne marque
+   que New3dge et la progression d'une vidéo, jamais une action, une sélection ou une erreur. */
+html:root:root { color-scheme: light; }
+html:root:root[data-theme="dark"], html [data-theme="dark"] { color-scheme: dark; }
 
-/* Accent : framboise du logo New3dge. Éclairci en sombre, où il serait illisible. */
-html:root:root {
-  color-scheme: light;
-  --accent: #77123d;
-  --accent-ink: #77123d;
-  --accent-wash: rgba(0, 0, 0, 0.05);
-  --on-accent: #ffffff;
+/* Le fond de l'app : gris neutre et deux halos très doux, que le verre des panneaux laisse passer */
+html {
+  min-height: 100%;
+  background:
+    radial-gradient(55% 60% at 92% 4%, var(--glow-warm), transparent 70%),
+    radial-gradient(50% 60% at 4% 100%, var(--glow-cool), transparent 70%),
+    var(--backdrop);
 }
-/* Sombre : toute la page (js/theme.js), ou ce qui flotte sur une image. */
-html:root:root[data-theme="dark"],
-html [data-theme="dark"] {
-  color-scheme: dark;
-  --accent: #b83f6b;
-  --accent-ink: #e090a6;
-  --accent-wash: rgba(255, 255, 255, 0.06);
-  --on-accent: #ffffff;
+body { background: transparent; }
+@media (prefers-reduced-transparency: reduce) { html { background: var(--surface); } }
+
+/* Panneau de verre de l'app (inspecteur, fiche) : 20 px, à 12 px des bords, le même verre que la charte */
+.panneau-verre {
+  position: relative; isolation: isolate; border-radius: var(--radius-float); color: var(--ink);
+  background: linear-gradient(165deg, var(--float-sheen) 0%, transparent 42%), var(--surface-float);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 -4px 6px -6px var(--float-bevel);
+}
+.panneau-verre::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background:
+    radial-gradient(8px 95% at 0 0, var(--float-rim), transparent),
+    radial-gradient(70% 8px at 0 0, var(--float-rim), transparent),
+    radial-gradient(30% 8px at 100% 100%, var(--float-rim-low), transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panneau-verre { background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .panneau-verre::before { display: none; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* L'en-tête et la barre d'outils passent au-dessus du contenu : leurs menus ne glissent jamais dessous (la charte isole ses barres) */
+.barre, .hz-toolbar { position: relative; z-index: 10; }
 [hidden] { display: none !important; }
 .erreur { color: var(--danger); }
 /* Champ où l'on écrit : son fond et le curseur le montrent, pas un cadre dans le champ */
@@ -61,16 +80,19 @@ dialog.hz-confirm-scrim::backdrop { background: none; }
 .hz-menu-pop { width: max-content; max-width: 320px; max-height: 70vh; overflow: auto; }
 
 /* Titre d'un groupe dans un menu */
-.hz-menu-titre { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 13px; line-height: 18px; color: var(--on-ink-2); }
+.hz-menu-titre { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 13px; line-height: 18px; color: var(--ink-3); }
 
 /* Aucun texte ne passe à la ligne dans une capsule. Quand la place manque, ranger() (js/charte.js) range :
    d'abord les actions secondaires dans « Plus d'options », puis les sélecteurs deviennent des menus. */
 .hz-btn, .hz-seg button, .hz-tag, .hz-badge, .hz-glass.is-capsule, .hz-status { white-space: nowrap; }
 .hz-seg-souple { display: inline-flex; flex: none; }
 .hz-seg-menu > .hz-btn, .hz-btn.hz-seg-menu { font-weight: 400; }
-/* Menus longs (fichiers à comparer) : ils défilent ; un nom long passe à la ligne, jamais coupé */
-.hz-menu-pop { max-height: min(70vh, 640px); max-width: min(480px, 90vw); overflow-y: auto; }
+/* Menus longs (fichiers à comparer) : ils défilent ; un nom long passe à la ligne, jamais coupé (même ouvert
+   depuis une capsule, où rien ne passe à la ligne) */
+.hz-menu-pop { max-height: min(70vh, 640px); max-width: min(480px, 90vw); overflow-y: auto; white-space: normal; }
 .hz-menu-label { overflow-wrap: anywhere; }
-/* Interrupteur dans un menu (fond ink) */
+/* Interrupteur dans un menu */
 .hz-menu-switch { display: inline-block; pointer-events: none; }
-.hz-menu-switch:not([aria-checked="true"]), .hz-menu-item:hover .hz-menu-switch:not([aria-checked="true"]) { background: color-mix(in srgb, var(--on-ink) 28%, transparent); }
+/* Sur du verre, la charte garde la goutte pleine (--drop, !important) : allumée, elle doit rester contrastée
+   (drop-on), sinon en sombre elle disparaît sur la piste blanche */
+:is(.hz-glass, .hz-menu-pop, .hz-toast, .hz-nav-rail, .hz-shell-inspector, .hz-bulk, .hz-confirm) .hz-switch[aria-checked="true"] .hz-switch-knob { background: var(--drop-on) !important; }

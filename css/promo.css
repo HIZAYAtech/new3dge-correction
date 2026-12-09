@@ -6,7 +6,7 @@
 
 /* Filtres, détails, recherche */
 .filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
-.filtres .pastilles { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-right: auto; }
+.filtres .pastilles { flex-wrap: wrap; margin-right: auto; } /* posées dans une barre (hz-pillbar) : la pastille choisie s’y lit */
 .filtres .hz-field { flex: 0 1 184px; min-width: 0; }
 .filtres .hz-input-wrap { height: 32px; }
 .filtres .hz-input { font-size: 13px; line-height: 18px; }
