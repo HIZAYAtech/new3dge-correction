@@ -128,11 +128,11 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 /* À droite : la notation, et les calques de l'image dessous, toujours là */
 .cote { grid-area: notation; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--rule); }
 
-/* Calques : opacité du calque actif, puis la liste, comme dans Photoshop */
-.calques { flex: none; max-height: 45%; display: flex; flex-direction: column; border-top: 1px solid var(--rule); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); }
-.calques-tete { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 0 var(--space-1) var(--space-2); }
-.calques-corps { min-height: 36px; overflow: hidden auto; }
-.calques .hz-slider { flex: none; padding: 0 var(--space-2) var(--space-2); gap: 0; }
+/* Calques : opacité du calque actif, puis la liste, comme dans Photoshop. Hauteur plafonnée : au-delà, la liste défile. */
+.calques { flex: none; max-height: clamp(240px, 33%, 360px); display: flex; flex-direction: column; border-top: 1px solid var(--rule); padding: var(--space-3) 0 var(--space-6) var(--space-4); }
+.calques-tete { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-3) var(--space-1) var(--space-2); }
+.calques-corps { flex: 0 1 auto; min-height: 0; overflow: hidden scroll; }
+.calques .hz-slider { flex: none; padding: 0 calc(var(--space-3) + var(--space-2)) var(--space-2) var(--space-2); gap: 0; }
 .calques :is(.hz-slider-label, .calques-vide, .calque-nombre, .calques-groupe-tete) { color: var(--ink-2); }
 .calques-vide { margin: 0; padding: var(--space-1) var(--space-2) var(--space-2); font-size: 13px; line-height: 18px; }
 .calques-liste { list-style: none; margin: 0; padding: 0; }
@@ -184,7 +184,9 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .grille-hors[aria-pressed="true"] { color: var(--ink); background: var(--fill); }
 .grille-hors:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .grille-effacer { margin-left: auto; }
-.grille-bulle { position: fixed; z-index: 30; max-width: 260px; padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 18px; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-field); pointer-events: none; }
+.grille-bulle, .vignette-bulle { position: fixed; z-index: 30; max-width: 260px; padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 18px; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-field); pointer-events: none; }
+.vignette-bulle { max-width: 320px; overflow-wrap: anywhere; }
+.vignette-bulle > span { display: block; opacity: .7; }
 .grille-bulle.a-cote { transform: translateY(-50%); }
 .grille-commentaire { margin-top: var(--space-8); }
 .grille-commentaire .hz-btn { margin-left: calc(-1 * var(--space-3)); font-weight: 400; color: var(--ink-2); }
@@ -203,7 +205,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   .visionneuse { height: 80vh; }
   .cote { flex-direction: column-reverse; border-left: 0; margin-inline: calc(-1 * var(--space-3)); }
   .notation { padding: 0 var(--space-3) var(--space-12); overflow: visible; }
-  .calques { max-height: none; border-top: 0; padding-inline: var(--space-1) var(--space-3); }
+  .calques { border-top: 0; padding-inline: var(--space-1) 0; }
 }
 @media (max-width: 700px) {
   .travail, .travail.sans-fichier { column-gap: 0; padding-inline: var(--space-4); grid-template: "affichages" auto "image" auto "vues" auto "fichiers" auto "notation" auto / minmax(0, 1fr); }

@@ -8,6 +8,8 @@ import { deplacer } from './ordre-calques.js';
 const NOM_MAX = 60;
 const SEUIL_GLISSER = 5; // px
 const DOUBLE_CLIC = 450; // ms
+const BORD = 16; // px : zone où glisser fait défiler
+const PAS = 8; // px par mouvement
 
 /**
  * @param zone    élément qui reçoit le panneau
@@ -76,6 +78,8 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
   function afficher() {
     if (glisse?.bouge) return; // ne pas contrarier un glisser en cours
     const { charge, miens, groupes, actif, estVisible } = etat();
+    const defilement = liste.scrollTop;
+    const avant = calqueActif?.id;
     calqueActif = miens.find((c) => c.id === actif) ?? null;
     opacite.element.hidden = !calqueActif;
     opacite.definir(calqueActif?.opacite ?? 100, Boolean(calqueActif));
@@ -89,6 +93,8 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
           h('span', { class: 'calque-nom', title: `Calques de ${g.nom}, verrouillés` }, g.nom),
           icone('cadenas', 14)),
         h('ol', { class: 'calques-liste' }, g.calques.map((c) => ligne(c, false))))));
+    liste.scrollTop = defilement;
+    if (calqueActif && calqueActif.id !== avant) liste.querySelector('.actif').scrollIntoView({ block: 'nearest' });
     const champ = zone.querySelector('.calque-champ');
     if (champ) { champ.focus({ preventScroll: true }); champ.select(); } // tout de suite : la première lettre ne va pas aux raccourcis
   }
@@ -107,12 +113,14 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
     if (!glisse.bouge && Math.abs(ev.clientY - glisse.y) < SEUIL_GLISSER) return;
     glisse.bouge = true;
     ev.preventDefault();
-    const liste = zone.querySelector('.calques-miens');
-    const li = [...liste.children].find((x) => x.dataset.calque === glisse.id);
+    const cadre = liste.getBoundingClientRect(); // au bord : la liste défile
+    liste.scrollTop += (ev.clientY > cadre.bottom - BORD) * PAS - (ev.clientY < cadre.top + BORD) * PAS;
+    const miens = zone.querySelector('.calques-miens');
+    const li = [...miens.children].find((x) => x.dataset.calque === glisse.id);
     li.classList.add('glisse');
-    const autres = [...liste.children].filter((x) => x !== li);
+    const autres = [...miens.children].filter((x) => x !== li);
     const vers = autres.filter((x) => { const r = x.getBoundingClientRect(); return ev.clientY > r.top + r.height / 2; }).length;
-    liste.insertBefore(li, autres[vers] ?? null);
+    miens.insertBefore(li, autres[vers] ?? null);
     glisse.ordre = vers;
   }
 

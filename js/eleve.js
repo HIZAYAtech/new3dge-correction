@@ -87,6 +87,7 @@ async function demarrer(prof) {
   replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la notation et les calques' });
   const medias = replier('btn-medias', { classe: 'medias-masques', cle: CLE_MEDIAS_MASQUES, touche: 'P', quoi: 'les médias', possible: mediasACote });
   installerVues(travail, medias);
+  installerNoms(travail);
   // Nouvelle version du site : rien n'est rechargé avant la fin des enregistrements.
   document.addEventListener('avant-rechargement', (ev) => {
     if (!peutFermer()) { ev.preventDefault(); return; }
@@ -154,7 +155,8 @@ async function demarrer(prof) {
   const imageCarte = (f, taille) => imageVignette(f, taille, h('span', { class: 'vignette-ext' }, extension(f.name)));
   /** Change si l'élève remplace ou renomme le fichier, ou quand Google a préparé sa miniature. */
   const etatFichier = (f) => [f.modifiedTime, f.name, Boolean(f.thumbnailLink)].join('|');
-  const titreCarte = (f) => `${f.chemin ? `${f.chemin}/` : ''}${f.name}${f.aTrier ? '\nÀ trier : montré dans tous les exercices de ce dossier' : ''}`;
+  const A_TRIER = 'À trier : montré dans tous les exercices de ce dossier';
+  const cheminCarte = (f) => `${f.chemin ? `${f.chemin}/` : ''}${f.name}`;
 
   function carteFichier(f, { taille = 640, classe = '', nouveau = false } = {}) {
     return h('button', {
@@ -163,12 +165,12 @@ async function demarrer(prof) {
       'data-fichier': f.id,
       'data-taille': taille,
       'data-etat': etatFichier(f),
-      title: titreCarte(f),
+      'data-nom': cheminCarte(f),
       onclick: () => selectionner(f.id),
     },
     h('span', { class: 'vignette-image' }, imageCarte(f, taille), estVideo(f.name) ? h('span', { class: 'vignette-video hz-glass', 'data-theme': 'dark' }, icone('lecture', 16)) : null, nouveau ? h('span', { class: 'vignette-nouveau' }, 'Nouveau') : null),
     h('span', { class: 'vignette-legende' }, nomCoupable(sansPrefixe(f.name, eleve))),
-    f.aTrier ? h('span', { class: 'a-trier' }, 'À trier') : null);
+    f.aTrier ? h('span', { class: 'a-trier', title: A_TRIER }, 'À trier') : null);
   }
 
   let vue = null; // fichiers de l'exercice choisi
@@ -177,7 +179,8 @@ async function demarrer(prof) {
   function majCarte(carte, f) {
     carte.disabled = false;
     carte.classList.remove('retiree');
-    carte.title = titreCarte(f);
+    carte.title = '';
+    carte.dataset.nom = cheminCarte(f);
     if (carte.dataset.etat === etatFichier(f)) return;
     carte.dataset.etat = etatFichier(f);
     vider(carte.querySelector('.vignette-legende'), nomCoupable(sansPrefixe(f.name, eleve)));
@@ -433,6 +436,30 @@ function installerVues(travail, medias) {
     if (mediasACote(travail)) medias.montrer(); // masqués : T les ramène
     choisir(vue === 'rendu' ? 'exercice' : 'rendu');
   });
+}
+
+/** Médias en colonne : le nom du fichier survolé, aussitôt, à côté de la colonne. */
+function installerNoms(travail) {
+  const colonne = document.querySelector('.fichiers');
+  const bulle = h('div', { class: 'vignette-bulle', 'aria-hidden': 'true', hidden: true });
+  travail.append(bulle);
+  const cacher = () => { bulle.hidden = true; };
+  const montrer = (carte) => {
+    if (!carte || !mediasACote(travail)) { cacher(); return; }
+    vider(bulle, nomCoupable(carte.querySelector('.vignette-legende').textContent), carte.querySelector('.a-trier') && h('span', null, carte.querySelector('.a-trier').title));
+    bulle.hidden = false;
+    const r = carte.querySelector('.vignette-image').getBoundingClientRect();
+    const c = colonne.getBoundingClientRect();
+    const aCote = window.innerWidth - c.right > 200; // sinon dessous : les médias prennent toute la largeur
+    const demi = bulle.offsetHeight / 2;
+    const milieu = Math.min(Math.max(r.top + r.height / 2, c.top + demi), Math.min(c.bottom, window.innerHeight) - demi);
+    bulle.style.left = `${aCote ? c.right + 4 : r.left}px`;
+    bulle.style.top = `${aCote ? milieu - demi : r.bottom + 4}px`;
+  };
+  colonne.addEventListener('pointerover', (ev) => { if (ev.pointerType !== 'touch') montrer(ev.target.closest('.vignette:not(.retiree)')); });
+  colonne.addEventListener('focusin', (ev) => { if (ev.target.matches('.vignette:focus-visible')) montrer(ev.target); });
+  for (const type of ['pointerleave', 'focusout', 'scroll']) colonne.addEventListener(type, cacher);
+  document.addEventListener('keydown', cacher); // P, T, Échap… changent ce qu'il y a sous la souris
 }
 
 /** Panneau qu'on masque : bouton et touche (jamais pendant une saisie), choix mémorisé. */
