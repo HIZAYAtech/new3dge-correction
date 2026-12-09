@@ -12,6 +12,7 @@ import { h, vider, messageChargement } from './dom.js';
 import { interrupteur, menu } from './charte.js';
 
 const CLE_CHOISI = 'exercices:choisi'; // pour la session
+const RESEAU = /fetch|load failed|network/i; // Chrome, Safari, Firefox
 const $ = (id) => document.getElementById(id);
 const enCriteres = (n) => `${n} critère${n > 1 ? 's' : ''} noté${n > 1 ? 's' : ''}`;
 
@@ -95,7 +96,7 @@ async function demarrer() {
               if (oui) choix.delete(o.id); else choix.add(o.id);
               inter.definir(!oui);
               etat.className = 'enregistre erreur';
-              etat.textContent = err.message;
+              etat.textContent = RESEAU.test(err.message) ? 'Pas enregistré : réseau indisponible, réessaie.' : err.message;
             } finally {
               enCours -= 1;
             }
