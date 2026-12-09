@@ -35,7 +35,7 @@ function enClair(error) {
 }
 
 const moi = await exigerProf();
-if (moi && !estSuperviseur(moi)) window.location.replace('promo.html');
+if (moi && !estSuperviseur(moi)) window.location.replace('accueil.html');
 else if (moi) await demarrer();
 
 async function demarrer() {

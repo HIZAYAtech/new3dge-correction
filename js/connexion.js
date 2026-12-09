@@ -114,5 +114,5 @@ if (motif === 'refus') direErreur(MSG_REFUS);
 if (motif === 'lien') direErreur('Ce lien a expiré ou a déjà servi. Demande un nouveau lien.');
 if (motif === 'desactive') montrer('desactive');
 
-// Motif de refus : jamais de retour automatique vers Promo, qui renverrait ici.
-if (motif !== 'refus' && motif !== 'desactive' && await sessionActive()) window.location.replace('promo.html');
+// Motif de refus : jamais de retour automatique vers l'accueil, qui renverrait ici.
+if (motif !== 'refus' && motif !== 'desactive' && await sessionActive()) window.location.replace('accueil.html');

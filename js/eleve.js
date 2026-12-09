@@ -11,7 +11,7 @@ import { ouvrirVisionneuseImage } from './visionneuse-image.js';
 import { ouvrirVisionneuseVideo } from './visionneuse-video.js';
 import { ouvrirComparaison } from './comparaison.js';
 import { completerPaire, propositionComparaison } from './choix-comparaison.js';
-import { listerExercices, exerciceCourant, choisirExercice } from './evaluations.js';
+import { listerExercices, exerciceCourant, choisirExercice, noterVisite } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
 import { optionsExercices } from './vues.js';
@@ -69,6 +69,7 @@ async function demarrer(prof) {
   $('page').hidden = false;
 
   let exercice = exerciceCourant(exercices, prof);
+  noterVisite(exercice?.id); // nouveaux dépôts comptés à partir d'ici, sur l'accueil
   let selection = null; // id du fichier affiché au centre
   let arbre = null;
   let fichiers = []; // tous les fichiers de la livraison
@@ -110,6 +111,7 @@ async function demarrer(prof) {
       await terminerEcritures().catch(() => {});
       exercice = exercices.find((x) => x.id === id);
       choisirExercice(id);
+      noterVisite(id);
       choix.definir(options(), exercice.nom);
       ouvrirGrille();
       afficherFichiers();

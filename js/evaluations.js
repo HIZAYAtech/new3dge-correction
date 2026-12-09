@@ -110,3 +110,40 @@ export async function majDossiers(exerciceId, dossiers) {
   if (!data.length) throw new Error('Réglage refusé : réservé au superviseur.');
   return data[0].dossiers;
 }
+
+// --- Accueil ---------------------------------------------------------------------
+/** Notes de tous les exercices : de quoi compter les élèves notés. */
+export async function chargerToutesNotes() {
+  const { data, error } = await supabase
+    .from('evaluations')
+    .select('eleve_id, exercice_id, critere, niveau, prof:profs(compte_test)')
+    .not('niveau', 'is', null)
+    .range(0, 19999);
+  if (error) throw error;
+  return data;
+}
+
+/** Dernière visite du prof connecté, par exercice : Map exercice → date. */
+export async function listerVisites() {
+  const { data, error } = await supabase.from('visites').select('exercice_id, vu_le');
+  if (error) throw error;
+  return new Map(data.map((v) => [v.exercice_id, v.vu_le]));
+}
+
+/** Promo ou Élève ouvert sur un exercice. Sans conséquence si l'écriture échoue. */
+export function noterVisite(exerciceId) {
+  if (!exerciceId) return;
+  supabase.rpc('noter_visite', { p_exercice: exerciceId }).then(() => {}, () => {});
+}
+
+/** Profs actifs (comptes de test exclus) et leurs exercices. Les exercices : superviseur seulement. */
+export async function listerAffectations() {
+  const { data, error } = await supabase
+    .from('profs')
+    .select('id, prenom, nom, role, prof_exercices(exercice_id)')
+    .eq('actif', true)
+    .eq('compte_test', false)
+    .order('nom');
+  if (error) throw error;
+  return data.map((p) => ({ ...p, exercices: p.prof_exercices.map((x) => x.exercice_id) }));
+}

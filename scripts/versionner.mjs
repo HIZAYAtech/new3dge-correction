@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const RACINE = new URL('../', import.meta.url);
 const lire = (f) => { try { return readFileSync(new URL(f, RACINE), 'utf8'); } catch { return ''; } };
-const PAGES = ['index.html', 'promo.html', 'eleve.html', 'profs.html', 'exercices.html'];
+const PAGES = ['index.html', 'accueil.html', 'promo.html', 'eleve.html', 'profs.html', 'exercices.html'];
 const MODULES = readdirSync(new URL('js/', RACINE)).filter((f) => f.endsWith('.js')).sort();
 
 /** Page sans rien de ce que ce script y met. */

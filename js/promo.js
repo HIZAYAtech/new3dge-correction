@@ -6,7 +6,7 @@ import { arbreEleve, viderCache, heureLecture } from './drive.js';
 import { RIEN, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
-import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, libelleDepartements } from './evaluations.js';
+import { listerExercices, exerciceCourant, choisirExercice, chargerNotes, libelleDepartements, noterVisite } from './evaluations.js';
 import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, sansCompteTest } from './grille.js';
 import { optionsExercices } from './vues.js';
 import { copier } from './presse-papiers.js';
@@ -58,6 +58,7 @@ async function demarrer(prof) {
     return;
   }
   const exercice = exerciceCourant(exercices, prof);
+  noterVisite(exercice?.id); // nouveaux dépôts comptés à partir d'ici, sur l'accueil
   const { annoncer, fermer } = messages($('avis'));
   const alerter = (message) => annoncer(message, null, 'alerte');
 

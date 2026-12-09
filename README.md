@@ -9,6 +9,8 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | Chemin | Rôle |
 |---|---|
 | `index.html` | Connexion : saisie de l'email, envoi du lien |
+| `accueil.html`, `js/accueil.js` | Accueil, première page après la connexion : ce qui reste à noter, « Reprendre la correction » ; avancement de tous les exercices pour le superviseur |
+| `js/avancement.js` | Avancement d'un exercice, prochain élève à noter, nouveaux dépôts, phrases de l'accueil (fonctions pures, testées) |
 | `promo.html`, `js/promo.js` | Promo : liste des élèves, filtre par département, livraison, correction, export |
 | `eleve.html`, `js/eleve.js` | Élève : fichiers de l'exercice, visionneuse, grille, J/K pour naviguer |
 | `exercices.html`, `js/exercices.js` | Exercices (superviseur) : critères notés et dossiers du rendu, enregistrés à chaque clic |
@@ -42,6 +44,15 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `supabase/migrations/` | Tables, règles RLS, hook de refus des emails inconnus |
 | `supabase/config.toml` | Réglages Auth (URLs de redirection, hook, modèles de mail, SMTP) |
 | `supabase/templates/` | Modèles des mails de connexion (français) |
+
+## Accueil
+
+Première page après la connexion. Titre : la date du jour.
+
+- **Prof** : une phrase de résumé (« Il vous reste 22 élèves à noter en Comp. »), puis **À corriger**, ses exercices assignés, chacun avec « 12 / 34 notés » et les nouveaux dépôts depuis sa dernière visite. **Reprendre la correction** ouvre le prochain élève non noté (de A à Z, élèves non concernés et élève TEST ignorés) du dernier exercice ouvert, sinon du premier qui n'est pas fini ; un clic sur une ligne fait pareil pour cet exercice. Un exercice fini dit « Terminé ». Les autres exercices tiennent en une ligne, « Tout voir » les déplie (clic : Promo de l'exercice).
+- **Superviseur** : en plus, **Tous les exercices**, avec leur avancement et leurs profs (comptes de test exclus), ce qui n'est assigné à personne en premier.
+- **Noté** : tous les critères actifs de l'exercice ont un niveau ; les notes du compte de test ne comptent pas.
+- **Dernière visite** : seule donnée ajoutée (table `visites`, une ligne par prof et par exercice, fonction `noter_visite`). Elle est notée à l'ouverture de Promo ou de l'écran Élève sur cet exercice. Un dépôt = un élève dont un fichier de l'exercice a été ajouté ou modifié sur le Drive depuis.
 
 ## Qui peut se connecter
 

@@ -12,7 +12,7 @@ test('les pages portent la version des fichiers actuels', () => {
 
 test('même version partout ; tout module importé passe par elle', () => {
   const { version } = JSON.parse(lire('version.json'));
-  for (const page of ['index.html', 'promo.html', 'eleve.html', 'profs.html']) {
+  for (const page of ['index.html', 'accueil.html', 'promo.html', 'eleve.html', 'profs.html', 'exercices.html']) {
     const html = lire(page);
     assert.match(html, new RegExp(`<meta name="version" content="${version}">`));
     for (const [, v] of html.matchAll(/\?v=(\w+)/g)) assert.equal(v, version);

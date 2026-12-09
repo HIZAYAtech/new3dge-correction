@@ -8,7 +8,7 @@ export const MSG_REFUS =
 export const MSG_DESACTIVE = 'Compte désactivé';
 
 const PERIODE_COMPTE = 3 * 60 * 1000;
-const PROMO_URL = () => new URL('promo.html', window.location.href).href;
+const ACCUEIL_URL = () => new URL('accueil.html', window.location.href).href;
 
 /**
  * Demande un lien de connexion.
@@ -35,7 +35,7 @@ export async function demanderLien(emailBrut) {
 export async function envoyerLien(email) {
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: PROMO_URL() },
+    options: { emailRedirectTo: ACCUEIL_URL() },
   });
   if (error) {
     if (error.status === 403) return { ok: false, message: MSG_REFUS };
