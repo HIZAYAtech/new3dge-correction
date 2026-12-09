@@ -1,7 +1,9 @@
 // Écran Connexion : une adresse, puis « Consultez vos mails ».
 import { demanderLien, sessionActive, MSG_REFUS } from './auth.js';
+import { erreurLien, TEXTES_LIEN } from './lien-connexion.js';
 
 const DELAI_RENVOI = 60; // secondes : le délai imposé par Supabase entre deux mails
+const CLE_EMAIL = 'connexion:email'; // dernière adresse qui a reçu un lien, dans ce navigateur
 const $ = (id) => document.getElementById(id);
 const champ = $('email');
 const bouton = $('btn-envoyer');
@@ -46,7 +48,7 @@ $('formulaire').addEventListener('submit', async (ev) => {
   bouton.textContent = 'Envoi…';
   const { ok, message, desactive } = await demander();
   bouton.disabled = false;
-  bouton.textContent = 'Recevoir le lien';
+  bouton.textContent = libelleBouton;
   if (desactive) montrer('desactive');
   else if (ok) montrerEnvoye();
   else direErreur(message);
@@ -60,8 +62,31 @@ async function demander() {
   }
 }
 
+let libelleBouton = 'Recevoir le lien';
+
+function retenirAdresse() {
+  try { localStorage.setItem(CLE_EMAIL, adresse()); } catch { /* sans importance */ }
+}
+
+/** Le lien reçu n'a pas abouti : même formulaire, autres mots, adresse pré-remplie si ce navigateur la connaît. */
+function montrerLienPerime(cas) {
+  const { titre, texte } = TEXTES_LIEN[cas];
+  $('formulaire-titre').textContent = titre;
+  $('formulaire-texte').textContent = texte;
+  libelleBouton = 'Recevoir un nouveau lien';
+  bouton.textContent = libelleBouton;
+  let connue = '';
+  try { connue = localStorage.getItem(CLE_EMAIL) ?? ''; } catch { /* sans importance */ }
+  if (connue) champ.value = connue;
+  champ.removeAttribute('autofocus');
+  history.replaceState(null, '', window.location.pathname); // l'erreur ne reste pas dans l'adresse
+  montrer('formulaire');
+  (connue ? bouton : champ).focus();
+}
+
 // --- Lien envoyé -------------------------------------------------------------------
 function montrerEnvoye() {
+  retenirAdresse();
   $('adresse-envoyee').textContent = adresse();
   $('envoye-msg').textContent = '';
   montrer('envoye');
@@ -109,10 +134,13 @@ $('btn-changer').addEventListener('click', () => {
 import('./charte.js').then(({ interrupteurSombre }) => $('haut').append(interrupteurSombre())).catch(() => {});
 
 // --- Arrivée -----------------------------------------------------------------------
-const motif = new URLSearchParams(window.location.search).get('motif');
+// Lien expiré, déjà servi ou ouvert dans un autre navigateur : un titre, une phrase, l'adresse si elle est
+// connue, et une seule action. Jamais le code d'erreur.
+const motif = new URLSearchParams(window.location.search).get('motif')
+  ?? erreurLien(window.__hashInitial ?? '', window.__requeteInitiale ?? '');
 if (motif === 'refus') direErreur(MSG_REFUS);
-if (motif === 'lien') direErreur('Ce lien a expiré ou a déjà servi. Demandez un nouveau lien.');
 if (motif === 'desactive') montrer('desactive');
+if (motif === 'lien' || motif === 'expire' || motif === 'ailleurs') montrerLienPerime(motif === 'ailleurs' ? 'ailleurs' : 'expire');
 
 // Motif de refus : jamais de retour automatique vers l'accueil, qui renverrait ici.
 if (motif !== 'refus' && motif !== 'desactive' && await sessionActive()) window.location.replace('accueil.html');

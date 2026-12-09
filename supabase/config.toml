@@ -251,10 +251,10 @@ content_path = "./supabase/templates/magic_link.html"
 subject = "Votre lien de connexion — Correction New3dge"
 content_path = "./supabase/templates/confirmation.html"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Invitation (envoyée depuis le tableau de bord Supabase) : même pied que le mail de connexion
+[auth.email.template.invite]
+subject = "Votre accès — Correction New3dge"
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

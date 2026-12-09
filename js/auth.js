@@ -2,6 +2,7 @@ import { supabase } from './supabase.js';
 import { nomProf } from './droits.js';
 import { h, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
+import { erreurLien } from './lien-connexion.js';
 
 export const MSG_REFUS =
   "Cet email n'est pas autorisé. Demandez au superviseur de vous ajouter.";
@@ -57,8 +58,9 @@ export async function envoyerLien(email) {
 export async function exigerProf() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
-    const lienInvalide = (window.__hashInitial || '').includes('error');
-    window.location.replace(lienInvalide ? 'index.html?motif=lien' : 'index.html');
+    // Lien expiré, déjà servi ou ouvert ailleurs : la page de connexion l'explique (jamais le code d'erreur).
+    const lien = erreurLien(window.__hashInitial ?? window.location.hash, window.__requeteInitiale ?? window.location.search);
+    window.location.replace(lien ? `index.html?motif=${lien}` : 'index.html');
     return null;
   }
 
