@@ -19,6 +19,7 @@ import { estConcerne } from './grille.js';
 import { optionsExercices } from './vues.js';
 import { boutonIcone, icone, menu, messages, ranger, segmenteSouple, spinner } from './charte.js';
 import { peutNoter } from './droits.js';
+import { surTelephone, installerFeuille, installerGlisser, remplirBande, compteur } from './telephone.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 const CLE_MEDIAS_MASQUES = 'eleve:medias-masques';
@@ -86,7 +87,10 @@ async function demarrer(prof) {
   const terminerEcritures = () => Promise.all([panneau?.attendre(), visionneuse?.attendre()]);
   /** Promesse : faux s'il reste un commentaire vidéo à garder. */
   const peutFermer = async () => visionneuse?.peutFermer?.() ?? true;
-  const { suivant } = installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
+  const navigation = installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
+  const { suivant } = navigation;
+  // Téléphone : la notation est une feuille posée en bas, à trois crans (js/telephone.js).
+  installerFeuille(travail, $('panneau-grille'), $('grille'), navigation);
   const replier = (idBouton, reglage) => installerRepli(travail, $(idBouton), reglage);
   const cote = replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la colonne de droite' });
   const medias = replier('btn-medias', {
@@ -369,8 +373,16 @@ async function demarrer(prof) {
   function poserSurImage(zone, f) {
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
     const drive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-sm' }, 'Ouvrir dans Drive');
-    const plus = menu({ options: [{ id: 'drive', libelle: 'Ouvrir dans Drive' }], surChoix: () => window.open(lien, '_blank', 'noopener,noreferrer') });
-    plus.element.hidden = true;
+    const telephone = surTelephone();
+    const plus = menu({
+      options: [{ id: 'drive', libelle: 'Ouvrir dans Drive' },
+        // Sur téléphone, on note : comparer, le Tableau et le dessin restent sur ordinateur.
+        ...(telephone ? [{ titre: 'Disponible sur ordinateur' }, { id: 'comparer', libelle: 'Comparer', desactive: true },
+          { id: 'tableau', libelle: 'Tableau', desactive: true }, { id: 'dessin', libelle: 'Dessiner sur l’image', desactive: true }] : [])],
+      surChoix: (id) => { if (id === 'drive') window.open(lien, '_blank', 'noopener,noreferrer'); },
+    });
+    plus.element.hidden = !telephone;
+    drive.hidden = telephone;
     const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
     fermer.id = 'btn-fermer';
     const dossier = f.chemin || 'Racine du dossier';
@@ -381,12 +393,18 @@ async function demarrer(prof) {
     const capsule = h('div', { class: 'sur-actions hz-glass is-capsule', 'data-theme': 'dark' }, drive, plus.element, fermer);
     const bandeau = h('div', { class: 'sur-image', id: 'fichier-ouvert' }, gauche, capsule);
     zone.append(bandeau);
-    rangement = ranger(bandeau, [(oui) => { drive.hidden = oui; plus.element.hidden = !oui; }]);
+    if (!telephone) rangement = ranger(bandeau, [(oui) => { drive.hidden = oui; plus.element.hidden = !oui; }]);
+    // Téléphone : « 3 / 12 » sur l'image, et les fichiers en bande dessous (cachés sur ordinateur).
+    const suite = ordreFichiers();
+    const rang = suite.findIndex((x) => x.id === f.id);
+    if (rang !== -1) zone.append(compteur(rang + 1, suite.length));
+    remplirBande($('bande'), rang === -1 ? [] : suite, f.id, (x) => h('span', { class: 'bande-image' }, imageCarte(x, 220)), (id) => selectionner(id));
   }
 
   function afficherVisionneuse(f) {
     const sorte = f && sorteDe(f);
     const zone = preparerVisionneuse(f ? 'fichier' : '');
+    if (!f) { travail.classList.remove('plein-ecran'); vider($('bande')); }
     affichages.definir(sorte);
     retenirTableau();
     if (!f) return;
@@ -458,6 +476,12 @@ async function demarrer(prof) {
     const ouvert = fichiers.find((f) => f.id === selection);
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && ouvert && estVideo(ouvert.name)) return;
     ev.preventDefault();
+    allerFichier(sens);
+  });
+
+  /** Fichier précédent (-1) ou suivant (1), dans l'ordre de la colonne des médias. */
+  function allerFichier(sens) {
+    if (!selection || comparee || visionneuse?.tableau) return;
     const suite = ordreFichiers();
     const i = suite.findIndex((f) => f.id === selection);
     const cible = i === -1 ? null : suite[i + sens];
@@ -467,7 +491,11 @@ async function demarrer(prof) {
     const repli = carte?.closest('details:not([open])');
     if (repli) repli.open = true;
     selectionner(cible.id);
-  });
+  }
+  // Téléphone : glisser sur le fichier ouvert = voisin ; tap sur l'image = plein écran, re-tap = retour.
+  $('visionneuse').addEventListener('glisser-fichier', (ev) => allerFichier(ev.detail));
+  installerGlisser($('visionneuse'), allerFichier);
+  $('visionneuse').addEventListener('tap-image', () => travail.classList.toggle('plein-ecran'));
 
   // --- Comparaison -----------------------------------------------------------------
   let derniere = null; // { avant, apres } : dernière paire comparée
@@ -672,7 +700,7 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
     if (ev.key === 'j' || ev.key === 'J') aller(suivant);
     if (ev.key === 'k' || ev.key === 'K') aller(precedent);
   });
-  return { suivant };
+  return { precedent, suivant, aller };
 }
 
 function afficherErreurPage(message) {

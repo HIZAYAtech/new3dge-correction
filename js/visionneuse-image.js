@@ -8,6 +8,7 @@
 import { h, vider, raccourcisInactifs } from './dom.js';
 import { boutonIcone, confirmer, icone } from './charte.js';
 import { urlImage } from './drive.js';
+import { surTelephone } from './telephone.js';
 import {
   chargerCalques, creerCalque, modifierCalque, supprimerCalque, creerAnnotation, supprimerAnnotation,
 } from './annotations.js';
@@ -30,6 +31,7 @@ export const OUTILS = [
 const ZOOM_MIN = 0.02;
 const ZOOM_MAX = 32;
 const PLACE_OUTILS = 72; // px sous l'image, pour que les outils ne la couvrent pas
+const PLACE_COMPTEUR = 56; // sur téléphone, pas d'outils : seulement le compteur « 3 / 12 »
 const DUREE_ENREGISTRE = 2000;
 const CLE_PREFS = 'visionneuse:prefs';
 const NS_SVG = 'http://www.w3.org/2000/svg';
@@ -175,7 +177,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     if (!etat.l) return;
     const r = scene.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const haut = Math.max(r.height - PLACE_OUTILS, r.height / 2);
+    const haut = Math.max(r.height - (surTelephone() ? PLACE_COMPTEUR : PLACE_OUTILS), r.height / 2);
     etat.zoom = Math.min(r.width / etat.l, haut / etat.h);
     etat.tx = (r.width - etat.l * etat.zoom) / 2;
     etat.ty = Math.min((r.height - etat.h * etat.zoom) / 2, haut - etat.h * etat.zoom); // au milieu, sans passer sous les outils
@@ -499,6 +501,92 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     bulle.hidden = false;
   }
 
+  // --- Téléphone : au doigt, pas de dessin (disponible sur ordinateur). Pincer = zoom, double tap = ajuster,
+  // glisser à plat (image ajustée) = fichier voisin, tap = plein écran. Écouté avant les gestes de la souris.
+  const doigts = new Map();
+  let toucher = null; // { x, y, tx, ty, bouge } : un doigt ; { d0, z0, m0, tx, ty } : deux
+  let dernierTap = 0;
+  let minuterieTap = null;
+  const signaler = (nom, detail) => zone.dispatchEvent(new CustomEvent(nom, { bubbles: true, detail }));
+  const milieu = () => { const [a, b] = [...doigts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+  const auDoigt = (ev) => ev.pointerType === 'touch' && surTelephone();
+  scene.addEventListener('pointerdown', (ev) => {
+    if (!auDoigt(ev)) return;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    if (!etat.l) return;
+    const r = scene.getBoundingClientRect();
+    doigts.set(ev.pointerId, { x: ev.clientX - r.left, y: ev.clientY - r.top });
+    try { scene.setPointerCapture(ev.pointerId); } catch { /* doigt déjà levé */ }
+    if (doigts.size === 2) {
+      const m = milieu();
+      toucher = { pince: true, d0: m.d, z0: etat.zoom, m0: m, tx: etat.tx, ty: etat.ty };
+    } else if (doigts.size === 1) {
+      toucher = { x: ev.clientX, y: ev.clientY, tx: etat.tx, ty: etat.ty, ajuste: etat.ajuste, bouge: false };
+    }
+  }, { capture: true });
+  scene.addEventListener('pointermove', (ev) => {
+    if (!auDoigt(ev)) return;
+    ev.stopImmediatePropagation();
+    if (!doigts.has(ev.pointerId) || !toucher) return;
+    const r = scene.getBoundingClientRect();
+    doigts.set(ev.pointerId, { x: ev.clientX - r.left, y: ev.clientY - r.top });
+    if (toucher.pince && doigts.size >= 2) {
+      const m = milieu();
+      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, toucher.z0 * m.d / toucher.d0));
+      const k = zoom / toucher.z0;
+      etat.zoom = zoom;
+      etat.tx = m.x - (toucher.m0.x - toucher.tx) * k;
+      etat.ty = m.y - (toucher.m0.y - toucher.ty) * k;
+      etat.ajuste = false;
+      appliquerTransformation();
+      return;
+    }
+    if (toucher.pince) return;
+    const dx = ev.clientX - toucher.x, dy = ev.clientY - toucher.y;
+    if (!toucher.bouge && Math.hypot(dx, dy) < 8) return;
+    toucher.bouge = true;
+    // Ajustée : l'image suit le doigt à l'horizontale (on tourne la page) ; zoomée : on la déplace.
+    etat.tx = toucher.tx + dx;
+    if (!toucher.ajuste) { etat.ty = toucher.ty + dy; etat.ajuste = false; }
+    appliquerTransformation();
+  }, { capture: true });
+  const leverDoigt = (ev) => {
+    if (!auDoigt(ev)) return;
+    ev.stopImmediatePropagation();
+    if (!doigts.delete(ev.pointerId) || !toucher) return;
+    const t = toucher;
+    if (t.pince) {
+      if (doigts.size) return; // le second doigt se lève ensuite
+      toucher = null;
+      const r = scene.getBoundingClientRect();
+      if (etat.l * etat.zoom < r.width && etat.h * etat.zoom < r.height) ajuster(); // plus petit que l'écran : ajustée
+      return;
+    }
+    toucher = null;
+    if (ev.type === 'pointercancel') { if (t.ajuste) ajuster(); return; }
+    const dx = ev.clientX - t.x, dy = ev.clientY - t.y;
+    if (t.bouge) {
+      if (t.ajuste) {
+        if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) signaler('glisser-fichier', dx < 0 ? 1 : -1);
+        ajuster(); // revient en place (ou s'en va, si un autre fichier s'ouvre)
+      }
+      return;
+    }
+    // Tap : simple = plein écran (après un court délai), double = ajuster.
+    const maintenant = performance.now();
+    if (maintenant - dernierTap < 300) {
+      clearTimeout(minuterieTap);
+      dernierTap = 0;
+      ajuster();
+      return;
+    }
+    dernierTap = maintenant;
+    minuterieTap = setTimeout(() => signaler('tap-image'), 300);
+  };
+  scene.addEventListener('pointerup', leverDoigt, { capture: true });
+  scene.addEventListener('pointercancel', leverDoigt, { capture: true });
+
   scene.addEventListener('pointerdown', (ev) => {
     if (!etat.l || ev.target === saisie) return;
     if (ev.button !== 0 && ev.button !== 1) return;
@@ -744,6 +832,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     detruire() {
       etat.detruit = true;
       clearTimeout(minuterieEtat);
+      clearTimeout(minuterieTap);
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('keyup', surRelache);
       window.removeEventListener('blur', surPerteFocus);

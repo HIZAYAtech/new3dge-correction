@@ -234,6 +234,16 @@ Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le fer
 - Tous les menus s'ouvrent dans une couche au-dessus de tout (posés à la fin de la page, `menu()` dans `js/charte.js`) : jamais coupés par l'en-tête ou un panneau, surface pleine, sous leur bouton ou au-dessus si la place manque en bas. Ni séparateur en tête ou en fin, ni retrait à gauche quand aucune ligne n'a d'icône ou de coche.
 - Quand la place manque, dans l'ordre : les actions secondaires passent dans « Plus d'options » (⋯), puis les choix segmentés deviennent des menus déroulants, puis la notation passe sous l'image (fenêtre de 1000 px ou moins). Aucun texte ne passe à la ligne dans une capsule ; aucun nom n'est coupé.
 
+## Sur téléphone
+
+Sur un téléphone en portrait (moins de 700 px de large), on note ; la gestion reste sur ordinateur (`js/telephone.js`, blocs `max-width: 699.98px` des CSS). Au-delà, rien ne change.
+
+- **Écran Élève** : en-tête sur une ligne (‹, le nom, l'exercice). L'image en haut ; glisser à gauche ou à droite = fichier suivant ou précédent, compteur « 3 / 12 » en capsule translucide ; pincer = zoom, double tap = ajuster ; tap = plein écran, un autre tap pour revenir. Vidéos : lecture, image par image et commentaires comme sur ordinateur (un tap sur la vidéo la met en pause), glisser = fichier voisin. Sous l'image, les fichiers en bande défilante, le courant marqué.
+- **Feuille de notation** posée en bas, à trois crans, qu'on tire par sa poignée (un tap l'ouvre ou la réduit) : réduite (« Notation · 4 / 8 critères » et élève précédent / suivant), à mi-hauteur par défaut (les critères défilent, l'image reste visible au-dessus), pleine (jusqu'au commentaire général). Le cran est gardé d'un élève à l'autre.
+- **Accueil** : une colonne ; l'action principale en bas, grande, au-dessus de la Nav en barre (absente de l'écran Élève).
+- « Disponible sur ordinateur » : Profs, Exercices, l'export vers le Sheet, Comparer, Tableau et le dessin sur l'image (dans le menu ⋯ de l'image).
+- Zones tactiles d'au moins 44 px ; encoche et barre d'accueil respectées (`viewport-fit=cover`, `safe-area`).
+
 ## Comparaison
 
 « Comparer » (au-dessus de l'image) : deux images, ou deux vidéos, du même élève. Ouverts d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu, sinon le fichier ouvert et son voisin ; un fichier déjà ouvert passe devant. Les deux se choisissent dans le menu « Choisir les fichiers… » (noms complets) ; leurs noms sont écrits en bas de l'image, avant à gauche, après à droite.

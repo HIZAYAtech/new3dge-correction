@@ -2,6 +2,7 @@ import { h, vider } from './dom.js';
 import { deconnecter } from './auth.js';
 import { estSuperviseur } from './droits.js';
 import { icone, menu, optionSombre } from './charte.js';
+import { surOrdinateur } from './telephone.js';
 
 /** Menu du compte, en haut à droite de chaque écran : interrupteur « Sombre » et déconnexion. */
 export function compte(prof) {
@@ -26,6 +27,9 @@ export function afficherCadre(prof, page) {
     h('span', { class: 'titre-app' }, 'Correction ', h('span', { class: 'hz-brand' }, 'New3dge')),
     compte(prof));
   barre.hidden = false;
+  // Profs et Exercices : la gestion se fait sur ordinateur ; sur téléphone, une phrase à la place (css/ecran.css).
+  const gestion = { profs: 'Profs', exercices: 'Exercices' }[page];
+  if (gestion && !barre.parentElement.querySelector(':scope > .sur-ordinateur')) barre.after(surOrdinateur(gestion));
 
   const nav = document.getElementById('nav');
   const lien = (cible, nomIcone, libelle) => h('a', { class: 'hz-nav-item', href: `${cible}.html`, 'aria-current': cible === page && 'page' },

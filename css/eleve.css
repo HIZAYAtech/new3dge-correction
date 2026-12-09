@@ -292,3 +292,98 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   .vignettes, .sans-fichier .vignettes, .sans-fichier :is(#planche, .captures) .vignettes { --large: 140px; gap: var(--space-4); }
 }
 .sur-image [data-theme="dark"] { --ink-2: #d6d6d6; --ink-3: #d6d6d6; }
+
+/* ── Téléphone (portrait, moins de 700 px) : on note. L'image en haut, les fichiers en bande dessous,
+   la notation dans une feuille posée en bas, à trois crans (js/telephone.js). Rien ne change au-delà. ── */
+.bande, .vi-compteur, .feuille-tete { display: none; }
+@media (max-width: 699.98px) {
+  body {
+    height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    --feuille-reduite: calc(64px + env(safe-area-inset-bottom));
+    --feuille-mi: 42dvh;
+    --feuille-pleine: calc(100dvh - 56px - env(safe-area-inset-top));
+  }
+  .travail { --feuille-place: var(--feuille-mi); }
+  .travail.feuille-reduite { --feuille-place: var(--feuille-reduite); }
+
+  /* En-tête : retour, nom, exercice. Élèves voisins dans la feuille ; compte et Sombre sur l'Accueil. */
+  /* Une seule ligne : ‹ (retour à Promo), le nom, l'exercice à droite */
+  .barre.hz-toolbar { flex-wrap: nowrap; align-items: center; padding: max(var(--space-1), env(safe-area-inset-top)) var(--space-3) var(--space-1) var(--space-1); gap: var(--space-2); min-height: 0; }
+  .barre .hz-toolbar-lead { flex: 1 1 auto; min-width: 0; flex-direction: row; align-items: center; gap: 0; }
+  .barre .hz-toolbar-titles { min-width: 0; }
+  .barre .hz-toolbar-title { font-size: 17px; line-height: 22px; overflow-wrap: break-word; }
+  .barre .hz-back { flex: none; width: 44px; min-height: 44px; justify-content: center; font-size: 0; display: inline-flex; align-items: center; }
+  .barre .hz-back .hz-icon { width: 20px; height: 20px; }
+  .barre .departement, .barre .suite, .barre .compte { display: none; }
+  .barre .hz-toolbar-actions { flex: none; flex-wrap: nowrap; }
+  .barre .hz-toolbar-actions .hz-btn { min-height: 44px; }
+  .exercice-seul { line-height: 44px; }
+
+  /* Écran : l'image (ou les vignettes, rien d'ouvert), puis la bande ; la place de la feuille en bas */
+  .travail, .travail.sans-fichier, .travail.medias-masques:not(.sans-fichier), .travail.en-tableau {
+    min-height: 0; column-gap: 0; padding: 0 0 var(--feuille-place);
+    grid-template: "image" minmax(0, 1fr) "bande" auto / minmax(0, 1fr);
+  }
+  .travail.sans-fichier { grid-template: "vues" auto "fichiers" minmax(0, 1fr) / minmax(0, 1fr); padding-inline: var(--space-4); }
+  .travail:not(.sans-fichier) :is(.vues, .fichiers), .affichages, #btn-medias { display: none; }
+  .sans-fichier .fichiers { display: block; max-height: none; overflow: hidden auto; margin: 0; padding: var(--space-2) 0 var(--space-6); }
+  .vues { padding-top: var(--space-2); }
+  .vues .hz-seg-sm button { min-height: 44px; }
+  .visionneuse, .visionneuse:not([hidden]) { height: auto; max-height: none; padding: 0; }
+  .vi-titre { margin: 0; padding: var(--space-1) var(--space-4); font-size: 13px; line-height: 18px; }
+  .vi-outils, .calques, .cote #calques { display: none !important; } /* dessin et calques : sur ordinateur */
+  .sur-actions .hz-iconbtn, .sur-actions .hz-menu > .hz-iconbtn { width: 44px; height: 44px; }
+  .sur-actions.hz-glass.is-capsule { border-radius: var(--radius-pill); }
+  .vi-compteur { display: inline-flex; position: absolute; z-index: 3; left: 50%; bottom: var(--space-3); transform: translateX(-50%); align-items: center; min-height: 32px; padding: 0 var(--space-3); font-family: var(--font-mono); font-size: 13px; line-height: 18px; color: var(--ink); pointer-events: none; }
+
+  /* Bande de miniatures, sous l'image ; la courante marquée */
+  .bande { grid-area: bande; display: flex; gap: var(--space-2); overflow: auto hidden; padding: var(--space-2) var(--space-4); scrollbar-width: none; }
+  .bande::-webkit-scrollbar { display: none; }
+  .bande:empty { display: none; }
+  .bande-item { flex: none; position: relative; width: 64px; height: 48px; padding: 0; border: 0; border-radius: 8px; background: var(--surface-sunken); cursor: pointer; isolation: isolate; }
+  .bande-image { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; display: grid; place-items: center; }
+  .bande-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .bande-item.selectionne { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+  .bande-item .vignette-ext { font-size: 11px; }
+
+  /* La feuille de notation */
+  .cote, .travail .cote {
+    position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; margin: 0;
+    height: var(--feuille-mi); display: flex; flex-direction: column;
+    overflow: hidden auto; overscroll-behavior: contain;
+    border-radius: 28px 28px 0 0; padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface-raised); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+    transition: height var(--duration-2) var(--ease-out);
+  }
+  .cote::before { display: none; }
+  .feuille-reduite .cote { height: var(--feuille-reduite); overflow: hidden; }
+  .feuille-pleine .cote { height: var(--feuille-pleine); }
+  .feuille-tiree .cote { transition: none; }
+  .grille-repliee .cote { display: flex; } /* G ne replie rien sur téléphone */
+  .travail.grille-repliee { --notation: 0px; }
+  .feuille-tete { position: sticky; top: 0; z-index: 2; flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: 64px; box-sizing: border-box; padding: var(--space-3) var(--space-2) var(--space-1) var(--space-6); background: var(--surface-raised); touch-action: none; }
+  .feuille-poignee { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: var(--radius-pill); background: var(--line-control); }
+  .feuille-bascule { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--ink); text-align: left; cursor: pointer; }
+  .feuille-bascule:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-1); }
+  .feuille-nav { flex: none; display: flex; gap: var(--space-1); }
+  .feuille-nav .hz-iconbtn { width: 44px; height: 44px; }
+  .feuille-nav .hz-iconbtn:disabled { opacity: .4; }
+  .cote .notation { flex: none; }
+  .notation-tete { min-height: 0; padding: 0 var(--space-4) 0 var(--space-6); margin: 0; }
+  .notation-tete .notation-titre { display: none; }
+  .notation-tete:not(:has(.grille-etat:not(:empty), .hz-menu)) { display: none; }
+  .notation-tete .hz-iconbtn { width: 44px; height: 44px; }
+  .notation-corps { overflow: visible; padding: 0 var(--space-6) var(--space-8); }
+  .grille-ligne .hz-scale-bar { height: 44px; }
+  .grille-critere { padding-bottom: var(--space-6); } /* Non Rendu, Triche restent avec leur critère */
+  .grille-hors, .grille-commentaire .hz-btn { min-height: 44px; }
+  .commentaires { padding: 0 var(--space-6) var(--space-8); }
+
+  /* Plein écran : un tap sur l'image ; un autre pour revenir */
+  .plein-ecran { padding: 0 !important; }
+  body:has(.plein-ecran) .barre, .plein-ecran :is(.cote, .bande, .vi-titre, .sur-image) { display: none !important; }
+  .plein-ecran .visionneuse { padding-top: env(safe-area-inset-top); }
+
+  .avis { bottom: calc(var(--feuille-reduite) + var(--space-3)); }
+  body:has(.feuille-mi) .avis, body:has(.feuille-pleine) .avis { bottom: calc(var(--feuille-mi) + var(--space-3)); }
+}

@@ -3,6 +3,10 @@
 
 .contenu { padding-block: var(--space-6) var(--space-12); gap: var(--space-12); }
 
+/* « Bonjour Camille », la date dessous, plus petite */
+.hz-toolbar-titles:has(#date) { flex-direction: column; align-items: flex-start; row-gap: var(--space-1); }
+#date { font-family: var(--font-sans); font-size: 15px; line-height: 22px; color: var(--ink-2); white-space: normal; }
+
 /* Résumé et action principale */
 .ouverture { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
 .chapeau { margin: 0; max-width: 560px; font-size: 17px; line-height: 26px; color: var(--ink-2); }
@@ -16,3 +20,10 @@
 .hz-section-title { outline: none; }
 .hz-list-value { min-width: 0; white-space: nowrap; }
 
+
+/* Téléphone : une colonne ; l'action principale en bas, grande, au-dessus de la Nav */
+@media (max-width: 699.98px) {
+  .contenu { padding-bottom: calc(52px + var(--space-6) * 2); }
+  .reprise { flex-direction: column; align-items: flex-start; }
+  #btn-reprendre { position: fixed; z-index: 5; left: var(--space-3); right: var(--space-3); bottom: calc(var(--barre-nav, 72px) + var(--space-3) + env(safe-area-inset-bottom)); height: 52px; font-size: 17px; justify-content: center; }
+}

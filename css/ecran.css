@@ -50,3 +50,21 @@ a.hz-nav-item { text-decoration: none; }
 /* Messages : au-dessus de la Nav du bas ; fiche ouverte, sous la liste */
 @media (max-width: 900px) { body:has(> .hz-nav-bar:not([hidden])) > .avis { bottom: calc(64px + var(--space-4)); } }
 @media (min-width: 901px) { body:has(.fiche:not([hidden])) > .avis { right: calc(var(--inspector-width) + var(--space-6)); } }
+
+/* Téléphone : on note ; la gestion (Profs, Exercices, export) reste sur ordinateur (js/telephone.js). */
+.sur-ordinateur, .sur-ordinateur-court { display: none; }
+@media (max-width: 699.98px) {
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .hz-nav-bar { margin-bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); }
+  .hz-nav-bar .hz-nav-item { min-height: 48px; }
+  .barre .hz-menu .hz-btn, .barre .hz-btn { min-height: 44px; }
+  .hz-toolbar-actions :is(.hz-btn, .hz-iconbtn) { min-height: 44px; }
+  .hz-toolbar-actions .hz-iconbtn { min-width: 44px; }
+  .corps:has(> .sur-ordinateur) > .ecran { display: none !important; }
+  .sur-ordinateur { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-12) var(--space-6); }
+  .sur-ordinateur-titre { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ink); }
+  .sur-ordinateur-texte { margin: 0; font-size: 15px; line-height: 22px; color: var(--ink-2); }
+  .sur-ordinateur .hz-btn { min-height: 44px; text-decoration: none; }
+  #btn-export { display: none !important; }
+  #btn-export:not([hidden]) + .sur-ordinateur-court { display: inline; font-size: 13px; line-height: 44px; color: var(--ink-3); white-space: nowrap; }
+}
