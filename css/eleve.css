@@ -20,7 +20,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 /* Trois colonnes. Rien d'ouvert : les vignettes prennent la place de l'image ; comparaison ou médias masqués : elles s'effacent. */
 .travail {
-  --fichiers: 184px; --notation: 320px;
+  --fichiers: 200px; --notation: 320px;
   display: grid; column-gap: var(--space-6); padding: 0 0 0 var(--space-6);
   grid-template: "vues affichages notation" auto "fichiers image notation" minmax(0, 1fr) / var(--fichiers) minmax(0, 1fr) var(--notation);
 }
@@ -30,23 +30,42 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .travail.grille-repliee { --notation: 0px; column-gap: var(--space-6); }
 .grille-repliee .cote, .medias-masques:not(.sans-fichier) :is(.vues, .fichiers) { display: none; } /* en comparaison aussi : rien ne bouge en passant d'Image à Comparer */
 .sans-fichier #btn-medias { visibility: hidden; } /* sa place est gardée : rien ne bouge à l'ouverture d'un fichier */
+.sans-fichier .affichages #btn-medias { display: none; }
 /* Tableau : tout le rendu y est déjà, il prend la place de la colonne des médias. Les colonnes ne bougent pas. */
 .travail.en-tableau { grid-template-areas: "vues affichages notation" "image image notation"; }
 .en-tableau .fichiers { display: none; }
 .en-tableau :is(.vues, #btn-medias) { visibility: hidden; }
-.vues { grid-area: vues; padding-top: var(--space-3); }
-.vues .hz-seg-sm button { padding-block: 6px; } /* même hauteur que l'autre sélecteur */
-.affichages { grid-area: affichages; display: flex; align-items: flex-start; gap: var(--space-4); padding-block: var(--space-3); min-height: 36px; }
+/* En tête de la colonne des fichiers : Exercice / Tout le rendu, et le bouton qui la replie.
+   Au-dessus de l'image : le seul choix de l'affichage. Le reste flotte sur l'image. */
+.vues { grid-area: vues; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-2); padding-top: var(--space-3); }
+.vues .hz-seg-sm button { padding: 6px var(--space-2); } /* même hauteur que l'autre sélecteur ; serré : le bouton de repli tient à côté */
+.vues #btn-medias { margin-left: auto; }
+.affichages { grid-area: affichages; min-width: 0; display: flex; align-items: flex-start; gap: var(--space-4); padding-block: var(--space-3); min-height: 36px; }
 .affichages .hz-seg { flex: none; }
 .hz-seg button:disabled { opacity: .4; cursor: default; color: var(--ink-2); }
+.hz-btn.hz-seg-menu { height: 36px; } /* même hauteur que le sélecteur qu'il remplace */
 #btn-medias { flex: none; margin: 2px calc(-1 * var(--space-2)) 0; }
+.vues #btn-medias { margin: 2px calc(-1 * var(--space-2)) 0 auto; }
 #btn-medias .hz-icon { transform: scaleX(-1); } /* panneau de gauche */
 #btn-grille { flex: none; margin: 2px calc(-1 * var(--space-2)) 0 auto; }
-.fichier-ouvert { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-1); min-height: 36px; }
-.fichier-ouvert:empty { display: none; }
-.nom-fichier { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink-2); overflow-wrap: anywhere; }
-.fichier-ouvert .hz-btn { flex: none; text-decoration: none; color: var(--ink-2); font-weight: 400; }
-.fichier-ouvert .hz-iconbtn { flex: none; }
+
+/* Posé sur l'image, en haut : le nom (mono, collé au coin, sur plusieurs lignes s'il le faut), et une capsule
+   translucide pour les actions. Le dessin reste possible sous le nom. */
+.visionneuse { position: relative; }
+.sur-image { position: absolute; z-index: 3; top: var(--space-3); left: var(--space-3); right: var(--space-3); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); pointer-events: none; }
+.sur-gauche { flex: 0 1 auto; min-width: 160px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.sur-gauche:empty { min-width: 0; }
+.nom-fichier, .cmp-tag { margin: 0; max-width: 100%; padding: 2px 6px; font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-weight: 400; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-1); overflow-wrap: anywhere; pointer-events: none; }
+.sur-gauche .vi-enregistrement.hz-glass { position: static; max-width: 100%; }
+.sur-actions { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; align-items: center; gap: 2px; padding: var(--space-1); pointer-events: auto; }
+.sur-actions > * { flex: none; }
+.sur-actions .hz-btn { color: var(--ink); font-weight: 400; text-decoration: none; background: transparent; }
+.sur-actions .hz-btn:hover { background: var(--fill-hover); }
+.sur-actions .hz-iconbtn { color: var(--ink); }
+.sur-actions .hz-seg { background: transparent; }
+.sur-filet { width: 1px; height: 16px; margin-inline: var(--space-1); background: var(--rule); }
+.illisible { align-content: center; gap: var(--space-3); }
+.illisible .hz-btn { text-decoration: none; }
 
 /* Barres de défilement fines, dans leur propre place : jamais par-dessus le contenu, rien ne bouge. */
 :is(.fichiers, .notation, .calques-corps, .vv-liste)::-webkit-scrollbar { width: var(--space-3); }
@@ -218,9 +237,7 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .tb-carte.selectionne::before { content: ""; position: absolute; left: -8px; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .tb-carte.attenue { opacity: .4; }
 .tb-carte.attenue:is(:hover, :focus-visible, .selectionne) { opacity: 1; }
-.tb-zoom { min-width: 48px; font-family: var(--font-mono); font-size: 13px; line-height: 18px; text-align: center; color: var(--ink-3); }
-.tb-outils { flex: none; display: flex; align-items: center; }
-.fichier-ouvert .tb-titre { flex: 1 0 auto; white-space: nowrap; }
+.tb-zoom { min-width: 48px; font-family: var(--font-mono); font-size: 13px; line-height: 18px; text-align: center; color: var(--ink-2); }
 
 /* Messages : au-dessus des outils */
 .avis { bottom: calc(var(--space-16) + var(--space-6)); }
@@ -232,7 +249,6 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   .travail.sans-fichier { grid-template-areas: "vues affichages" "fichiers fichiers" "notation notation"; }
   .travail.medias-masques:not(.sans-fichier) { padding-right: var(--space-6); grid-template: "affichages" auto "image" auto "notation" auto / minmax(0, 1fr); }
   .travail.en-tableau { grid-template-areas: "vues affichages" "image image" "notation notation"; }
-  .fichier-ouvert .tb-titre { visibility: hidden; flex: 1; } /* la place manque : le nombre de fichiers s'efface */
   .fichiers, .visionneuse { max-height: 80vh; }
   .visionneuse { height: 80vh; }
   .cote { flex-direction: column-reverse; border-left: 0; margin-inline: calc(-1 * var(--space-3)); }
@@ -244,9 +260,8 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
   .travail.medias-masques:not(.sans-fichier) { padding-inline: var(--space-4); }
   .travail.en-tableau { grid-template-areas: "affichages" "image" "notation"; }
   .en-tableau .vues { display: none; }
-  .affichages, .fichier-ouvert { flex-wrap: wrap; }
-  .fichier-ouvert { flex-basis: 100%; order: 1; }
   .visionneuse { height: 60vh; }
   .fichiers { max-height: none; padding-top: var(--space-4); }
   .vignettes, .sans-fichier .vignettes, .sans-fichier :is(#planche, .captures) .vignettes { --large: 140px; gap: var(--space-4); }
 }
+.sur-image [data-theme="dark"] { --ink-2: #d6d6d6; --ink-3: #d6d6d6; }

@@ -60,11 +60,11 @@ export function completerPaire(fichiers, { avant = null, apres = null }, sorte, 
 const secondes = (s) => `${s.toFixed(1).replace('.', ',')} s`;
 const nombre = (n) => String(n).replace('.', ',');
 
-/** Avertissement si deux vidéos ne sont pas directement comparables, sinon ''. */
-export function avertissement(a, b) {
+/** Ce qui empêche deux vidéos d'être directement comparables : [{ mot, valeur }] (Status), vide sinon. */
+export function ecarts(a, b) {
   const duree = (r) => r.images / r.cadence;
-  const morceaux = [];
-  if (a.cadence !== b.cadence) morceaux.push(`cadences différentes : ${nombre(a.cadence)} et ${nombre(b.cadence)} i/s`);
-  if (Math.abs(duree(a) - duree(b)) > 1 / Math.min(a.cadence, b.cadence)) morceaux.push(`durées différentes : ${secondes(duree(a))} et ${secondes(duree(b))}`);
-  return morceaux.join(' · ');
+  const liste = [];
+  if (a.cadence !== b.cadence) liste.push({ mot: 'Cadences différentes', valeur: `${nombre(a.cadence)} / ${nombre(b.cadence)} i/s` });
+  if (Math.abs(duree(a) - duree(b)) > 1 / Math.min(a.cadence, b.cadence)) liste.push({ mot: 'Durées différentes', valeur: `${secondes(duree(a))} / ${secondes(duree(b))}` });
+  return liste;
 }

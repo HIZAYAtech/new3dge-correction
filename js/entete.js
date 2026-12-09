@@ -1,12 +1,18 @@
 import { h, vider } from './dom.js';
 import { deconnecter } from './auth.js';
 import { estSuperviseur } from './droits.js';
-import { icone, interrupteurSombre, menu } from './charte.js';
+import { icone, menu, optionSombre } from './charte.js';
 
-/** Interrupteur « Sombre » et menu du compte, en haut à droite de chaque écran. */
-export const compte = (prof) => h('span', { class: 'compte' },
-  interrupteurSombre(),
-  menu({ libelle: prof.nom, classe: 'hz-btn hz-btn-plain hz-btn-sm', options: [{ id: 'sortir', libelle: 'Se déconnecter' }], surChoix: deconnecter }).element);
+/** Menu du compte, en haut à droite de chaque écran : interrupteur « Sombre » et déconnexion. */
+export function compte(prof) {
+  const options = () => [optionSombre(), { separateur: true }, { id: 'sortir', libelle: 'Se déconnecter' }];
+  const choix = menu({
+    libelle: prof.nom, classe: 'hz-btn hz-btn-plain hz-btn-sm', options: options(),
+    surChoix: (id, allume) => { if (id === 'sombre') window.theme.choisir(allume); else deconnecter(); },
+  });
+  document.addEventListener('theme', () => choix.definir(options())); // changé ailleurs (autre onglet, système)
+  return h('span', { class: 'compte' }, choix.element);
+}
 
 const ETROIT = matchMedia('(max-width: 900px)'); // comme css/ecran.css
 

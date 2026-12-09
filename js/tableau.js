@@ -11,6 +11,7 @@ const H = 180;
 const ECART_CARTES = 16;
 const ECART_GROUPES = 96;
 const MARGE = 64;
+const HAUT = 48; // px à l'écran, gardés libres en haut : la capsule ne cache aucun titre de dossier
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 4;
 const PAS = 80; // px à l'écran, par appui sur une flèche
@@ -61,7 +62,6 @@ function meilleureLargeur(tailles, lE, hE) {
 
 /**
  * @param zone     élément où dessiner (la place de la visionneuse)
- * @param tete     barre au-dessus (titre, zoom, fermer)
  * @param groupes  () => [{ chemin, fichiers }] : relu à chaque recharger() ; null tant que le Drive n'est pas lu
  * @param etatDe   (fichier) => texte qui change quand le fichier change (nom, contenu, miniature)
  * @param classe   (fichier) => '' | 'de-exercice' | 'attenue'
@@ -72,25 +72,24 @@ function meilleureLargeur(tailles, lE, hE) {
  * @param fermer   () => ferme le tableau
  * @param depart   { tx, ty, zoom } : vue à reprendre (retour d'un fichier), sinon tout voir
  */
-export function ouvrirTableau(zone, { tete, groupes, etatDe, classe, image, nom, video, ouvrir, fermer, depart = null }) {
+export function ouvrirTableau(zone, { groupes, etatDe, classe, image, nom, video, ouvrir, fermer, depart = null }) {
   const etat = { tx: 0, ty: 0, zoom: 1, ajuste: true, choisi: null, geste: null };
   const plan = h('div', { class: 'tb-plan' });
   const scene = h('div', { class: 'tb-scene', tabindex: '0', role: 'application', 'aria-roledescription': 'tableau', 'aria-label': 'Tout le rendu : glisser pour se déplacer, pincer pour zoomer, double-clic pour ouvrir' }, plan);
   const bulle = h('div', { class: 'vignette-bulle', 'aria-hidden': 'true', hidden: true });
   const attente = h('p', { class: 'attente tb-attente', hidden: true });
-  vider(zone, h('div', { class: 'tb' }, scene, attente), bulle);
 
-  // --- Barre -------------------------------------------------------------------------
+  // --- Posé sur la surface : le nombre de fichiers au coin, le zoom et la fermeture dans une capsule ---
   const lecture = h('span', { class: 'tb-zoom', 'aria-live': 'polite' });
   const titre = h('h2', { class: 'nom-fichier tb-titre' });
-  vider(tete,
-    titre,
-    h('span', { class: 'tb-outils' },
-      boutonIcone('moins', 'Dézoomer (−)', () => zoomerCentre(1 / 1.25)),
-      lecture,
-      boutonIcone('plus', 'Zoomer (+)', () => zoomerCentre(1.25)),
-      boutonIcone('ajuster', 'Tout voir (F)', () => ajuster())),
+  const capsule = h('div', { class: 'sur-actions tb-outils hz-glass is-capsule', 'data-theme': 'dark' },
+    boutonIcone('moins', 'Dézoomer (−)', () => zoomerCentre(1 / 1.25)),
+    lecture,
+    boutonIcone('plus', 'Zoomer (+)', () => zoomerCentre(1.25)),
+    boutonIcone('ajuster', 'Tout voir (F)', () => ajuster()),
+    h('span', { class: 'sur-filet', 'aria-hidden': 'true' }),
     Object.assign(boutonIcone('fermer', 'Fermer le tableau', fermer), { id: 'btn-fermer' }));
+  vider(zone, h('div', { class: 'tb' }, scene, attente, h('div', { class: 'sur-image' }, h('div', { class: 'sur-gauche' }, titre), capsule)), bulle);
 
   // --- Contenu -------------------------------------------------------------------------
   let dessine = null; // ce qui est à l'écran : rien n'est redessiné si rien n'a changé
@@ -101,6 +100,7 @@ export function ouvrirTableau(zone, { tete, groupes, etatDe, classe, image, nom,
     dessine = signature;
     if (!liste) {
       titre.textContent = '';
+      titre.hidden = true;
       vider(plan);
       if (attente.hidden) { vider(attente, spinner(), 'Lecture du Drive…'); attente.hidden = false; }
       return true;
@@ -108,9 +108,10 @@ export function ouvrirTableau(zone, { tete, groupes, etatDe, classe, image, nom,
     attente.hidden = true;
     const n = liste.reduce((s, g) => s + g.fichiers.length, 0);
     titre.textContent = `${n} fichier${n > 1 ? 's' : ''}`;
+    titre.hidden = false;
     const r = scene.getBoundingClientRect();
     const tailles = liste.map((g) => tailleDe(g.fichiers.length));
-    const largeur = tailles.length ? meilleureLargeur(tailles, r.width || 1600, r.height || 1000) : L;
+    const largeur = tailles.length ? meilleureLargeur(tailles, r.width || 1600, (r.height || 1000) - HAUT) : L;
     plan.style.width = `${largeur + 2 * MARGE}px`;
     vider(plan, liste.map((g, i) => h('section', { class: 'tb-groupe', style: `width: ${tailles[i].l}px` },
       h('h3', null, g.chemin || 'Racine du dossier', ' ', h('span', null, g.fichiers.length)),
@@ -136,9 +137,10 @@ export function ouvrirTableau(zone, { tete, groupes, etatDe, classe, image, nom,
     const ht = plan.offsetHeight;
     etat.ajuste = true;
     if (!plan.childElementCount) return; // rien encore : on ajustera au dessin
-    etat.zoom = Math.min(1, r.width / l, r.height / ht);
+    const hauteur = Math.max(1, r.height - HAUT);
+    etat.zoom = Math.min(1, r.width / l, hauteur / ht);
     etat.tx = (r.width - l * etat.zoom) / 2;
-    etat.ty = Math.max(0, (r.height - ht * etat.zoom) / 2);
+    etat.ty = HAUT + Math.max(0, (hauteur - ht * etat.zoom) / 2);
     appliquer();
   }
   function zoomer(facteur, cx, cy) {

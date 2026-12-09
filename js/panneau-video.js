@@ -2,7 +2,7 @@
 // comme à la comparaison (deux) : `lecteur` est l'un ou l'autre moteur.
 
 import { h, vider, raccourcisInactifs, saisieEnCours } from './dom.js';
-import { boutonIcone, confirmer, icone, menu, piste } from './charte.js';
+import { boutonIcone, confirmer, icone, menu, piste, ranger } from './charte.js';
 import { timecode } from './temps-video.js';
 import { creerFiltreAuteurs } from './filtre-auteurs.js';
 import {
@@ -26,10 +26,11 @@ const nomVitesse = (v) => `× ${decimale(v)}`;
  * @param zone     panneau des commentaires, à droite
  * @param avis     messages() de js/charte.js, pour « Annuler »
  * @param montrerPanneau  () => void : ramène la colonne de droite si elle est masquée
+ * @param statut   facultatif : élément posé à côté du timecode (écarts entre deux vidéos comparées)
  * @returns {{ bas: Node[], surEvenement, demarrer, recharger, changerExercice, attendre, brouillon, peutFermer, detruire }}
  *   `bas` : à placer sous la scène ; `surEvenement` : à brancher sur le moteur
  */
-export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichier, zone, avis, montrerPanneau }) {
+export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichier, zone, avis, montrerPanneau, statut = null }) {
   const etat = {
     exerciceId: exercice?.id ?? null,
     commentaires: [],
@@ -59,12 +60,25 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   const derniere = h('span');
   const temps = h('span', { class: 'hz-scrub-time vv-timecode' });
   const cadence = h('span', { class: 'hz-scrub-time vv-cadence' });
+  // La place manque : vitesse et boucle passent dans « Plus d'options », puis la cadence s'efface.
+  const optionsPlus = () => [{ titre: 'Vitesse' }, ...optionsVitesse(), { separateur: true }, { id: 'boucle', libelle: 'Lire en boucle', bascule: btnBoucle.getAttribute('aria-pressed') === 'true' }];
+  const plus = menu({ options: optionsPlus(), surChoix: (id) => { if (id === 'boucle') basculerBoucle(); else lecteur.vitesse = Number(id); } });
+  plus.element.addEventListener('click', () => plus.definir(optionsPlus()), true); // à jour à chaque ouverture
+  plus.element.hidden = true;
+  const reglages = h('span', { class: 'vv-reglages' }, vitesse.element, btnBoucle);
   const commandes = h('div', { class: 'hz-scrub-row vv-commandes' },
     avecTouche(boutonIcone('gauche', 'Image précédente', () => lecteur.allerA(lecteur.image - 1)), '←'),
     btnLecture,
     avecTouche(boutonIcone('droite', 'Image suivante', () => lecteur.allerA(lecteur.image + 1)), '→'),
-    h('span', { class: 'hz-scrub-frame' }, image, derniere), temps, cadence,
-    h('span', { class: 'vv-reglages' }, vitesse.element, btnBoucle));
+    h('span', { class: 'hz-scrub-frame' }, image, derniere), temps, cadence, statut,
+    reglages, plus.element);
+  const rangement = ranger(commandes, [
+    (oui) => { reglages.hidden = oui; plus.element.hidden = !oui; },
+    (oui) => { cadence.hidden = oui; },
+    (oui) => { for (const v of statut?.querySelectorAll('.hz-status-value') ?? []) v.hidden = oui; },
+    (oui) => statut?.classList.toggle('en-resume', oui), // plusieurs écarts : un seul statut, le détail au survol
+    (oui) => commandes.classList.toggle('vv-serre', oui),
+  ], frise); // même largeur que les commandes, que les étapes ne changent jamais (pas de boucle d'observation)
   // Un bouton cliqué à la souris ne prend pas le focus : Espace et les flèches restent à la vidéo.
   commandes.addEventListener('mousedown', (ev) => { if (ev.target.closest('button')) ev.preventDefault(); });
 
@@ -380,8 +394,11 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
       fermerSaisie(); // pas de seconde question en quittant la page
       return true;
     },
+    /** À rappeler quand le statut change (il arrive quand les deux vidéos sont prêtes). */
+    reranger: () => rangement.rejouer(),
     detruire() {
       etat.detruit = true;
+      rangement.arreter();
       clearTimeout(minuterie);
       document.removeEventListener('keydown', surTouche);
       document.removeEventListener('click', rendreFocus);

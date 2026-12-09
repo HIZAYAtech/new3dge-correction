@@ -17,7 +17,7 @@ import { listerExercices, exerciceCourant, choisirExercice, noterVisite } from '
 import { ouvrirPanneauGrille } from './panneau-grille.js';
 import { estConcerne } from './grille.js';
 import { optionsExercices } from './vues.js';
-import { boutonIcone, icone, menu, messages, segmente, spinner } from './charte.js';
+import { boutonIcone, icone, menu, messages, ranger, segmenteSouple, spinner } from './charte.js';
 import { peutNoter } from './droits.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
@@ -90,7 +90,11 @@ async function demarrer(prof) {
   const { suivant } = installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
   const replier = (idBouton, reglage) => installerRepli(travail, $(idBouton), reglage);
   const cote = replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la colonne de droite' });
-  const medias = replier('btn-medias', { classe: 'medias-masques', cle: CLE_MEDIAS_MASQUES, touche: 'P', quoi: 'les médias', possible: mediasACote });
+  const medias = replier('btn-medias', {
+    classe: 'medias-masques', cle: CLE_MEDIAS_MASQUES, touche: 'P', quoi: 'les médias', possible: mediasACote,
+    // En tête de la colonne ; repliée, le bouton passe au début de la barre au-dessus de l'image.
+    placer: (bouton, masque) => (masque ? $('barre-affichages').prepend(bouton) : $('vues').append(bouton)),
+  });
   installerVues(travail, medias);
   installerNoms(travail);
   // Nouvelle version du site : rien n'est rechargé avant la fin des enregistrements.
@@ -306,12 +310,12 @@ async function demarrer(prof) {
 
   // --- Affichages : Image, Comparer, Séquence, Tableau -------------------------------
   const vus = {}; // dernier fichier ouvert de chaque sorte
-  const affichages = segmente({
+  const affichages = segmenteSouple({
     libelle: 'Affichage',
     options: [
-      { id: 'image', libelle: 'Image', titre: '← → : image précédente ou suivante' },
+      { id: 'image', libelle: 'Image', titre: '← → ou ↑ ↓ : fichier précédent ou suivant' },
       { id: 'comparer', libelle: 'Comparer', titre: 'Comparer deux fichiers' },
-      { id: 'sequence', libelle: 'Séquence', titre: '↑ ↓ : fichier précédent ou suivant' },
+      { id: 'sequence', libelle: 'Séquence', titre: '← → : image par image ; ↑ ↓ : fichier précédent ou suivant' },
       { id: 'tableau', libelle: 'Tableau', titre: 'Tout le rendu sur une grande surface' },
     ],
     valeur: null,
@@ -322,6 +326,8 @@ async function demarrer(prof) {
     },
   });
   $('affichages').replaceWith(affichages.element);
+  // La place manque : un menu déroulant. 8 px : le bouton de la colonne de droite dépasse exprès (alignement).
+  ranger($('barre-affichages'), [(oui) => affichages.enMenu(oui)], $('barre-affichages'), 8);
 
   /** La dernière image (ou vidéo) vue ; sinon la première de l'exercice ; sinon la première de la livraison. */
   function aOuvrir(sorte) {
@@ -349,9 +355,29 @@ async function demarrer(prof) {
     travail.classList.toggle('en-comparaison', mode === 'comparaison');
     travail.classList.toggle('en-tableau', mode === 'tableau');
     $('visionneuse').hidden = !mode;
-    vider($('fichier-ouvert'));
+    rangement?.arreter();
+    rangement = null;
     vider($('visionneuse'));
     return $('visionneuse');
+  }
+
+  let rangement = null; // capsule posée sur l'image : se range quand la place manque
+  /** Sur le fichier ouvert : son nom au coin, et une capsule « Ouvrir dans Drive », fermer. */
+  function poserSurImage(zone, f) {
+    const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
+    const drive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-sm' }, 'Ouvrir dans Drive');
+    const plus = menu({ options: [{ id: 'drive', libelle: 'Ouvrir dans Drive' }], surChoix: () => window.open(lien, '_blank', 'noopener,noreferrer') });
+    plus.element.hidden = true;
+    const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
+    fermer.id = 'btn-fermer';
+    const dossier = f.chemin || 'Racine du dossier';
+    const gauche = h('div', { class: 'sur-gauche' }, h('h2', { class: 'nom-fichier', title: `${dossier}\n${f.name}` }, nomCoupable(sansPrefixe(f.name, eleve))));
+    const enregistrement = zone.querySelector('.vi-enregistrement'); // « Enregistré » : sous le nom
+    if (enregistrement) gauche.append(enregistrement);
+    const capsule = h('div', { class: 'sur-actions hz-glass is-capsule', 'data-theme': 'dark' }, drive, plus.element, fermer);
+    const bandeau = h('div', { class: 'sur-image', id: 'fichier-ouvert' }, gauche, capsule);
+    zone.append(bandeau);
+    rangement = ranger(bandeau, [(oui) => { drive.hidden = oui; plus.element.hidden = !oui; }]);
   }
 
   function afficherVisionneuse(f) {
@@ -360,22 +386,15 @@ async function demarrer(prof) {
     affichages.definir(sorte);
     retenirTableau();
     if (!f) return;
-    const dossier = f.chemin || 'Racine du dossier';
-    const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
-    fermer.id = 'btn-fermer';
-    vider($('fichier-ouvert'),
-      h('h2', { class: 'nom-fichier', title: `${dossier}\n${f.name}` }, nomCoupable(sansPrefixe(f.name, eleve))),
-      h('a', {
-        href: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-plain hz-btn-sm',
-      }, 'Ouvrir dans Drive'),
-      fermer);
     [...document.querySelectorAll('.vignette.selectionne')].find((c) => c.offsetParent)?.scrollIntoView({ block: 'nearest' });
     if (!sorte) {
-      vider(zone, h('p', { class: 'illisible' }, explication(f.name)));
-      return;
+      vider(zone, h('div', { class: 'illisible' }, h('p', { class: 'discret' }, explication(f.name)),
+        h('a', { href: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-sm' }, 'Ouvrir dans Drive')));
+    } else {
+      vus[sorte] = f.id;
+      visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques'), ...pourCommenter });
     }
-    vus[sorte] = f.id;
-    visionneuse = (sorte === 'image' ? ouvrirVisionneuseImage : ouvrirVisionneuseVideo)(zone, { prof, eleve, fichier: f, exercice, zoneCalques: $('calques'), ...pourCommenter });
+    poserSurImage(zone, f);
   }
 
   // --- Tableau ----------------------------------------------------------------------
@@ -388,7 +407,6 @@ async function demarrer(prof) {
     const zone = preparerVisionneuse('tableau');
     affichages.definir('tableau');
     visionneuse = ouvrirTableau(zone, {
-      tete: $('fichier-ouvert'),
       groupes: () => (arbre ? planche(arbre).groupes : null),
       etatDe: etatFichier,
       classe: classeDansRendu,
@@ -411,12 +429,10 @@ async function demarrer(prof) {
     try { sessionStorage.setItem(CLE_TABLEAU, visionneuse?.tableau || depuisTableau ? '1' : '0'); } catch { /* sans importance */ }
   }
 
-  /** Fichiers dans l'ordre de la colonne affichée ; sinon (ou venu du Tableau) dans celui de la livraison. */
+  /** Fichiers dans l'ordre de la colonne affichée, captures comprises ; venu du Tableau, dans le sien. */
   function ordreFichiers() {
     const section = $('vue-exercice').hidden ? $('vue-rendu') : $('vue-exercice');
-    const ids = [...section.querySelectorAll('.vignette[data-fichier]:not(.retiree)')]
-      .filter((c) => !c.closest('details:not([open])'))
-      .map((c) => c.dataset.fichier);
+    const ids = [...section.querySelectorAll('.vignette[data-fichier]:not(.retiree)')].map((c) => c.dataset.fichier);
     if (!depuisTableau && ids.includes(selection)) return ids.map((id) => fichiers.find((f) => f.id === id)).filter(Boolean);
     return arbre ? planche(arbre).groupes.flatMap((g) => g.fichiers) : [];
   }
@@ -430,19 +446,22 @@ async function demarrer(prof) {
       afficherTableau({ ...depuisTableau, choisi: selection }); // le dernier fichier regardé y est marqué
       return;
     }
-    // ← → : image précédente ou suivante (les vidéos sont sautées) ; ↑ ↓ : fichier précédent ou suivant.
+    // ← → : fichier précédent ou suivant, sauf sur une vidéo (image par image) ; ↑ ↓ : partout.
     const sens = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[ev.key];
     if (!sens || !selection || comparee || visionneuse?.tableau) return;
     if (ev.target.closest?.('.cote, [role=slider], .hz-menu')) return;
-    const horizontal = ev.key === 'ArrowLeft' || ev.key === 'ArrowRight';
     const ouvert = fichiers.find((f) => f.id === selection);
-    if (horizontal && ouvert && estVideo(ouvert.name)) return; // Séquence : les flèches vont image par image
+    if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && ouvert && estVideo(ouvert.name)) return;
     ev.preventDefault();
     const suite = ordreFichiers();
-    let i = suite.findIndex((f) => f.id === selection);
-    if (i === -1) return;
-    do i += sens; while (horizontal && suite[i] && !estImage(suite[i].name));
-    if (suite[i]) selectionner(suite[i].id);
+    const i = suite.findIndex((f) => f.id === selection);
+    const cible = i === -1 ? null : suite[i + sens];
+    if (!cible) return;
+    // Une capture repliée s'ouvre : on voit où l'on est.
+    const carte = [...document.querySelectorAll(`.vignette[data-fichier="${CSS.escape(cible.id)}"]`)].find((c) => !c.closest('[hidden]'));
+    const repli = carte?.closest('details:not([open])');
+    if (repli) repli.open = true;
+    selectionner(cible.id);
   });
 
   // --- Comparaison -----------------------------------------------------------------
@@ -457,7 +476,6 @@ async function demarrer(prof) {
     surligner([avant.id, apres.id]);
     visionneuse = ouvrirComparaison(zone, {
       prof, eleve, exercice, avant, apres, ...pourCommenter,
-      tete: $('fichier-ouvert'),
       groupes: planche(arbre).groupes.map((g) => ({ ...g, fichiers: g.fichiers.filter(sorteDe) })).filter((g) => g.fichiers.length),
       changer(role, id) {
         if (id === (role === 'avant' ? apres : avant).id) { comparer(apres, avant); return; }
@@ -556,11 +574,12 @@ function installerVues(travail, medias) {
   };
   const drive = document.querySelector('.drive');
   const titre = 'T pour basculer';
-  const bascule = segmente({
+  const bascule = segmenteSouple({
     libelle: 'Fichiers montrés', petit: true, valeur: vue, surChoix: choisir,
     options: [{ id: 'exercice', libelle: 'Exercice', titre }, { id: 'rendu', libelle: 'Tout le rendu', titre }],
   });
-  $('vues').append(bascule.element);
+  $('vues').prepend(bascule.element);
+  ranger($('vues'), [(oui) => bascule.enMenu(oui)], $('vues'), 8); // colonne étroite : un menu déroulant
   choisir(vue);
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || raccourcisInactifs(ev)) return;
@@ -595,11 +614,12 @@ function installerNoms(travail) {
 }
 
 /** Panneau qu'on masque : bouton et touche (jamais pendant une saisie), choix mémorisé. */
-function installerRepli(travail, bouton, { classe, cle, touche, quoi, possible = () => true }) {
+function installerRepli(travail, bouton, { classe, cle, touche, quoi, possible = () => true, placer = null }) {
   bouton.append(icone('panneau'));
   const appliquer = (masque) => {
     const libelle = `${masque ? 'Afficher' : 'Masquer'} ${quoi}`;
     travail.classList.toggle(classe, masque);
+    placer?.(bouton, masque);
     bouton.setAttribute('aria-expanded', String(!masque));
     bouton.title = `${libelle} (${touche})`;
     bouton.setAttribute('aria-label', libelle);

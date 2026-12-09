@@ -1,14 +1,14 @@
 // Comparaison de deux fichiers d'un élève, côte à côte ou au volet. Images ou vidéos.
-// Chaque fichier se change depuis son nom, posé sur l'image. Les commentaires vont sur le
+// Les deux fichiers se changent depuis le menu « Choisir les fichiers… », posé sur l'image. Les commentaires vont sur le
 // fichier « après ». Pas de dessin ici.
 
 import { h, vider, raccourcisInactifs } from './dom.js';
-import { boutonIcone, icone, menu, segmente } from './charte.js';
+import { boutonIcone, etat, icone, menu, ranger, segmenteSouple } from './charte.js';
 import { urlImage, estVideo } from './drive.js';
 import { creerLecteurDouble } from './lecteur-double.js';
 import { creerPanneauVideo } from './panneau-video.js';
 import { sansPrefixe } from './livraison.js';
-import { avertissement } from './choix-comparaison.js';
+import { ecarts } from './choix-comparaison.js';
 
 const CLE_MODE = 'comparaison:mode';
 const COTE = 'cote-a-cote';
@@ -19,14 +19,13 @@ const PAS_VOLET = 0.05; // flèches, poignée sélectionnée au clavier
 const lireMode = () => { try { return localStorage.getItem(CLE_MODE) === VOLET ? VOLET : COTE; } catch { return COTE; } };
 
 /**
- * @param tete      élément au-dessus de l'image : mode, fichiers, inversion, fermeture
  * @param groupes   [{ chemin, fichiers }] : les fichiers comparables, par dossier
  * @param changer   (role 'avant' | 'apres', id) => void : rouvre avec un autre fichier
  * @param inverser  () => void : rouvre dans l'autre sens
  * @param quitter   () => void
  */
 export function ouvrirComparaison(zone, {
-  prof, eleve, exercice, avant, apres, groupes, tete, zoneCommentaires, avis, montrerPanneau, changer, inverser, quitter,
+  prof, eleve, exercice, avant, apres, groupes, zoneCommentaires, avis, montrerPanneau, changer, inverser, quitter,
 }) {
   let detruit = false;
   let panneau = null;
@@ -34,35 +33,36 @@ export function ouvrirComparaison(zone, {
   const video = estVideo(apres.name);
 
   // --- Construction ---------------------------------------------------------
-  const note = h('span', { class: 'cmp-note', role: 'status' });
-  const modes = segmente({
+  // Posé sur l'image, en haut : une capsule (Côte à côte / Volet, fichiers, inverser, fermer).
+  // Les noms, en mono, aux coins du bas : avant à gauche, après à droite.
+  const statut = h('span', { class: 'cmp-statut', role: 'status' }); // vidéos : écarts de cadence ou de durée
+  const modes = segmenteSouple({
     libelle: 'Comparer', petit: true, valeur: null, surChoix: choisirMode,
     options: [[COTE, 'Côte à côte'], [VOLET, 'Volet']].map(([id, libelle]) => ({ id, libelle, titre: 'M pour basculer' })),
   });
   const fermer = boutonIcone('fermer', 'Quitter la comparaison', quitter);
   fermer.id = 'btn-fermer';
   fermer.title += ' (Échap)';
+  const nomComplet = (f) => `${f.chemin ? `${f.chemin}/` : ''}${f.name}`;
+  const listes = () => [['avant', 'Avant', avant], ['apres', 'Après', apres]].flatMap(([role, mot, actuel], i) => [
+    ...(i ? [{ separateur: true }] : []),
+    { titre: mot },
+    ...groupes.flatMap((g) => g.fichiers.map((x) => ({ id: `${role}|${x.id}`, libelle: nomComplet(x), choisi: x.id === actuel.id }))),
+  ]);
+  const choisirFichier = (id) => {
+    if (id === 'inverser') { inverser(); return; }
+    const [role, idFichier] = id.split('|');
+    if (idFichier !== (role === 'avant' ? avant : apres).id) changer(role, idFichier);
+  };
+  const choixFichiers = menu({ libelle: 'Choisir les fichiers…', classe: 'hz-btn hz-btn-sm', options: listes(), surChoix: choisirFichier });
+  const btnInverser = boutonIcone('inverser', 'Inverser avant et après', inverser);
+  const plus = menu({ options: [{ id: 'inverser', libelle: 'Inverser avant et après', icone: 'inverser' }, { separateur: true }, ...listes()], surChoix: choisirFichier });
+  plus.element.hidden = true;
+  const capsule = h('div', { class: 'sur-actions cmp-actions hz-glass is-capsule', 'data-theme': 'dark' },
+    modes.element, choixFichiers.element, btnInverser, plus.element, h('span', { class: 'sur-filet', 'aria-hidden': 'true' }), fermer);
+  const bandeau = h('div', { class: 'sur-image' }, h('div', { class: 'sur-gauche' }), capsule);
   const cadre = (role, contenu) => h('div', { class: `cmp-cadre cmp-${role}` }, contenu);
-  const etiquette = (role, mot, f) => {
-    const choix = menu({
-      libelle: `${mot} · ${sansPrefixe(f.name, eleve)}`, classe: 'hz-btn hz-btn-sm', aGauche: true,
-      surChoix: (id) => { if (id !== f.id) changer(role, id); },
-      options: groupes.flatMap((g) => [{ titre: g.chemin || 'Racine du dossier' }, ...g.fichiers.map((x) => ({ id: x.id, libelle: sansPrefixe(x.name, eleve), choisi: x.id === f.id }))]),
-    });
-    return h('div', { class: `cmp-etiquette cmp-etiquette-${role}`, title: `${f.chemin ? `${f.chemin}/` : ''}${f.name}` }, choix.element);
-  };
-  // Dans la barre, au-dessus de l'image : rien ne la cache. Avant ⇆ Après.
-  vider(tete, modes.element,
-    h('div', { class: 'cmp-fichiers' }, etiquette('avant', 'Avant', avant), boutonIcone('inverser', 'Inverser avant et après', inverser), etiquette('apres', 'Après', apres)),
-    note, fermer);
-  // Sur une ligne si tout y tient ; sinon les fichiers passent dessous, la fermeture reste en haut à droite.
-  const ranger = () => {
-    tete.classList.remove('cmp-deux-lignes');
-    if (tete.scrollWidth > tete.clientWidth + 1) tete.classList.add('cmp-deux-lignes');
-  };
-  const surveillance = new ResizeObserver(ranger);
-  surveillance.observe(tete);
-  document.fonts?.ready.then(() => { if (!detruit) ranger(); });
+  const etiquette = (f, cote) => h('span', { class: `cmp-tag is-${cote}`, title: nomComplet(f) }, sansPrefixe(f.name, eleve));
 
   const poignee = h('div', {
     class: 'hz-compare-handle', role: 'slider', tabindex: '0', 'aria-label': 'Position du volet', 'aria-valuemin': '0', 'aria-valuemax': '100',
@@ -76,7 +76,15 @@ export function ouvrirComparaison(zone, {
       cadence: exercice?.cadence,
       surEvenement: (type) => {
         panneau?.surEvenement(type);
-        if (type === 'pret' && !detruit) note.textContent = avertissement(double.avant.reperes, double.apres.reperes);
+        if (type === 'pret' && !detruit) {
+          const liste = ecarts(double.avant.reperes, double.apres.reperes);
+          const detail = liste.map(({ mot, valeur }) => `${mot} : ${valeur}`);
+          // Deux écarts et peu de place : un seul statut (étape du panneau vidéo), le détail au survol.
+          const resume = liste.length > 1 ? h('span', { class: 'hz-status hz-status-warn cmp-resume', title: detail.join('\n') },
+            h('span', { class: 'hz-status-dot', 'aria-hidden': 'true' }), 'Cadence et durée différentes') : null;
+          vider(statut, ...liste.map(({ mot, valeur }, i) => Object.assign(etat('warn', mot, valeur), { title: detail[i] })), resume);
+          panneau?.reranger();
+        }
       },
     });
     contenus = [double.avant.element, double.apres.element];
@@ -155,10 +163,14 @@ export function ouvrirComparaison(zone, {
   }
   choisirMode(lireMode());
 
-  if (video) panneau = creerPanneauVideo({ scene, lecteur: double, prof, eleve, exercice, fichier: apres, zone: zoneCommentaires, avis, montrerPanneau });
-  vider(zone, h('div', { class: 'vv cmp', 'aria-live': 'off' },
-    h('div', { class: 'cmp-ecran' }, scene),
-    panneau?.bas));
+  if (video) panneau = creerPanneauVideo({ scene, lecteur: double, prof, eleve, exercice, fichier: apres, zone: zoneCommentaires, avis, montrerPanneau, statut });
+  const ecran = h('div', { class: 'cmp-ecran' }, scene, etiquette(avant, 'left'), etiquette(apres, 'right'), bandeau);
+  vider(zone, h('div', { class: 'vv cmp', 'aria-live': 'off' }, ecran, panneau?.bas));
+  // La place manque : fichiers et inversion dans « Plus d'options », puis le mode en menu déroulant.
+  const rangement = ranger(capsule, [
+    (oui) => { choixFichiers.element.hidden = oui; btnInverser.hidden = oui; plus.element.hidden = !oui; },
+    (oui) => modes.enMenu(oui),
+  ], ecran);
 
   // --- Clavier ------------------------------------------------------------------
   function surTouche(ev) {
@@ -182,8 +194,7 @@ export function ouvrirComparaison(zone, {
     detruire() {
       if (detruit) return;
       detruit = true;
-      surveillance.disconnect();
-      tete.classList.remove('cmp-deux-lignes');
+      rangement.arreter();
       document.removeEventListener('keydown', surTouche);
       panneau?.detruire();
       double?.detruire();

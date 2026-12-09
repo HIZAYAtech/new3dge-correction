@@ -19,7 +19,9 @@
 .vv-bulle > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .vv-bulle > span + span { margin-top: var(--space-2); }
 .vv-marque:is(:hover, :focus-visible) .vv-bulle { display: block; }
-.vv-commandes { flex: none; flex-wrap: wrap; }
+.vv-commandes { flex: none; flex-wrap: nowrap; min-width: 0; }
+.vv-commandes > .hz-menu:last-child { margin-left: auto; }
+.vv-commandes.vv-serre { flex-wrap: wrap; } /* en dernier recours seulement */
 .vv-commandes .hz-scrub-frame { min-width: 13ch; }
 .vv-reglages { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: auto; }
 .vv-reglages .hz-btn { font-weight: 400; color: var(--ink-2); }
@@ -55,8 +57,6 @@
 @media (hover: none) { .vv-actions { opacity: 1; } }
 
 /* Comparaison */
-.cmp-note { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: var(--warn); padding-left: var(--space-2); }
-.en-comparaison .fichier-ouvert .hz-seg { flex: none; margin-right: var(--space-1); }
 .cmp-ecran { position: relative; flex: 1; min-height: 144px; }
 .cmp-scene { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
 .cmp-images { cursor: default; }
@@ -70,16 +70,15 @@
 .hz-compare-handle { z-index: 2; left: var(--volet); cursor: ew-resize; }
 .hz-compare-handle::before { content: ""; position: absolute; inset: 0 -15px; } /* plus facile à saisir */
 .cmp-scene:hover .hz-compare-knob { transform: translate(-50%, -50%) scale(1.1); }
-/* Fichiers comparés, dans la barre : Avant ⇆ Après. Sur une ligne s'ils tiennent (mesuré dans js/comparaison.js),
-   sinon sur une seconde ligne, sous le mode et la fermeture. */
-.cmp-fichiers { flex: none; display: flex; align-items: center; gap: var(--space-1); }
-.cmp-etiquette { flex: none; }
-.cmp-etiquette .hz-menu > .hz-btn { height: auto; min-height: 32px; padding-block: 5px; font-weight: 400; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: anywhere; }
-.en-comparaison .fichier-ouvert.cmp-deux-lignes { flex-wrap: wrap; row-gap: var(--space-2); }
-.cmp-deux-lignes .cmp-fichiers { order: 1; flex: 1 1 100%; min-width: 0; }
-.cmp-deux-lignes .cmp-etiquette { flex: 0 1 auto; min-width: 0; }
-.cmp-deux-lignes .cmp-etiquette .hz-menu, .cmp-deux-lignes .cmp-etiquette .hz-menu > .hz-btn { max-width: 100%; }
-.cmp-etiquette .hz-menu-chev { flex: none; }
+/* Noms des fichiers comparés, en mono, aux coins du bas : avant à gauche, après à droite (comme Compare) */
+.cmp-tag { position: absolute; z-index: 3; bottom: var(--space-3); max-width: calc(50% - 2 * var(--space-3)); width: max-content; }
+.cmp-tag.is-left { left: var(--space-3); }
+.cmp-tag.is-right { right: var(--space-3); text-align: right; }
+.cmp-actions .hz-seg-souple { margin-right: var(--space-1); }
+/* Écarts entre les deux vidéos : à côté du timecode, sur une ligne */
+.cmp-statut { flex: none; display: inline-flex; align-items: center; gap: var(--space-3); margin-right: var(--space-3); }
+.cmp-statut:empty { display: none; }
+.cmp-statut.en-resume > :not(.cmp-resume), .cmp-statut:not(.en-resume) > .cmp-resume { display: none; }
 
 @media (max-width: 1000px) {
   .commentaires { border-top: 0; padding-left: var(--space-3); }

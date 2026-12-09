@@ -1,7 +1,7 @@
 // Lancer : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { completerPaire, propositionComparaison, avertissement } from '../js/choix-comparaison.js';
+import { completerPaire, propositionComparaison, ecarts } from '../js/choix-comparaison.js';
 
 const eleve = { nom: 'DUPONT', prenom: 'Marie' };
 const liste = (...chemins) => chemins.map((p) => {
@@ -47,13 +47,13 @@ test('le nom de l\'élève ne fausse pas la proposition', () => {
   assert.deepEqual(propositionComparaison(f, brutus), { avant: 'a', apres: 'b' });
 });
 
-test('avertissement : cadences ou durées différentes', () => {
+test('écarts : cadences ou durées différentes', () => {
   const v = (images, cadence) => ({ images, cadence });
-  assert.equal(avertissement(v(240, 24), v(240, 24)), '');
-  assert.equal(avertissement(v(240, 24), v(241, 24)), ''); // une image d'écart : rien
-  assert.equal(avertissement(v(344, 30), v(465, 30)), 'durées différentes : 11,5 s et 15,5 s');
-  assert.equal(avertissement(v(240, 24), v(250, 25)), 'cadences différentes : 24 et 25 i/s');
-  assert.equal(avertissement(v(240, 24), v(240, 23.976)), 'cadences différentes : 24 et 23,976 i/s');
+  assert.deepEqual(ecarts(v(240, 24), v(240, 24)), []);
+  assert.deepEqual(ecarts(v(240, 24), v(241, 24)), []); // une image d'écart : rien
+  assert.deepEqual(ecarts(v(344, 30), v(465, 30)), [{ mot: 'Durées différentes', valeur: '11,5 s / 15,5 s' }]);
+  assert.deepEqual(ecarts(v(240, 24), v(250, 25)), [{ mot: 'Cadences différentes', valeur: '24 / 25 i/s' }]);
+  assert.deepEqual(ecarts(v(240, 24), v(240, 23.976)), [{ mot: 'Cadences différentes', valeur: '24 / 23,976 i/s' }]);
 });
 
 test('paire complétée : toujours deux fichiers différents, de même sorte', () => {

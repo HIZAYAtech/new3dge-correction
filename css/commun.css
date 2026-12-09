@@ -62,3 +62,15 @@ dialog.hz-confirm-scrim::backdrop { background: none; }
 
 /* Titre d'un groupe dans un menu */
 .hz-menu-titre { padding: var(--space-2) var(--space-3) var(--space-1); font-size: 13px; line-height: 18px; color: var(--on-ink-2); }
+
+/* Aucun texte ne passe à la ligne dans une capsule. Quand la place manque, ranger() (js/charte.js) range :
+   d'abord les actions secondaires dans « Plus d'options », puis les sélecteurs deviennent des menus. */
+.hz-btn, .hz-seg button, .hz-tag, .hz-badge, .hz-glass.is-capsule, .hz-status { white-space: nowrap; }
+.hz-seg-souple { display: inline-flex; flex: none; }
+.hz-seg-menu > .hz-btn, .hz-btn.hz-seg-menu { font-weight: 400; }
+/* Menus longs (fichiers à comparer) : ils défilent ; un nom long passe à la ligne, jamais coupé */
+.hz-menu-pop { max-height: min(70vh, 640px); max-width: min(480px, 90vw); overflow-y: auto; }
+.hz-menu-label { overflow-wrap: anywhere; }
+/* Interrupteur dans un menu (fond ink) */
+.hz-menu-switch { display: inline-block; pointer-events: none; }
+.hz-menu-switch:not([aria-checked="true"]), .hz-menu-item:hover .hz-menu-switch:not([aria-checked="true"]) { background: color-mix(in srgb, var(--on-ink) 28%, transparent); }

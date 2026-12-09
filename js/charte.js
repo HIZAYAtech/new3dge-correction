@@ -219,6 +219,9 @@ export function reglage({ libelle, surApercu, surChoix }) {
   };
 }
 
+/** Option « Sombre » d'un menu (celui du compte) : un interrupteur, le menu reste ouvert. */
+export const optionSombre = () => ({ id: 'sombre', libelle: 'Sombre', bascule: window.theme.estSombre() });
+
 /** Interrupteur « Sombre » de l'outil (js/theme.js). */
 export function interrupteurSombre() {
   const { theme } = window;
@@ -359,7 +362,8 @@ export function confirmer({ titre, corps, libelle, danger = true }) {
 
 /**
  * Menu : bouton nommé (`libelle`) ou « Plus d'options » (`etiquette`).
- * @param options [{ id, libelle, icone, touche, danger, desactive, choisi } | { separateur: true } | { titre }]
+ * @param options [{ id, libelle, icone, touche, danger, desactive, choisi } | { id, libelle, bascule } | { separateur: true } | { titre }]
+ *   `bascule` (vrai / faux) : un interrupteur ; surChoix(id, allume), et le menu reste ouvert.
  * @returns {{ element: HTMLElement, definir: (options, libelle?) => void }}
  */
 export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’options', aGauche = false, options, surChoix }) {
@@ -389,6 +393,19 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
     panneau = h('div', { class: 'hz-menu-pop', role: 'menu', 'aria-label': libelle ?? etiquette }, liste.map((o) => {
       if (o.separateur) return h('div', { class: 'hz-menu-sep', role: 'separator' });
       if (o.titre) return h('div', { class: 'hz-menu-titre', role: 'presentation' }, o.titre);
+      if (o.bascule !== undefined) {
+        const visuel = h('span', { class: 'hz-switch hz-menu-switch', 'aria-hidden': 'true', 'aria-checked': String(o.bascule) }, h('span', { class: 'hz-switch-knob' }));
+        return h('button', {
+          type: 'button', class: 'hz-menu-item', 'data-choix': o.id, role: 'menuitemcheckbox', 'aria-checked': String(o.bascule),
+          onclick: (ev) => {
+            const allume = ev.currentTarget.getAttribute('aria-checked') !== 'true';
+            o.bascule = allume;
+            ev.currentTarget.setAttribute('aria-checked', String(allume));
+            visuel.setAttribute('aria-checked', String(allume));
+            surChoix(o.id, allume);
+          },
+        }, h('span', { class: 'hz-menu-gap' }), h('span', { class: 'hz-menu-label' }, o.libelle), visuel);
+      }
       const exclusif = o.choisi !== undefined;
       return h('button', {
         type: 'button', class: `hz-menu-item${o.danger ? ' is-danger' : ''}`, 'data-choix': o.id, disabled: o.desactive,
@@ -424,5 +441,46 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
       liste = nouvelles;
       if (nouveauLibelle !== null) texte.textContent = nouveauLibelle;
     },
+  };
+}
+
+/**
+ * Quand la place manque : `etapes` s'appliquent une à une, dans l'ordre (d'abord les actions secondaires
+ * dans « Plus d'options », puis les sélecteurs en menus…), jusqu'à ce que `conteneur` ne déborde plus.
+ * Chaque étape : (appliquer: boolean) => void. Tout est rejoué à chaque changement de taille de `observe`
+ * (un élément ou plusieurs). `marge` : débord voulu (bouton décalé pour l'alignement optique).
+ */
+export function ranger(conteneur, etapes, observe = conteneur, marge = 0) {
+  const deborde = () => conteneur.scrollWidth > conteneur.clientWidth + marge + 1;
+  const rejouer = () => {
+    if (!conteneur.isConnected) return;
+    for (const e of [...etapes].reverse()) e(false);
+    for (const e of etapes) { if (!deborde()) break; e(true); }
+  };
+  const observateur = new ResizeObserver(rejouer);
+  for (const el of [observe].flat().filter(Boolean)) observateur.observe(el);
+  document.fonts?.ready.then(rejouer);
+  return { rejouer, arreter: () => observateur.disconnect() };
+}
+
+/**
+ * Segmented qui devient un menu déroulant quand la place manque (étape de ranger()).
+ * Mêmes paramètres que segmente ; `libelle` nomme le menu quand rien n'est choisi.
+ * @returns {{ element, definir, permettre, enMenu: (oui: boolean) => void }}
+ */
+export function segmenteSouple(params) {
+  const seg = segmente(params);
+  const permis = new Map(params.options.map((o) => [o.id, !params.desactive]));
+  let choisi = params.valeur;
+  const options = () => params.options.map((o) => ({ id: o.id, libelle: o.libelle, choisi: o.id === choisi, desactive: !permis.get(o.id) }));
+  const nom = () => params.options.find((o) => o.id === choisi)?.libelle ?? params.libelle;
+  const deroulant = menu({ libelle: nom(), classe: `hz-btn hz-btn-sm hz-seg-menu${params.petit ? ' is-small' : ''}`, aGauche: true, options: options(), surChoix: params.surChoix });
+  deroulant.element.hidden = true;
+  const element = h('span', { class: 'hz-seg-souple' }, seg.element, deroulant.element);
+  return {
+    element,
+    definir(id) { choisi = id; seg.definir(id); deroulant.definir(options(), nom()); },
+    permettre(id, oui) { permis.set(id, oui); seg.permettre(id, oui); deroulant.definir(options()); },
+    enMenu(oui) { seg.element.hidden = oui; deroulant.element.hidden = !oui; },
   };
 }

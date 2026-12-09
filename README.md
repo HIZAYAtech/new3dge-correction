@@ -160,8 +160,8 @@ Un clic sur un JPG ou un PNG l'ouvre au centre de l'écran Élève. Un MP4 s'ouv
 | Molette | Zoom (centré sur le curseur) |
 | Espace maintenu | Déplacer avec n'importe quel outil |
 | Ctrl+Z / Cmd+Z | Annuler sa dernière action sur l'image |
-| ← / → | Image précédente / suivante (les vidéos sont sautées ; en Séquence, image par image) |
-| ↑ / ↓ | Fichier précédent / suivant, vidéos comprises |
+| ← / → | Fichier précédent / suivant sur une image ; image par image sur une vidéo ou en Séquence |
+| ↑ / ↓ | Fichier précédent / suivant, partout (vidéos et Séquence comprises) |
 | Échap | Retour au Tableau, si le fichier y a été ouvert |
 | J / K | Élève suivant / précédent |
 
@@ -187,7 +187,8 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 | Touche | Action |
 |---|---|
 | Espace | Lecture / pause |
-| ← → | Image précédente / suivante |
+| ← → | Image précédente / suivante de la vidéo |
+| ↑ ↓ | Fichier précédent / suivant |
 | Maj + ← → | Reculer / avancer d'une seconde |
 | L | Boucle |
 | C | Commenter l'image (Entrée enregistre, Maj+Entrée va à la ligne, Échap annule) |
@@ -201,7 +202,7 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 - **Lecture progressive** : `<video>` ne sait pas envoyer le jeton Google. Elle lit une adresse du site que `sw-video.js` (service worker) intercepte ; il demande les octets à la page, qui les lit chez Google par morceaux de 2 Mo et les garde en mémoire. Sans service worker : téléchargement complet.
 - .mov, MP4 abîmé ou faux : message et lien Drive.
 
-Ordre des flèches : celui de la colonne des médias (captures repliées sautées) ; pour un fichier ouvert depuis le Tableau, celui de la livraison. Pas de retour au début après le dernier.
+Ordre des flèches : celui de la colonne des médias, captures comprises (une capture repliée s'ouvre) ; pour un fichier ouvert depuis le Tableau, celui de la livraison. Pas de retour au début après le dernier. Rien ne se déclenche pendant une saisie ni dans un menu ouvert.
 
 ## Tableau
 
@@ -218,12 +219,20 @@ Ordre des flèches : celui de la colonne des médias (captures repliées sautée
 
 Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le ferme (✕).
 
+## Disposition de l'écran Élève
+
+- Au-dessus de l'image : seulement le choix de la vue (Image · Comparer · Séquence · Tableau).
+- En tête de la colonne des fichiers : « Exercice / Tout le rendu » et le bouton qui replie la colonne (une fois repliée, il passe au début de la barre au-dessus de l'image).
+- Sur l'image : le nom du fichier en haut à gauche, et une capsule translucide en haut à droite (Ouvrir dans Drive, fermer ; en Comparer : mode, choix des fichiers, inverser, fermer).
+- « Sombre » est dans le menu du nom, en haut à droite, sur tous les écrans.
+- Quand la place manque, dans l'ordre : les actions secondaires passent dans « Plus d'options » (⋯), puis les choix segmentés deviennent des menus déroulants, puis la notation passe sous l'image (fenêtre de 1000 px ou moins). Aucun texte ne passe à la ligne dans une capsule ; aucun nom n'est coupé.
+
 ## Comparaison
 
-« Comparer » (au-dessus de l'image) : deux images, ou deux vidéos, du même élève. Ouverts d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu, sinon le fichier ouvert et son voisin ; un fichier déjà ouvert passe devant. Chacun se change depuis son nom, posé sur l'image.
+« Comparer » (au-dessus de l'image) : deux images, ou deux vidéos, du même élève. Ouverts d'office : Brut ↔ Comp s'il y en a un de chaque dans DELIVERY, sinon Layout ↔ rendu, sinon le fichier ouvert et son voisin ; un fichier déjà ouvert passe devant. Les deux se choisissent dans le menu « Choisir les fichiers… » (noms complets) ; leurs noms sont écrits en bas de l'image, avant à gauche, après à droite.
 
 - **Côte à côte** ou **volet** (on tire l'image : avant à gauche, après à droite) ; **M** bascule, **Échap** quitte, ⇄ inverse.
-- Vidéos : mêmes raccourcis que la review. Elles sont calées sur le **temps** : exactement en pause, à une image près en lecture. Avertissement si les cadences ou les durées diffèrent.
+- Vidéos : mêmes raccourcis que la review. Elles sont calées sur le **temps** : exactement en pause, à une image près en lecture. Si les cadences ou les durées diffèrent, un statut orange le dit à côté du timecode.
 - **C** commente le fichier « après », à l'image affichée. Pas de dessin en comparaison.
 
 ## Exercices, grille de notation et export
