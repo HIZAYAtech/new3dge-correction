@@ -13,6 +13,9 @@
 .chapeau b { color: var(--ink); font-weight: 500; }
 .reprise { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .destination { font-size: 13px; line-height: 18px; color: var(--ink-3); }
+.depots { display: block; color: var(--ink-2); }
+.depots:empty { display: none; }
+.hz-list-meta:empty { display: none; }
 
 /* Listes : les noms s'alignent sur le titre, le survol déborde d'autant ; pas de filet entre les lignes */
 .hz-section .hz-list { margin-inline: calc(-1 * var(--space-2)); }

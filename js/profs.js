@@ -89,7 +89,6 @@ async function demarrer() {
     return h('section', { class: 'hz-section', 'aria-label': titre },
       h('div', { class: 'hz-section-head' },
         h('h2', { class: 'hz-section-title' }, titre),
-        h('span', { class: 'hz-section-count' }, liste.length),
         h('span', { class: 'hz-section-spacer' }),
         colonne ? h('span', { class: 'hz-list-meta' }, colonne) : null),
       h('ul', { class: 'hz-list' }, liste.map(ligne)));

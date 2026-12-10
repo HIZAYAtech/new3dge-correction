@@ -47,7 +47,8 @@ async function demarrer() {
     lignes.set(e.id, { bouton, meta });
     return h('li', null, bouton);
   })));
-  const resumer = (e) => { lignes.get(e.id).meta.textContent = enCriteres(e.criteres_actifs.length); };
+  // Le nombre de critères notés : au survol de la ligne seulement (épuré), il est dans le détail.
+  const resumer = (e) => { lignes.get(e.id).bouton.title = enCriteres(e.criteres_actifs.length); };
   exercices.forEach(resumer);
 
   let menuEtroit = null;
@@ -107,7 +108,8 @@ async function demarrer() {
     });
     return h('section', { class: 'hz-section', 'aria-label': titre },
       h('div', { class: 'hz-section-head' }, h('h2', { class: 'hz-section-title' }, titre), etat),
-      aide.filter(Boolean).map((texte) => h('p', { class: 'aide' }, texte)),
+      // Aide permanente repliée : elle apparaît au survol de la section ; les avertissements restent.
+      aide.filter(Boolean).map((a) => (typeof a === 'string' ? h('p', { class: 'aide' }, a) : h('p', { class: 'aide aide-survol' }, a.survol))),
       h('div', { class: 'lignes' }, lignesSection));
   }
 
@@ -125,7 +127,7 @@ async function demarrer() {
     vider($('contenu'),
       section({
         titre: 'Critères notés',
-        aide: ['Ceux que les profs notent, et qui partent dans le Sheet.'],
+        aide: [{ survol: 'Ceux que les profs notent, et qui partent dans le Sheet.' }],
         options: e.grille.criteres.map((c) => ({ id: c.code, libelle: nomCritere(c) })),
         actifs: e.criteres_actifs,
         async enregistrer(codes) {
@@ -136,7 +138,7 @@ async function demarrer() {
       section({
         titre: 'Dossiers du rendu',
         aide: [
-          'Où l’outil cherche le rendu de chaque élève. Aucun dossier : rendu hors Drive.',
+          { survol: 'Où l’outil cherche le rendu de chaque élève. Aucun dossier : rendu hors Drive.' },
           e.elements?.length ? `Dossier partagé avec un autre exercice : seuls comptent les fichiers ${e.elements.join(', ')}, et ceux à trier.` : null,
         ],
         options: ARBORESCENCE.map((d) => ({ id: d, libelle: d })),

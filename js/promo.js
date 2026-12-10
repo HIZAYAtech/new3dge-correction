@@ -207,6 +207,7 @@ async function demarrer(prof) {
     etatDrive.textContent = erreurs
       ? `${erreurs} dossier${erreurs > 1 ? 's illisibles' : ' illisible'}.`
       : lus.length ? `Drive lu à ${heureLecture(Math.min(...lus))}` : '';
+    etatDrive.closest('.drive').classList.toggle('est-alerte', erreurs > 0); // une erreur reste visible
   }
 
   // --- Correction (critères notés / actifs) ------------------------------------

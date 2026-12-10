@@ -16,9 +16,9 @@ export function ouvrirVisionneuseVideo(zone, { prof, eleve, fichier, exercice, z
   vider(zone, h('div', { class: 'vv', 'aria-live': 'off' }, scene, panneau.bas));
   panneau.demarrer();
 
-  const { recharger, changerExercice, attendre, brouillon, peutFermer } = panneau;
+  const { recharger, changerExercice, attendre, brouillon, peutFermer, optionsTelephone, choisirTelephone } = panneau;
   return {
-    idFichier: fichier.id, recharger, changerExercice, attendre, brouillon, peutFermer,
+    idFichier: fichier.id, recharger, changerExercice, attendre, brouillon, peutFermer, optionsTelephone, choisirTelephone,
     detruire() { panneau.detruire(); lecteur.detruire(); },
   };
 }

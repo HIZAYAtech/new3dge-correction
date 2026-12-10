@@ -544,6 +544,8 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     }
     if (toucher.pince) return;
     const dx = ev.clientX - toucher.x, dy = ev.clientY - toucher.y;
+    toucher.dx = dx; // retenus : au relâchement, certains navigateurs tactiles donnent (0, 0)
+    toucher.dy = dy;
     if (!toucher.bouge && Math.hypot(dx, dy) < 8) return;
     toucher.bouge = true;
     // Ajustée : l'image suit le doigt à l'horizontale (on tourne la page) ; zoomée : on la déplace.
@@ -565,7 +567,7 @@ export function ouvrirVisionneuseImage(zone, { prof, eleve, fichier, exercice, z
     }
     toucher = null;
     if (ev.type === 'pointercancel') { if (t.ajuste) ajuster(); return; }
-    const dx = ev.clientX - t.x, dy = ev.clientY - t.y;
+    const dx = t.dx ?? 0, dy = t.dy ?? 0;
     if (t.bouge) {
       if (t.ajuste) {
         if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) signaler('glisser-fichier', dx < 0 ? 1 : -1);

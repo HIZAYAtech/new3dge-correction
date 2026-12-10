@@ -2,11 +2,12 @@
 //
 // Par critère : une échelle de 6 niveaux (Trop insuffisant → Excellent), un clic suffit ;
 // « Non Rendu », « Triche » et « Effacer » apparaissent au survol ou au clavier.
+// Sur téléphone, un curseur par critère à la place des traits (js/curseur.js) ; Non Rendu et Triche à part.
+// Un clic sur le nom d'un critère montre sa définition, sur place ; « i » rouvre les règles de notation.
 // Commentaire général replié tant qu'il est vide. Tout s'enregistre seul.
-// Exercice non assigné au prof : tout est affiché, rien n'est modifiable.
 
 import { h, vider } from './dom.js';
-import { icone, menu } from './charte.js';
+import { boutonIcone, icone, menu } from './charte.js';
 import {
   criteresActifs, niveauParCode, niveauxCurseur, nomCritere, estConcerne, COMMENTAIRE, NON_RENDU, TRICHE, HORS_CURSEUR,
 } from './grille.js';
@@ -14,6 +15,8 @@ import {
   chargerNotes, noter, effacerNote, noterPlusieurs, enregistrerCommentaire, libelleDepartements,
 } from './evaluations.js';
 import { creerEchelle } from './echelle.js';
+import { creerCurseur } from './curseur.js';
+import { definition } from './regles.js';
 import { nomProf } from './droits.js';
 
 const DELAI_COMMENTAIRE = 1000;
@@ -28,13 +31,17 @@ const titre = () => h('h2', { class: 'notation-titre' }, 'Notation');
 
 /**
  * @param avis  messages() de js/charte.js, pour « Annuler »
+ * @param telephone  curseurs au doigt ; l'état (« Enregistré ») va dans `zoneEtat` (en-tête de la feuille)
+ * @param surRegles  () => void : bouton « i » (sur téléphone, il est dans l'en-tête de la feuille)
  * @returns {{ recharger: () => Promise<void>, attendre: () => Promise<void>, detruire: () => void }}
  */
-export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule = false }) {
+export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule = false, telephone = false, zoneEtat = null, surRegles = null }) {
   const grille = exercice.grille;
 
+  const info = () => (surRegles && !telephone ? boutonIcone('info', 'Règles de notation', surRegles) : null);
   if (!estConcerne(exercice, eleve)) {
-    vider(zone, h('div', { class: 'notation-tete' }, titre()), h('div', { class: 'notation-corps grille-non-concerne' },
+    if (zoneEtat) vider(zoneEtat);
+    vider(zone, h('div', { class: 'notation-tete' }, titre(), info()), h('div', { class: 'notation-corps grille-non-concerne' },
       h('p', null, `Élève non concerné : « ${exercice.nom} » est réservé aux ${libelleDepartements(exercice)}.`)));
     return { recharger: async () => {}, attendre: async () => {}, detruire() {} };
   }
@@ -60,20 +67,25 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
   const champ = h('div', { class: 'hz-field', hidden: true },
     h('label', { class: 'hz-field-label', for: 'commentaire-general' }, 'Commentaire général'),
     h('div', { class: 'hz-input-wrap is-multiline' }, commentaire));
+  const toutNR = () => menu({
+    etiquette: 'Plus d’options', options: [{ id: 'nr', libelle: `Tout en ${niveauNR.libelle}` }], surChoix: () => toutNonRendu(),
+  }).element;
+  // Téléphone : un bouton discret en fin de liste, plutôt qu'un « … » seul sur sa ligne.
+  const btnToutNR = h('button', { type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm grille-tout-nr', onclick: () => toutNonRendu() }, `Tout en ${niveauNR.libelle}`);
+  if (zoneEtat) vider(zoneEtat, etat);
   const btnCommenter = h('button', {
     type: 'button', class: 'hz-btn hz-btn-plain hz-btn-sm', hidden: true,
     onclick: () => { commentaireOuvert = true; majCommentaire(); commentaire.focus(); },
   }, icone('plus', 16), 'Ajouter un commentaire général');
 
   vider(zone,
-    h('div', { class: 'notation-tete' }, titre(), etat,
-      lectureSeule || !actifs.length ? null : menu({
-        etiquette: 'Plus d’options', options: [{ id: 'nr', libelle: `Tout en ${niveauNR.libelle}` }], surChoix: () => toutNonRendu(),
-      }).element),
+    h('div', { class: 'notation-tete' }, titre(), zoneEtat ? null : etat, info(),
+      lectureSeule || !actifs.length || telephone ? null : toutNR()),
     h('div', { class: 'notation-corps' }, // seul le corps défile : rien ne passe sous l'en-tête
       lectureSeule ? h('p', { class: 'grille-lecture-seule' }, 'Lecture seule : cet exercice ne vous est pas assigné.') : null,
       actifs.length ? liste : h('p', { class: 'grille-lecture-seule' }, 'Aucun critère actif pour cet exercice.'),
-      h('div', { class: 'grille-commentaire' }, btnCommenter, champ)),
+      h('div', { class: 'grille-commentaire' }, btnCommenter, champ,
+        telephone && !lectureSeule && actifs.length ? btnToutNR : null)),
     bulle);
 
   let minuterieEtat = null;
@@ -101,9 +113,14 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
 
   // --- Critères ---------------------------------------------------------------
   for (const c of actifs) {
-    const nom = h('span', { class: 'hz-scale-name' }, nomCritere(c));
+    // Le nom ouvre sa définition, sur place ; un second clic la referme.
+    const def = h('div', { class: 'critere-definition', id: `definition-${c.code}`, hidden: true }, definition(c));
+    const nom = h('button', {
+      type: 'button', class: 'hz-scale-name critere-nom', 'aria-expanded': 'false', 'aria-controls': def.id,
+      onclick: () => { def.hidden = !def.hidden; nom.setAttribute('aria-expanded', String(!def.hidden)); },
+    }, nomCritere(c));
     const mot = h('span', { class: 'hz-scale-word' });
-    const echelle = creerEchelle({
+    const echelle = (telephone ? creerCurseur : creerEchelle)({
       niveaux,
       libelle: nomCritere(c),
       surApercu: (n, geste) => apercu(c.code, n, geste),
@@ -122,6 +139,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
     }, 'Effacer');
     const bloc = h('div', { class: 'grille-critere hz-scale', 'data-critere': c.code },
       h('div', { class: 'hz-scale-head' }, nom, mot),
+      def,
       h('div', { class: 'grille-ligne', inert: lectureSeule }, echelle.element),
       lectureSeule ? null : h('div', { class: 'grille-horsligne' }, btnNR, btnT, effacer));
     blocs.set(c.code, { bloc, nom, mot, echelle, effacer, btnNR, btnT });
@@ -145,7 +163,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
   }
 
   function ecrireMot({ mot }, niveau, vise) {
-    mot.textContent = niveau?.libelle ?? 'À noter';
+    mot.textContent = niveau?.libelle ?? '';
     mot.className = `hz-scale-word${vise ? ' is-preview' : ''}${niveau ? '' : ' is-empty'}${!vise && niveau && HORS_CURSEUR.includes(niveau.code) ? ` est-${niveau.code}` : ''}`;
   }
 
@@ -154,7 +172,7 @@ export function ouvrirPanneauGrille(zone, { eleve, exercice, avis, lectureSeule 
     const b = blocs.get(code);
     if (niveau) {
       ecrireMot(b, niveau, !geste && notes.get(code)?.niveau !== niveau.code);
-      montrerBulle(b.echelle.element, niveau.description, geste);
+      if (!telephone) montrerBulle(b.echelle.element, niveau.description, geste); // sur téléphone, le nom en grand suffit
     } else {
       cacherBulle();
       majCritere(code);

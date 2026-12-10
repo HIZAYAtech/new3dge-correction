@@ -20,6 +20,7 @@ const TRACES = {
   gomme: ['M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21', 'M5.082 11.09l8.828 8.828'],
   oeil: ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
   oeilBarre: ['M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49', 'M14.084 14.158a3 3 0 0 1-4.242-4.242', 'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143', 'M2 2l20 20'],
+  info: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 11v5.5', 'M12 7.5h.01'],
   inverser: ['M8 3L4 7l4 4', 'M4 7h16', 'M16 21l4-4-4-4', 'M20 17H4'],
   lecture: ['M8 5.5v13l10.5-6.5z'],
   maison: ['M4 10.5L12 4l8 6.5V20H4z', 'M10 20v-5h4v5'],
@@ -389,7 +390,12 @@ export function menu({ libelle = null, classe = 'hz-btn', etiquette = 'Plus d’
     document.removeEventListener('pointerdown', dehors, true);
     if (rendreFocus && bouton.isConnected) bouton.focus();
   }
-  const dehors = (ev) => { if (!element.contains(ev.target) && !panneau?.contains(ev.target)) fermer(false); };
+  const dehors = (ev) => {
+    if (element.contains(ev.target) || panneau?.contains(ev.target)) return;
+    fermer(false);
+    // Au doigt, toucher à côté ferme le menu, et rien d'autre : ni plein écran, ni geste sur l'image.
+    if (ev.pointerType === 'touch') ev.stopPropagation();
+  };
 
   /** Ni séparateur en tête, en fin ou en double, ni titre sans rien dessous. */
   function nettoyer(options) {

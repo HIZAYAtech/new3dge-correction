@@ -36,6 +36,8 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 | `js/evaluations.js` | Exercices, notes, commentaire général, critères actifs (Supabase) |
 | `js/panneau-grille.js` | Grille de notation de l'écran Élève |
 | `js/echelle.js` | Échelle de notation à 6 traits (souris, clavier, accessible) |
+| `js/curseur.js` | Sur téléphone : curseur de notation à six crans (doigt, clavier, accessible) |
+| `js/regles.js` | Règles de notation : niveaux et définitions des critères (textes fournis, tels quels), fenêtre « Avant de corriger » |
 | `js/eleves.js`, `js/entete.js`, `js/vues.js`, `js/dom.js` | Table `eleves`, barre du haut, affichage |
 | `css/charte/`, `css/commun.css` | Charte New3dge : copie de l'archive fournie (gardée hors du dépôt, `skills/` et `*.skill` ignorés ; `tokens.css` corrigé : chemin des polices, rayons) et ce que partagent les écrans. Accent neutre ; le rouge New3dge ne marque que « New3dge » et la progression d'une vidéo ; panneaux en verre sur un fond à halos |
 | `scripts/sync-eleves.mjs` | Remplit `eleves` à partir des dossiers `NOM_Prenom` du Drive |
@@ -226,7 +228,7 @@ Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le fer
 
 - Au-dessus de l'image : seulement le choix de la vue (Image · Comparer · Séquence · Tableau).
 - En tête de la colonne des fichiers : « Exercice / Tout le rendu » et le bouton qui replie la colonne (une fois repliée, il passe au début de la barre au-dessus de l'image).
-- Le nom du fichier n'est jamais posé sur l'image : c'est le titre de la visionneuse, une ligne au-dessus, sur son bord gauche (en Comparer, les deux noms, chacun au-dessus de sa moitié ; au Tableau, le nombre de fichiers).
+- Le nom du fichier n'est pas affiché en permanence : au survol de l'image, il apparaît en capsule en haut à gauche ; au survol d'une vignette, en bulle (en Comparer, les deux noms au survol, chacun au-dessus de sa moitié). Sur téléphone, il est en tête du menu ⋯ de l'image.
 - Partout (titre, vignettes, Comparer, menus, Tableau), un nom s'affiche sans le préfixe NOM_Prénom de l'élève, l'extension plus discrète, et ne passe à la ligne qu'aux séparateurs (`_`, `-`, `.`) : jamais au milieu d'un mot, jamais de « … » (`nomFichier` dans `js/dom.js`).
 - Sur l'image : une capsule translucide en haut à droite (Ouvrir dans Drive, fermer ; en Comparer : mode, choix des fichiers, inverser, fermer), « Enregistré » en face, en haut à gauche, et les outils de dessin en bas.
 - Ce qui flotte est concentrique : capsule de 40 px, boutons ronds de 32 centrés (4 px en haut, en bas et sur les côtés), 4 px entre deux boutons ; posée à 12 px (space-3) du bord, et tout ce qui flotte sur un même bord sur la même ligne.
@@ -234,15 +236,35 @@ Le Tableau reste ouvert d'un élève à l'autre (J / K) jusqu'à ce qu'on le fer
 - Tous les menus s'ouvrent dans une couche au-dessus de tout (posés à la fin de la page, `menu()` dans `js/charte.js`) : jamais coupés par l'en-tête ou un panneau, surface pleine, sous leur bouton ou au-dessus si la place manque en bas. Ni séparateur en tête ou en fin, ni retrait à gauche quand aucune ligne n'a d'icône ou de coche.
 - Quand la place manque, dans l'ordre : les actions secondaires passent dans « Plus d'options » (⋯), puis les choix segmentés deviennent des menus déroulants, puis la notation passe sous l'image (fenêtre de 1000 px ou moins). Aucun texte ne passe à la ligne dans une capsule ; aucun nom n'est coupé.
 
+## Règles de notation
+
+- **« Avant de corriger »** s'ouvre au premier élève d'un exercice, au plus une fois par jour et par exercice (`regles:vues` dans le navigateur) : les niveaux et leur phrase, les critères actifs de l'exercice (repliés : un clic ouvre la définition), comment ça marche (gestes sur téléphone, raccourcis sur ordinateur), « Commencer la correction ». « Ne plus afficher » vaut pour ce navigateur (`regles:jamais`).
+- Le bouton **i** de l'en-tête de la notation (ordinateur et téléphone) rouvre ces règles à tout moment.
+- Un clic sur le **nom d'un critère** déplie sa définition sur place.
+- Le rappel « Un commentaire vidéo individuel est aussi attendu pour chaque élève. » est prêt mais éteint : `RAPPEL_COMMENTAIRE_VIDEO` dans `js/regles.js`.
+- Les textes des niveaux et des critères sont dans `js/regles.js`, tels que fournis.
+
+## Épuré
+
+Un écran montre ce qui sert au moment présent ; le reste vient au survol (ordinateur) ou sur demande.
+
+- **Noms de fichiers** : au survol (voir plus haut) ; sur téléphone, dans le menu ⋯ avec « Ouvrir dans Drive ».
+- **Écran Élève** : la position « 33 / 35 » est dans la bulle des flèches d'élève ; les nombres de fichiers et l'en-tête de la colonne viennent au survol de la colonne ; « À noter » n'est plus écrit sous un critère sans note ; « Captures » sans compte ; plus d'aide « Le premier trait crée Calque 1 ».
+- **Accueil** : plus de compteurs de section ; un prof qui n'a qu'un exercice ne voit plus la liste « À corriger » (l'action principale suffit) ; les nouveaux dépôts ne s'écrivent que s'il y en a ; « Lecture du Drive… » et « Aucun nouveau dépôt » ne s'affichent plus.
+- **Promo** : « Drive lu à … » et « Actualiser » viennent au survol de la barre du haut (une erreur de lecture reste affichée) ; sur téléphone, seul « Actualiser ».
+- **Exercices, Profs** : les compteurs de section et le « N critères notés » de chaque ligne (dans sa bulle) ; les textes d'aide viennent au survol de leur section, sauf l'avertissement sur les dossiers partagés.
+- Sur un écran tactile, rien ne s'affiche « au survol » : iOS avalerait le premier tap (toutes ces règles sont sous `@media (hover: hover)`).
+
 ## Sur téléphone
 
 Sur un téléphone en portrait (moins de 700 px de large), on note ; la gestion reste sur ordinateur (`js/telephone.js`, blocs `max-width: 699.98px` des CSS). Au-delà, rien ne change.
 
-- **Écran Élève** : en-tête sur une ligne (‹, le nom, l'exercice). L'image en haut ; glisser à gauche ou à droite = fichier suivant ou précédent, compteur « 3 / 12 » en capsule translucide ; pincer = zoom, double tap = ajuster ; tap = plein écran, un autre tap pour revenir. Vidéos : lecture, image par image et commentaires comme sur ordinateur (un tap sur la vidéo la met en pause), glisser = fichier voisin. Sous l'image, les fichiers en bande défilante, le courant marqué.
-- **Feuille de notation** posée en bas, à trois crans, qu'on tire par sa poignée (un tap l'ouvre ou la réduit) : réduite (« Notation · 4 / 8 critères » et élève précédent / suivant), à mi-hauteur par défaut (les critères défilent, l'image reste visible au-dessus), pleine (jusqu'au commentaire général). Le cran est gardé d'un élève à l'autre.
+- **Écran Élève** : en-tête sur une ligne (‹, le nom, l'exercice). L'image en haut ; glisser à gauche ou à droite = fichier suivant ou précédent, compteur « 3 / 12 » en capsule translucide ; pincer = zoom, double tap = ajuster ; tap = plein écran, un autre tap pour revenir. Vidéos : une frise qu'on tire au doigt sur toute sa hauteur, un gros bouton Lecture / Pause (56 px) entre image précédente et suivante, le numéro de l'image ; vitesse et boucle dans le menu ⋯ ; un tap sur la vidéo la met en pause, glisser = fichier voisin. Sous l'image, les fichiers en bande défilante, le courant marqué.
+- **Feuille de notation** posée en bas, à trois crans, qu'on tire par sa poignée (un tap l'ouvre ou la réduit) : réduite (« Notation · 4 / 8 critères » et élève précédent / suivant), à mi-hauteur par défaut (les critères défilent, l'image reste visible au-dessus), pleine (jusqu'au commentaire général). Le cran est gardé d'un élève à l'autre. Chaque critère a un **curseur à six crans** (de Trop Insuffisant à Excellent) : on le tire, la goutte se pose sur le cran le plus proche et le nom du niveau s'affiche en grand pendant le geste ; un tap pose directement un cran. Tirer un curseur ne fait ni défiler la feuille ni changer d'image ; un geste vertical fait défiler sans noter. Non Rendu et Triche restent deux boutons ; « Tout en Non Rendu » est en fin de liste. À côté de « Notation · … », le bouton i (règles).
 - **Accueil** : une colonne ; l'action principale en bas, grande, au-dessus de la Nav en barre (absente de l'écran Élève).
 - « Disponible sur ordinateur » : Profs, Exercices, l'export vers le Sheet, Comparer, Tableau et le dessin sur l'image (dans le menu ⋯ de l'image).
-- Zones tactiles d'au moins 44 px ; encoche et barre d'accueil respectées (`viewport-fit=cover`, `safe-area`).
+- Zones tactiles d'au moins 44 px ; encoche et barre d'accueil respectées (`viewport-fit=cover`, `safe-area`). Vérifié de 360 à 430 px de large : aucun contrôle n'en recouvre un autre.
+- Un tap hors d'un menu ouvert le ferme, sans rien déclencher dessous.
 
 ## Comparaison
 

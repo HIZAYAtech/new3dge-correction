@@ -86,7 +86,7 @@ export function creerPanneauCalques(zone, { etat, gestes }) {
     vider(liste,
       miens.length
         ? h('ol', { class: 'calques-liste calques-miens' }, miens.map((c) => ligne(c, true)))
-        : charge && h('p', { class: 'calques-vide' }, 'Le premier trait crée « Calque 1 ».'),
+        : null, // aucun texte d'aide permanent : le premier trait crée « Calque 1 » (épuré)
       groupes.map((g) => h('div', { class: 'calques-groupe', 'data-prof': g.id },
         h('div', { class: 'calques-groupe-tete' },
           oeil(g.calques.some(estVisible), `les calques de ${g.nom}`, (v) => gestes.montrerGroupe(g, v)),

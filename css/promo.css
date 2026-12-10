@@ -3,6 +3,14 @@
 .contenu { padding-block: var(--space-6) var(--space-12); gap: var(--space-6); }
 .drive { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-height: 18px; font-size: 13px; line-height: 18px; color: var(--ink-3); }
 .drive .hz-link:disabled { visibility: hidden; }
+/* Épuré : l'heure de lecture et « Actualiser » viennent au survol de la barre ; une erreur reste affichée. */
+@media (hover: hover) {
+  .drive:not(.est-alerte) { opacity: 0; transition: opacity var(--duration-1) ease; }
+  .hz-toolbar:hover .drive, .drive:focus-within { opacity: 1; }
+}
+@media (hover: none) {
+  .drive:not(.est-alerte) #etat-drive { display: none; }
+}
 
 /* Filtres, détails, recherche */
 .filtres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }

@@ -5,6 +5,7 @@ import { h, vider, raccourcisInactifs, saisieEnCours } from './dom.js';
 import { boutonIcone, confirmer, icone, menu, piste, ranger } from './charte.js';
 import { timecode } from './temps-video.js';
 import { creerFiltreAuteurs } from './filtre-auteurs.js';
+import { surTelephone } from './telephone.js';
 import {
   chargerCommentaires, creerCommentaire, modifierCommentaire, retablirCommentaire, supprimerCommentaire, trier,
 } from './commentaires-video.js';
@@ -43,12 +44,16 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   const dansLOrdre = (operation) => { file = file.then(operation); return file; }; // l'opération gère ses erreurs
 
   // --- Frise et commandes -----------------------------------------------------
+  // Téléphone : un gros bouton Lecture / Pause, image précédente / suivante, la frise qu'on glisse au doigt
+  // n'importe où ; vitesse et boucle passent dans le menu « … » du fichier (optionsTelephone).
+  const telephone = surTelephone();
   const tete = piste({ libelle: 'Image', max: 0, surApercu: (k) => lecteur.allerA(k) });
   const marques = h('div', { class: 'vv-marques' });
-  const frise = h('div', { class: 'vv-frise' }, tete.element, marques);
+  const frise = h('div', { class: `vv-frise${telephone ? ' vv-frise-doigt' : ''}` }, tete.element, marques);
 
   const avecTouche = (bouton, touche) => { bouton.title += ` (${touche})`; return bouton; };
-  const btnLecture = boutonIcone('lecture', 'Lecture', () => lecteur.basculer());
+  const btnLecture = boutonIcone('lecture', 'Lecture', () => lecteur.basculer(), telephone ? 28 : 18);
+  btnLecture.classList.add('vv-lecture');
   const btnBoucle = avecTouche(boutonIcone('boucle', 'Lire en boucle', () => basculerBoucle()), 'L');
   btnBoucle.setAttribute('aria-pressed', 'false');
   const optionsVitesse = () => VITESSES.map((v) => ({ id: String(v), libelle: nomVitesse(v), choisi: v === lecteur.vitesse }));
@@ -66,19 +71,68 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   plus.element.addEventListener('click', () => plus.definir(optionsPlus()), true); // à jour à chaque ouverture
   plus.element.hidden = true;
   const reglages = h('span', { class: 'vv-reglages' }, vitesse.element, btnBoucle);
-  const commandes = h('div', { class: 'hz-scrub-row vv-commandes' },
-    avecTouche(boutonIcone('gauche', 'Image précédente', () => lecteur.allerA(lecteur.image - 1)), '←'),
-    btnLecture,
-    avecTouche(boutonIcone('droite', 'Image suivante', () => lecteur.allerA(lecteur.image + 1)), '→'),
-    h('span', { class: 'hz-scrub-frame' }, image, derniere), temps, cadence, statut,
-    reglages, plus.element);
-  const rangement = ranger(commandes, [
+  const precedente = avecTouche(boutonIcone('gauche', 'Image précédente', () => lecteur.allerA(lecteur.image - 1), telephone ? 22 : 18), '←');
+  const suivante = avecTouche(boutonIcone('droite', 'Image suivante', () => lecteur.allerA(lecteur.image + 1), telephone ? 22 : 18), '→');
+  const commandes = telephone
+    ? h('div', { class: 'hz-scrub-row vv-commandes vv-commandes-doigt' },
+      h('span', { class: 'hz-scrub-frame' }, image, derniere),
+      h('span', { class: 'vv-pilote' }, precedente, btnLecture, suivante))
+    : h('div', { class: 'hz-scrub-row vv-commandes' },
+      precedente, btnLecture, suivante,
+      h('span', { class: 'hz-scrub-frame' }, image, derniere), temps, cadence, statut,
+      reglages, plus.element);
+  if (telephone) installerFriseAuDoigt();
+  const rangement = telephone ? { rejouer() {}, arreter() {} } : ranger(commandes, [
     (oui) => { reglages.hidden = oui; plus.element.hidden = !oui; },
     (oui) => { cadence.hidden = oui; },
     (oui) => { for (const v of statut?.querySelectorAll('.hz-status-value') ?? []) v.hidden = oui; },
     (oui) => statut?.classList.toggle('en-resume', oui), // plusieurs écarts : un seul statut, le détail au survol
     (oui) => commandes.classList.toggle('vv-serre', oui),
   ], frise); // même largeur que les commandes, que les étapes ne changent jamais (pas de boucle d'observation)
+  /** Téléphone : toucher la frise n'importe où y amène la vidéo ; glisser suit le doigt, image par image. */
+  function installerFriseAuDoigt() {
+    let doigt = null;
+    let vise = null;
+    let image = 0;
+    const imageSous = (x) => {
+      const r = tete.champ.getBoundingClientRect();
+      const part = Math.min(1, Math.max(0, (x - r.left - 14) / Math.max(1, r.width - 28))); // 14 : demi-goutte
+      return Math.round(part * (lecteur.reperes?.derniere ?? 0));
+    };
+    const aller = () => { image = 0; if (vise !== null) lecteur.allerA(vise); };
+    const tenir = (oui) => {
+      tete.element.classList.toggle('is-dragging', oui);
+      tete.element.querySelector('.hz-range-drop')?.classList.toggle('is-liquid', oui);
+    };
+    frise.addEventListener('pointerdown', (ev) => {
+      if (!lecteur.reperes || doigt !== null || ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation(); // ni glisser de fichier, ni lecture / pause
+      try { frise.setPointerCapture(ev.pointerId); } catch { /* doigt déjà levé */ }
+      doigt = ev.pointerId;
+      tenir(true);
+      vise = imageSous(ev.clientX);
+      aller();
+    });
+    frise.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== doigt) return;
+      ev.stopPropagation();
+      vise = imageSous(ev.clientX);
+      if (!image) image = requestAnimationFrame(aller); // une demande par image affichée
+    });
+    const lacher = (ev) => {
+      if (ev.pointerId !== doigt) return;
+      doigt = null;
+      cancelAnimationFrame(image);
+      aller();
+      tenir(false);
+    };
+    frise.addEventListener('pointerup', lacher);
+    frise.addEventListener('pointercancel', lacher);
+    frise.addEventListener('touchmove', (ev) => { if (doigt !== null) ev.preventDefault(); }, { passive: false });
+    frise.addEventListener('click', (ev) => ev.stopPropagation());
+  }
+
   // Un bouton cliqué à la souris ne prend pas le focus : Espace et les flèches restent à la vidéo.
   commandes.addEventListener('mousedown', (ev) => { if (ev.target.closest('button')) ev.preventDefault(); });
 
@@ -120,7 +174,7 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
     if (enPause === lecteur.enPause) return;
     enPause = lecteur.enPause;
     const mot = enPause ? 'Lecture' : 'Pause';
-    vider(btnLecture, icone(enPause ? 'lecture' : 'pause'));
+    vider(btnLecture, icone(enPause ? 'lecture' : 'pause', telephone ? 28 : 18));
     btnLecture.setAttribute('aria-label', mot);
     btnLecture.title = `${mot} (Espace)`;
   }
@@ -364,6 +418,12 @@ export function creerPanneauVideo({ scene, lecteur, prof, eleve, exercice, fichi
   return {
     bas: [frise, commandes],
     surEvenement,
+    /** Téléphone : vitesse et boucle, dans le menu « … » du fichier. */
+    optionsTelephone: () => [{ titre: 'Vitesse' }, ...optionsVitesse(), { separateur: true }, { id: 'boucle', libelle: 'Lire en boucle', bascule: lecteur.boucle }],
+    choisirTelephone(id) {
+      if (id === 'boucle') basculerBoucle();
+      else if (VITESSES.includes(Number(id))) lecteur.vitesse = Number(id);
+    },
     /** À appeler une fois l'ensemble affiché. */
     demarrer() {
       zone.hidden = false;

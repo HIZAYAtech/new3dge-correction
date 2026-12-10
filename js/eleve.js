@@ -15,11 +15,12 @@ import { ouvrirTableau } from './tableau.js';
 import { completerPaire, propositionComparaison } from './choix-comparaison.js';
 import { listerExercices, exercicesOuverts, exerciceCourant, choisirExercice, noterVisite } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
-import { estConcerne } from './grille.js';
+import { estConcerne, criteresActifs } from './grille.js';
+import { ouvrirRegles, reglesAMontrer } from './regles.js';
 import { optionsExercices } from './vues.js';
 import { boutonIcone, icone, menu, messages, ranger, segmenteSouple, spinner } from './charte.js';
 import { peutNoter } from './droits.js';
-import { surTelephone, installerFeuille, installerGlisser, remplirBande, compteur } from './telephone.js';
+import { TELEPHONE, surTelephone, installerFeuille, installerGlisser, remplirBande, compteur } from './telephone.js';
 
 const CLE_GRILLE_REPLIEE = 'eleve:grille-repliee';
 const CLE_MEDIAS_MASQUES = 'eleve:medias-masques';
@@ -90,7 +91,7 @@ async function demarrer(prof) {
   const navigation = installerNavigation(eleves, eleve, terminerEcritures, peutFermer);
   const { suivant } = navigation;
   // Téléphone : la notation est une feuille posée en bas, à trois crans (js/telephone.js).
-  installerFeuille(travail, $('panneau-grille'), $('grille'), navigation);
+  const feuille = installerFeuille(travail, $('panneau-grille'), $('grille'), navigation, () => montrerRegles(false));
   const replier = (idBouton, reglage) => installerRepli(travail, $(idBouton), reglage);
   const cote = replier('btn-grille', { classe: 'grille-repliee', cle: CLE_GRILLE_REPLIEE, touche: 'G', quoi: 'la colonne de droite' });
   const medias = replier('btn-medias', {
@@ -135,9 +136,29 @@ async function demarrer(prof) {
 
   function ouvrirGrille() {
     panneau?.detruire();
+    const telephone = surTelephone();
     panneau = exercice
-      ? ouvrirPanneauGrille($('grille'), { eleve, exercice, avis, lectureSeule: !peutNoter(prof, exercice) })
+      ? ouvrirPanneauGrille($('grille'), {
+        eleve, exercice, avis, lectureSeule: !peutNoter(prof, exercice),
+        telephone, zoneEtat: telephone ? feuille.zoneEtat : null, surRegles: () => montrerRegles(false),
+      })
       : (vider($('grille'), h('p', { class: 'discret' }, 'Aucun exercice.')), null);
+    // Début d'une correction sur cet exercice : « Avant de corriger », une fois par jour au plus.
+    if (exercice && peutNoter(prof, exercice) && estConcerne(exercice, eleve) && reglesAMontrer(exercice.id)) montrerRegles(true);
+  }
+  // Ordinateur ↔ téléphone (fenêtre redimensionnée, tablette tournée) : traits ou curseurs.
+  TELEPHONE.addEventListener('change', () => { (panneau?.attendre() ?? Promise.resolve()).catch(() => {}).then(ouvrirGrille); });
+
+  /** Règles de notation : « Avant de corriger », ou rouvertes par « i ». */
+  let reglesOuvertes = false;
+  async function montrerRegles(debut) {
+    if (!exercice || reglesOuvertes) return;
+    reglesOuvertes = true;
+    try {
+      await ouvrirRegles({ exercice, actifs: criteresActifs(exercice.grille, exercice), telephone: surTelephone(), debut });
+    } finally {
+      reglesOuvertes = false;
+    }
   }
 
   // --- Fichiers -----------------------------------------------------------------
@@ -244,7 +265,7 @@ async function demarrer(prof) {
       retirerCarte,
     });
     const resume = zone.querySelector('.captures > summary > span');
-    if (resume) resume.textContent = `Captures (${vue.captures.length})`;
+    if (resume) resume.textContent = 'Captures';
     return ajouts;
   }
 
@@ -374,20 +395,25 @@ async function demarrer(prof) {
     const lien = f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`;
     const drive = h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer', class: 'hz-btn hz-btn-sm' }, 'Ouvrir dans Drive');
     const telephone = surTelephone();
+    const nom = sansPrefixe(f.name, eleve);
+    // Téléphone : le nom n'est jamais à l'écran, il est en tête de ce menu ; les réglages de lecture d'une
+    // vidéo suivent. Comparer, le Tableau et le dessin restent sur ordinateur.
+    const optionsPlus = () => (telephone ? [{ titre: nom }] : []).concat([{ id: 'drive', libelle: 'Ouvrir dans Drive' }],
+      telephone ? [...(visionneuse?.optionsTelephone?.() ?? []), { titre: 'Disponible sur ordinateur' }, { id: 'comparer', libelle: 'Comparer', desactive: true },
+        { id: 'tableau', libelle: 'Tableau', desactive: true }, { id: 'dessin', libelle: 'Dessiner sur l’image', desactive: true }] : []);
     const plus = menu({
-      options: [{ id: 'drive', libelle: 'Ouvrir dans Drive' },
-        // Sur téléphone, on note : comparer, le Tableau et le dessin restent sur ordinateur.
-        ...(telephone ? [{ titre: 'Disponible sur ordinateur' }, { id: 'comparer', libelle: 'Comparer', desactive: true },
-          { id: 'tableau', libelle: 'Tableau', desactive: true }, { id: 'dessin', libelle: 'Dessiner sur l’image', desactive: true }] : [])],
-      surChoix: (id) => { if (id === 'drive') window.open(lien, '_blank', 'noopener,noreferrer'); },
+      options: optionsPlus(),
+      surChoix: (id, allume) => { if (id === 'drive') window.open(lien, '_blank', 'noopener,noreferrer'); else visionneuse?.choisirTelephone?.(id, allume); },
     });
+    plus.element.addEventListener('click', () => plus.definir(optionsPlus()), true); // vitesse et boucle à jour à chaque ouverture
     plus.element.hidden = !telephone;
     drive.hidden = telephone;
     const fermer = boutonIcone('fermer', 'Fermer le fichier', () => selectionner(null));
     fermer.id = 'btn-fermer';
     const dossier = f.chemin || 'Racine du dossier';
-    vider($('titre-visionneuse'), h('h2', { class: 'nom-fichier', title: `${dossier}\n${f.name}` }, nomFichier(sansPrefixe(f.name, eleve))));
-    const gauche = h('div', { class: 'sur-gauche' });
+    // Le nom, au survol de l'image seulement (épuré), en capsule sur son coin ; sur téléphone, dans « … ».
+    const gauche = h('div', { class: 'sur-gauche' },
+      h('h2', { class: 'nom-fichier vi-nom hz-glass', 'data-theme': 'dark', title: `${dossier}\n${f.name}` }, nomFichier(sansPrefixe(f.name, eleve))));
     const enregistrement = zone.querySelector('.vi-enregistrement'); // « Enregistré » : au coin, face à la capsule
     if (enregistrement) gauche.append(enregistrement);
     const capsule = h('div', { class: 'sur-actions hz-glass is-capsule', 'data-theme': 'dark' }, drive, plus.element, fermer);
@@ -397,7 +423,7 @@ async function demarrer(prof) {
     // Téléphone : « 3 / 12 » sur l'image, et les fichiers en bande dessous (cachés sur ordinateur).
     const suite = ordreFichiers();
     const rang = suite.findIndex((x) => x.id === f.id);
-    if (rang !== -1) zone.append(compteur(rang + 1, suite.length));
+    if (rang !== -1) (zone.querySelector('.vv-scene') ?? zone).append(compteur(rang + 1, suite.length)); // vidéo : sur l'image, jamais sur les commandes
     remplirBande($('bande'), rang === -1 ? [] : suite, f.id, (x) => h('span', { class: 'bande-image' }, imageCarte(x, 220)), (id) => selectionner(id));
   }
 
@@ -622,14 +648,14 @@ function installerVues(travail, medias) {
   });
 }
 
-/** Médias en colonne : le nom du fichier survolé, aussitôt, à côté de la colonne. */
+/** Le nom du fichier survolé, aussitôt : à côté de la colonne des médias, ou sous la vignette en grille. */
 function installerNoms(travail) {
   const colonne = document.querySelector('.fichiers');
   const bulle = h('div', { class: 'vignette-bulle', 'aria-hidden': 'true', hidden: true });
   travail.append(bulle);
   const cacher = () => { bulle.hidden = true; };
   const montrer = (carte) => {
-    if (!carte || !mediasACote(travail)) { cacher(); return; }
+    if (!carte || travail.classList.contains('en-tableau')) { cacher(); return; }
     vider(bulle, nomFichier(carte.querySelector('.vignette-legende').textContent), carte.querySelector('.a-trier') && h('span', null, carte.querySelector('.a-trier').title));
     bulle.hidden = false;
     const r = carte.querySelector('.vignette-image').getBoundingClientRect();
@@ -637,7 +663,7 @@ function installerNoms(travail) {
     const aCote = window.innerWidth - c.right > 200; // sinon dessous : les médias prennent toute la largeur
     const demi = bulle.offsetHeight / 2;
     const milieu = Math.min(Math.max(r.top + r.height / 2, c.top + demi), Math.min(c.bottom, window.innerHeight) - demi);
-    bulle.style.left = `${aCote ? c.right + 4 : r.left}px`;
+    bulle.style.left = `${aCote ? c.right + 4 : Math.max(8, Math.min(r.left, window.innerWidth - bulle.offsetWidth - 8))}px`;
     bulle.style.top = `${aCote ? milieu - demi : r.bottom + 4}px`;
   };
   colonne.addEventListener('pointerover', (ev) => { if (ev.pointerType !== 'touch') montrer(ev.target.closest('.vignette:not(.retiree)')); });
@@ -687,7 +713,7 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
   };
   const bouton = (nomIcone, libelle, touche, cible) => {
     const b = boutonIcone(nomIcone, libelle, () => aller(cible));
-    b.title = `${cible ? nomComplet(cible) : libelle} (${touche})`;
+    b.title = `${cible ? nomComplet(cible) : libelle} (${touche}) · ${index + 1} / ${ordre.length}`; // le rang, au survol (épuré)
     b.disabled = !cible;
     return b;
   };

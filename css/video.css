@@ -21,7 +21,8 @@
 .vv-bulle { display: none; position: absolute; left: 50%; bottom: calc(100% + var(--space-1)); transform: translateX(calc(-100% * var(--p))); width: max-content; max-width: 320px; padding: var(--space-2) var(--space-3); font-size: 13px; line-height: 18px; text-align: left; white-space: pre-line; overflow-wrap: anywhere; color: var(--on-ink); background: var(--ink); border-radius: var(--radius-field); pointer-events: none; }
 .vv-bulle > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .vv-bulle > span + span { margin-top: var(--space-2); }
-.vv-marque:is(:hover, :focus-visible) .vv-bulle { display: block; }
+.vv-marque:focus-visible .vv-bulle { display: block; }
+@media (hover: hover) { .vv-marque:hover .vv-bulle { display: block; } } /* sur écran tactile, un tap va droit à l'image */
 .vv-commandes { flex: none; flex-wrap: nowrap; min-width: 0; }
 .vv-commandes > .hz-menu:last-child { margin-left: auto; }
 .vv-commandes.vv-serre { flex-wrap: wrap; } /* en dernier recours seulement */

@@ -50,7 +50,9 @@ export function creerEchelle({ niveaux, libelle, surApercu, surChoix }) {
   };
 
   // --- Souris / stylet --------------------------------------------------------
+  let dernierX = 0; // au relâchement, certains navigateurs tactiles donnent (0, 0) : on garde la dernière position
   function apercu(ev) {
+    dernierX = ev.clientX;
     const i = indexSous(ev.clientX);
     if (glisse) afficher(i); else viser(i);
     surApercu(niveaux[i], glisse);
@@ -75,7 +77,7 @@ export function creerEchelle({ niveaux, libelle, surApercu, surChoix }) {
     if (!glisse) return;
     glisse = false;
     surApercu(null, true);
-    const i = annule ? indexAuDepart : indexSous(ev.clientX);
+    const i = annule ? indexAuDepart : indexSous(dernierX);
     if (annule) { afficher(); return; }
     const change = i !== indexAuDepart || hors;
     if (change) {

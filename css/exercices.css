@@ -20,6 +20,9 @@
 .enregistre { font-size: 13px; line-height: 18px; color: var(--ink-3); text-align: right; }
 .enregistre.erreur { color: var(--danger); }
 .aide { margin: 0 0 var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-2); max-width: 520px; }
+/* Aide permanente : au survol de sa section (la place reste, rien ne bouge) */
+.aide-survol { transition: opacity var(--duration-1) var(--ease-out); }
+@media (hover: hover) { .hz-section:not(:hover):not(:focus-within) .aide-survol { opacity: 0; } }
 
 /* Une ligne par réglage : le nom à gauche, l'interrupteur à droite */
 .lignes { display: flex; flex-direction: column; }

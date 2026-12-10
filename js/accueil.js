@@ -86,8 +86,12 @@ async function demarrer(prof) {
     ouverture.append(h('div', { class: 'reprise' },
       h('button', { type: 'button', class: 'hz-btn hz-btn-primary', id: 'btn-reprendre', onclick: () => ouvrir(cible, { noter: true }) },
         commence ? 'Reprendre la correction' : `Corriger ${cible.nom}`),
-      h('span', { class: 'destination' }, commence && miens.length > 1 ? `${cible.nom} · ${prochain}` : prochain)));
+      h('span', { class: 'destination' }, commence && miens.length > 1 ? `${cible.nom} · ${prochain}` : prochain,
+        // Un seul exercice : pas de liste (elle redirait la phrase) ; les nouveaux dépôts, s'il y en a, ici.
+        miens.length === 1 ? h('span', { class: 'depots', id: 'depots' }) : null)));
   }
+  // Un seul exercice, avec l'action principale : la liste « À corriger » redirait la phrase et le bouton (épuré).
+  const listeUtile = miens.length > 1 || !cible;
   const blocs = [ouverture];
 
   // --- Lignes -------------------------------------------------------------------------
@@ -106,14 +110,14 @@ async function demarrer(prof) {
           chevron))),
     };
   }
-  const section = (id, titreSection, compte, lignes) => h('section', { class: 'hz-section', id, 'aria-labelledby': `${id}-titre` },
+  // Sans compteur à côté du titre (épuré) : la liste se compte d'un coup d'œil.
+  const section = (id, titreSection, lignes) => h('section', { class: 'hz-section', id, 'aria-labelledby': `${id}-titre` },
     h('div', { class: 'hz-section-head' },
-      h('h2', { class: 'hz-section-title', id: `${id}-titre`, tabindex: '-1' }, titreSection),
-      h('span', { class: 'hz-section-count' }, compte)),
+      h('h2', { class: 'hz-section-title', id: `${id}-titre`, tabindex: '-1' }, titreSection)),
     h('ul', { class: 'hz-list' }, lignes));
 
-  if (miens.length) {
-    blocs.push(section('a-corriger', 'À corriger', miens.length, miens.map((x) => {
+  if (miens.length && listeUtile) {
+    blocs.push(section('a-corriger', 'À corriger', miens.map((x) => {
       const { element, metaEl } = ligne(x, '', () => ouvrir(x, { noter: true }));
       metas.set(x.id, metaEl);
       return element;
@@ -124,7 +128,7 @@ async function demarrer(prof) {
     // Ce qui n'est assigné à personne d'abord, puis dans l'ordre des exercices.
     const noms = (x) => profs.filter((p) => p.exercices.includes(x.id)).map(nomProf);
     const tous = [...exercices].sort((a, b) => Boolean(noms(a).length) - Boolean(noms(b).length));
-    blocs.push(section('tous', 'Tous les exercices', exercices.length, tous.map((x) => {
+    blocs.push(section('tous', 'Tous les exercices', tous.map((x) => {
       const qui = noms(x);
       return ligne(x, qui.length ? qui.join(', ') : 'Assigné à personne', () => ouvrir(x)).element;
     })));
@@ -136,7 +140,14 @@ async function demarrer(prof) {
 
   // --- Nouveaux dépôts depuis la dernière visite (Drive) ----------------------------------
   const suivis = miens.map((x) => ({ x, hors: !x.dossiers?.length, visite: visites.get(x.id) ?? null }));
-  const afficher = (s, plus = {}) => { metas.get(s.x.id).textContent = texteDepots({ hors: s.hors, visite: s.visite, ...plus }); };
+  // Seulement ce qui change quelque chose : de nouveaux dépôts, ou un Drive illisible. « Lecture du Drive… »,
+  // « Aucun nouveau dépôt », « Hors Drive » ne s'affichent plus (épuré).
+  const afficher = (s, plus = {}) => {
+    const cible1 = metas.get(s.x.id) ?? $('depots');
+    if (!cible1) return;
+    const utile = plus.erreur || plus.nouveaux;
+    cible1.textContent = utile ? texteDepots({ hors: s.hors, visite: s.visite, ...plus }) : '';
+  };
   suivis.forEach((s) => afficher(s));
   const aLire = suivis.filter((s) => !s.hors && s.visite);
   if (!aLire.length) return;

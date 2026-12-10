@@ -29,9 +29,12 @@ const ecrireCran = (c) => { try { localStorage.setItem(CLE_CRAN, c); } catch { /
  * @param cote     la colonne de notation (#panneau-grille)
  * @param grille   la zone de notation, observée pour compter les critères notés
  * @param navigation { precedent, suivant, aller } : élèves voisins
+ * @param surRegles  () => void : bouton « i », les règles de notation
+ * @returns {{ poser, cran, zoneEtat }}  zoneEtat : sous « Notation · … », l'état des enregistrements
  */
-export function installerFeuille(travail, cote, grille, { precedent, suivant, aller }) {
+export function installerFeuille(travail, cote, grille, { precedent, suivant, aller }, surRegles) {
   const compte = h('span', { class: 'feuille-compte' }, 'Notation');
+  const zoneEtat = h('span', { class: 'feuille-etat' });
   const nav = (nomIcone, libelle, cible) => {
     const b = boutonIcone(nomIcone, cible ? `${libelle} : ${cible.nom} ${cible.prenom}` : libelle, () => aller(cible));
     b.disabled = !cible;
@@ -40,6 +43,8 @@ export function installerFeuille(travail, cote, grille, { precedent, suivant, al
   const poignee = h('div', { class: 'feuille-poignee', 'aria-hidden': 'true' });
   const tete = h('div', { class: 'feuille-tete' }, poignee,
     h('button', { type: 'button', class: 'feuille-bascule', 'aria-label': 'Notation : ouvrir ou réduire' }, compte),
+    zoneEtat,
+    boutonIcone('info', 'Règles de notation', surRegles),
     h('span', { class: 'feuille-nav', role: 'group', 'aria-label': 'Changer d’élève' },
       nav('gauche', 'Élève précédent', precedent), nav('droite', 'Élève suivant', suivant)));
   cote.prepend(tete);
@@ -79,7 +84,7 @@ export function installerFeuille(travail, cote, grille, { precedent, suivant, al
     return mesure;
   };
   tete.addEventListener('pointerdown', (ev) => {
-    if (!surTelephone() || ev.target.closest('.feuille-nav')) return;
+    if (!surTelephone() || ev.target.closest('.feuille-nav, .hz-iconbtn')) return;
     geste = { y: ev.clientY, t: performance.now(), h0: cote.getBoundingClientRect().height, bouge: false, mesures: null, v: 0, dernier: [ev.clientY, performance.now()] };
     try { tete.setPointerCapture(ev.pointerId); } catch { /* doigt déjà levé */ }
   });
@@ -117,7 +122,7 @@ export function installerFeuille(travail, cote, grille, { precedent, suivant, al
     ev.preventDefault();
     poser(cran === 'reduite' ? 'mi' : cran === 'mi' ? 'pleine' : 'reduite');
   });
-  return { poser, cran: () => cran };
+  return { poser, cran: () => cran, zoneEtat };
 }
 
 // --- Bande de miniatures, compteur ----------------------------------------------------------
@@ -145,11 +150,13 @@ export function installerGlisser(zone, surGlisser) {
   let depart = null;
   zone.addEventListener('pointerdown', (ev) => {
     if (ev.pointerType !== 'touch' || !surTelephone() || ev.target.closest('button, input, textarea, [role=slider], .hz-range, .vv-commandes, .vv-frise, .sur-image')) return;
-    depart = { x: ev.clientX, y: ev.clientY, t: performance.now() };
+    depart = { x: ev.clientX, y: ev.clientY, t: performance.now(), dx: 0, dy: 0 };
   });
-  zone.addEventListener('pointerup', (ev) => {
+  // La dernière position connue : au relâchement, certains navigateurs tactiles donnent (0, 0).
+  zone.addEventListener('pointermove', (ev) => { if (depart) { depart.dx = ev.clientX - depart.x; depart.dy = ev.clientY - depart.y; } });
+  zone.addEventListener('pointerup', () => {
     if (!depart) return;
-    const dx = ev.clientX - depart.x, dy = ev.clientY - depart.y;
+    const { dx, dy } = depart;
     const vite = performance.now() - depart.t < 700;
     depart = null;
     if (vite && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) surGlisser(dx < 0 ? 1 : -1);

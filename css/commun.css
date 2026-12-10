@@ -104,3 +104,10 @@ dialog.hz-confirm-scrim::backdrop { background: none; }
 /* Sur du verre, la charte garde la goutte pleine (--drop, !important) : allumée, elle doit rester contrastée
    (drop-on), sinon en sombre elle disparaît sur la piste blanche */
 :is(.hz-glass, .hz-menu-pop, .hz-toast, .hz-nav-rail, .hz-shell-inspector, .hz-bulk, .hz-confirm) .hz-switch[aria-checked="true"] .hz-switch-knob { background: var(--drop-on) !important; }
+
+/* Écrans tactiles (iPhone, iPad) : rien n'apparaît au toucher comme au survol, sinon Safari prend le premier tap
+   pour un survol et ne déclenche pas le clic. */
+@media (hover: none) { .hz-th-btn:not(.is-on):hover .hz-th-arrow { opacity: 0; } }
+/* Un bouton-icône reçoit le tap, jamais son dessin (qui peut changer pendant le geste : Lecture ↔ Pause). */
+:is(.hz-iconbtn, .hz-btn) > svg { pointer-events: none; }
+.hz-list-meta:empty { display: none; }
