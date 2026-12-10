@@ -7,7 +7,7 @@ import { RIEN, vueExercice, statut, tousLesFichiers } from './livraison.js';
 import { h, vider, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
 import { listerExercices, exercicesOuverts, exerciceCourant, choisirExercice, chargerNotes, libelleDepartements, noterVisite } from './evaluations.js';
-import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, sansCompteTest } from './grille.js';
+import { criteresActifs, indexerNotes, avancementCorrection, texteSheet, estConcerne, estEleveTest, sansCompteTest } from './grille.js';
 import { optionsExercices } from './vues.js';
 import { copier } from './presse-papiers.js';
 import { boutonIcone, etat, interrupteur, menu, messages, pastille, recherche, tableau } from './charte.js';
@@ -52,6 +52,7 @@ async function demarrer(prof) {
   let exercices;
   try {
     [eleves, exercices] = await Promise.all([listerEleves(), listerExercices()]);
+    eleves = eleves.filter((e) => !estEleveTest(e)); // l'élève TEST n'est jamais listé (lien direct seulement)
   } catch (err) {
     $('btn-actualiser').hidden = true;
     vider($('contenu'), h('p', { class: 'erreur' }, messageChargement('la liste des élèves et des exercices', err)));

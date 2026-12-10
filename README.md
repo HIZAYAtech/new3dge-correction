@@ -110,6 +110,8 @@ Garder ces lignes dans un fichier `supabase/*.local.sql` (ignoré par git). Tant
 
 Un élève de test sert à vérifier l'outil sans toucher aux dossiers des élèves : nom `TEST`, département `chara`, dossier Drive personnel partagé avec le compte de service (hors LIVRAISON_VFX1, donc ignoré par `sync-eleves.mjs`).
 
+Il n'apparaît dans aucune liste : ni Promo, ni J/K, ni Accueil, ni l'export. On l'ouvre par son lien direct (`eleve.html?id=…`), comme le fait le contrôle en ligne avec Prof Test.
+
 **Avant la mise en service (étape 7)**, le retirer :
 
 ```sh

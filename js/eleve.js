@@ -15,7 +15,7 @@ import { ouvrirTableau } from './tableau.js';
 import { completerPaire, propositionComparaison } from './choix-comparaison.js';
 import { listerExercices, exercicesOuverts, exerciceCourant, choisirExercice, noterVisite } from './evaluations.js';
 import { ouvrirPanneauGrille } from './panneau-grille.js';
-import { estConcerne, criteresActifs } from './grille.js';
+import { estConcerne, criteresActifs, estEleveTest } from './grille.js';
 import { ouvrirRegles, reglesAMontrer } from './regles.js';
 import { optionsExercices } from './vues.js';
 import { boutonIcone, icone, menu, messages, ranger, segmenteSouple, spinner } from './charte.js';
@@ -696,11 +696,13 @@ function installerRepli(travail, bouton, { classe, cle, touche, quoi, possible =
 
 /** J / K : élève suivant / précédent, dans l'ordre du tableau Promo (filtre et tri). */
 function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
-  let ordre = ordrePromo(eleves);
-  if (!ordre.some((e) => e.id === eleve.id)) ordre = eleves;
+  const listables = eleves.filter((e) => !estEleveTest(e)); // l'élève TEST n'est jamais dans J/K
+  let ordre = ordrePromo(listables);
+  if (!ordre.some((e) => e.id === eleve.id)) ordre = listables;
   const index = ordre.findIndex((e) => e.id === eleve.id);
   const precedent = ordre[index - 1];
   const suivant = ordre[index + 1];
+  const rang = index < 0 ? '' : ` · ${index + 1} / ${ordre.length}`; // élève TEST ouvert par lien : hors liste
 
   let enPartance = false;
   const aller = async (cible) => {
@@ -713,11 +715,11 @@ function installerNavigation(eleves, eleve, terminerEcritures, peutQuitter) {
   };
   const bouton = (nomIcone, libelle, touche, cible) => {
     const b = boutonIcone(nomIcone, libelle, () => aller(cible));
-    b.title = `${cible ? nomComplet(cible) : libelle} (${touche}) · ${index + 1} / ${ordre.length}`; // le rang, au survol (épuré)
+    b.title = `${cible ? nomComplet(cible) : libelle} (${touche})${rang}`; // le rang, au survol (épuré)
     b.disabled = !cible;
     return b;
   };
-  $('position').textContent = `${index + 1} / ${ordre.length}`;
+  $('position').textContent = index < 0 ? '' : `${index + 1} / ${ordre.length}`;
   $('position').after(bouton('gauche', 'Élève précédent', 'K', precedent), bouton('droite', 'Élève suivant', 'J', suivant));
 
   document.addEventListener('keydown', (ev) => {

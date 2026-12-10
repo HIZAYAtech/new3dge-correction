@@ -67,7 +67,7 @@ export async function exigerProf() {
   // Null si l'email n'est pas (ou plus) celui d'un prof.
   const { data: prof, error } = await supabase.rpc('moi');
   if (error) { // panne passagère : on ne déconnecte personne pour autant
-    document.body.prepend(h('p', { class: 'erreur', role: 'alert', style: 'padding: 24px' }, messageChargement('ton compte', error)));
+    document.body.prepend(h('p', { class: 'erreur', role: 'alert', style: 'padding: 24px' }, messageChargement('votre compte', error)));
     return null;
   }
   if (!prof || prof.desactive) {
