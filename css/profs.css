@@ -22,3 +22,6 @@
 .fiche-email { display: flex; flex-direction: column; gap: var(--space-2); }
 .adresse-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .fiche-acces #btn-actif.hz-btn-danger { margin-left: calc(-1 * var(--space-2)); }
+/* « Préparer l'invitation » : un lien mailto: habillé en bouton. */
+.fiche-acces a.hz-btn { text-decoration: none; color: var(--ink); }
+.fiche-acces a.hz-btn[aria-disabled="true"] { opacity: .4; cursor: default; pointer-events: none; }

@@ -1,24 +1,35 @@
 // Lancer : node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { erreurLien } from '../js/lien-connexion.js';
+import { lireArrivee, lienInvitation, chiffresDuCode } from '../js/lien-connexion.js';
 
-test('lien expiré ou déjà servi : dans le fragment comme dans la requête', () => {
-  assert.equal(erreurLien('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'), 'expire');
-  assert.equal(erreurLien('', '?error=access_denied&error_code=otp_expired'), 'expire');
-  assert.equal(erreurLien('#error=access_denied'), 'expire');
-  assert.equal(erreurLien('#error_code=unexpected_failure'), 'expire');
+test('?email= pré-remplit, nettoyé', () => {
+  assert.deepEqual(lireArrivee('?email=Camille%40Exemple.fr'), { email: 'camille@exemple.fr', motif: null });
+  assert.deepEqual(lireArrivee('email=+noa@exemple.com+'), { email: 'noa@exemple.com', motif: null });
+  assert.equal(lireArrivee('?email=pas-une-adresse').email, '');
+  assert.equal(lireArrivee('').email, '');
 });
 
-test('lien ouvert dans un autre navigateur que celui de la demande', () => {
-  assert.equal(erreurLien('#error=invalid_request&error_code=bad_code_verifier'), 'ailleurs');
-  assert.equal(erreurLien('', '?error=invalid_request&error_code=flow_state_not_found'), 'ailleurs');
-  assert.equal(erreurLien('', '?code=abc'), 'ailleurs');
-  assert.equal(erreurLien('', '?code=abc', { session: true }), null);
+test('anciens liens magiques : jamais une erreur, seulement les motifs connus', () => {
+  assert.deepEqual(lireArrivee('?error=access_denied&error_code=otp_expired'), { email: '', motif: null });
+  assert.deepEqual(lireArrivee('?code=abc'), { email: '', motif: null });
+  assert.deepEqual(lireArrivee('?motif=expire'), { email: '', motif: null });
+  assert.equal(lireArrivee('?motif=refus').motif, 'refus');
+  assert.equal(lireArrivee('?motif=desactive&email=a@b.fr').motif, 'desactive');
 });
 
-test('arrivée normale : rien à signaler', () => {
-  assert.equal(erreurLien(''), null);
-  assert.equal(erreurLien('#access_token=x&refresh_token=y&type=magiclink'), null);
-  assert.equal(erreurLien('', '?motif=refus'), null);
+test('lien d’invitation : le site et l’adresse, aucun jeton', () => {
+  assert.equal(lienInvitation('https://hizayatech.github.io/new3dge-correction/profs.html?x=1#y', ' Camille@Exemple.fr '),
+    'https://hizayatech.github.io/new3dge-correction/profs.html?email=camille%40exemple.fr');
+  assert.equal(lienInvitation('https://hizayatech.github.io/new3dge-correction/', 'a+b@c.fr'),
+    'https://hizayatech.github.io/new3dge-correction/?email=a%2Bb%40c.fr');
+  assert.equal(lireArrivee(new URL(lienInvitation('https://x.fr/', 'a+b@c.fr')).search).email, 'a+b@c.fr');
+});
+
+test('code : chiffres seulement, 6 au plus (collage « Code : 123 456 », remplissage automatique)', () => {
+  assert.equal(chiffresDuCode('123456'), '123456');
+  assert.equal(chiffresDuCode('Code : 123 456'), '123456');
+  assert.equal(chiffresDuCode('１２３'), '');
+  assert.equal(chiffresDuCode('12345678'), '123456');
+  assert.equal(chiffresDuCode(''), '');
 });

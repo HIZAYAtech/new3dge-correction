@@ -2,7 +2,8 @@
 // Rien n'est décidé ici : droits, garde-fous et fermeture des sessions sont dans la base
 // (supabase/migrations/20261210000001_profs.sql). L'écran ne fait que les annoncer.
 
-import { exigerProf, envoyerLien } from './auth.js';
+import { exigerProf } from './auth.js';
+import { mailInvitation } from './lien-connexion.js';
 import { afficherCadre } from './entete.js';
 import { supabase } from './supabase.js';
 import { listerExercices } from './evaluations.js';
@@ -12,6 +13,7 @@ import { boutonIcone, caseACocher, confirmer, segmente, messages } from './chart
 
 const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const $ = (id) => document.getElementById(id);
+const SITE = () => new URL('./', window.location.href).href; // l'adresse du site, page de connexion
 
 function dateConnexion(iso) {
   if (!iso) return 'jamais';
@@ -224,7 +226,7 @@ async function demarrer() {
         f.occupee = false;
         montrerFiche(cible);
         const cree = trouver(cible);
-        annoncer(`Fiche de ${nomProf(cree)} créée`, { libelle: 'Envoyer le lien', icone: false, faire: () => envoyer(cree) });
+        annoncer(`Fiche de ${nomProf(cree)} créée`, { libelle: 'Préparer l’invitation', icone: false, faire: () => inviter(cree) });
       } catch (error) {
         f.occupee = false;
         if (error.code === '23505') champs.email.erreur(enClair(error));
@@ -328,7 +330,7 @@ async function demarrer() {
     const emailModifie = () => f.saisie.email.trim().toLowerCase() !== demande.email;
     function majAdresse() {
       actionsAdresse.hidden = !emailModifie();
-      btnLien.disabled = emailModifie();
+      majInvitation();
     }
     function remettreAdresse() {
       f.saisie.email = demande.email;
@@ -398,8 +400,14 @@ async function demarrer() {
     }));
 
     // Accès
-    const btnLien = h('button', { type: 'button', class: 'hz-btn', onclick: () => envoyer(trouver(id) ?? p, noteLien) }, 'Envoyer le lien de connexion');
-    const noteLien = h('div', { class: 'hz-field-msg' });
+    // Invitation : un brouillon dans la messagerie du superviseur, avec le lien du site (adresse pré-remplie).
+    const btnLien = h('a', { class: 'hz-btn', id: 'btn-inviter' }, 'Préparer l’invitation');
+    const noteLien = h('div', { class: 'hz-field-msg' }, 'Ouvre un brouillon dans votre messagerie : rien ne part sans vous.');
+    function majInvitation() {
+      const bloque = emailModifie();
+      if (bloque) btnLien.removeAttribute('href'); else btnLien.href = mailInvitation(trouver(id) ?? p, SITE()).href;
+      btnLien.setAttribute('aria-disabled', String(bloque));
+    }
 
     async function desactiver() {
       const ok = await confirmer({
@@ -448,12 +456,9 @@ async function demarrer() {
     titre.focus();
   }
 
-  /** Lien de connexion. @param note message sous le bouton, si la fiche est ouverte */
-  async function envoyer(cible, note = null) {
-    if (note) { note.className = 'hz-field-msg'; note.textContent = 'Envoi…'; }
-    const { ok, message } = await envoyerLien(cible.email);
-    if (note) { note.textContent = ok ? '' : message; note.classList.toggle('is-error', !ok); }
-    if (ok) annoncer(`Lien envoyé à ${cible.email}`); else alerter(message);
+  /** Invitation d'un prof qui vient d'être créé : le brouillon s'ouvre dans la messagerie. */
+  function inviter(cible) {
+    h('a', { href: mailInvitation(cible, SITE()).href }).click();
   }
 
   $('btn-ajouter').addEventListener('click', () => { if (!fiche || fiche.id) ouvrirFiche(null); });

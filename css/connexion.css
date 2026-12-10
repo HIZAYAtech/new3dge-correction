@@ -14,3 +14,25 @@ body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: col
 .attente { font-size: 13px; line-height: 18px; color: var(--ink-3); }
 .attente span { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 #desactive { text-align: center; }
+
+/* Code à 6 chiffres : un seul champ (collage, remplissage automatique iOS/Android, effacement natifs),
+   posé sur 6 cases qui montrent ses chiffres. */
+.cases { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-2); }
+.case { height: 56px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-1); background: var(--fill);
+  font-family: var(--font-mono); font-size: 24px; line-height: 32px; font-variant-numeric: tabular-nums; color: var(--ink); }
+#saisie-code { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: none; background: transparent;
+  color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; font-size: 16px; /* 16 px : iOS ne zoome pas */
+  letter-spacing: 0; text-indent: -9999px; cursor: text; z-index: 1; }
+#saisie-code::selection { background: transparent; }
+.cases:focus-within .case.is-courante { background: var(--fill-hover); outline: 2px solid var(--focus); outline-offset: 0; }
+.cases:focus-within .case.is-courante:empty::after { content: ''; width: 2px; height: 28px; background: var(--ink); animation: clignote 1s steps(1) infinite; }
+@keyframes clignote { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cases .case::after { animation: none; } }
+.cases.is-occupe { opacity: .4; }
+
+/* Au doigt : 44 px pour tout ce qu'on touche (le champ entier, « Changer d'adresse », « Renvoyer le code »). */
+.etape .hz-input { align-self: stretch; }
+@media (pointer: coarse) {
+  .suite .hz-btn { height: 44px; padding-inline: var(--space-4); }
+  .suite .hz-link { min-height: 44px; }
+}

@@ -1,29 +1,46 @@
-// Lien de connexion qui n'a pas abouti : ce que dit l'adresse d'arrivée. Sans DOM ni réseau.
-
-const AILLEURS = /code_verifier|flow_state/; // lien à code, ouvert hors du navigateur de la demande
+// Arrivée sur la page de connexion : ce que dit l'adresse. Sans DOM ni réseau.
+// Les anciens liens magiques (expirés, déjà servis, ouverts ailleurs) y mènent avec #error=… ou ?code=… :
+// rien de cela n'est montré, seule compte l'adresse email si le lien la donne.
 
 /**
- * Supabase renvoie l'erreur dans le fragment (#error=…&error_code=otp_expired) ou dans la requête (?error=…).
- * Un « ?code=… » resté sans session vient d'un lien ouvert dans un autre navigateur que celui de la demande.
- * @returns {'expire' | 'ailleurs' | null} jamais le code d'erreur lui-même : il n'est pas montré
+ * @param requete  window.location.search, ex. « ?email=camille%40exemple.fr »
+ * @returns {{ email: string, motif: 'refus' | 'desactive' | null }}
  */
-export function erreurLien(fragment = '', requete = '', { session = false } = {}) {
-  const p = new URLSearchParams(`${String(fragment).replace(/^#/, '')}&${String(requete).replace(/^\?/, '')}`);
-  const code = p.get('error_code') ?? '';
-  if (AILLEURS.test(code)) return 'ailleurs';
-  if (p.get('error') || code) return 'expire'; // otp_expired, access_denied… : expiré ou déjà servi
-  if (p.get('code') && !session) return 'ailleurs';
-  return null;
+export function lireArrivee(requete = '') {
+  const p = new URLSearchParams(String(requete).replace(/^\?/, ''));
+  const email = (p.get('email') ?? '').trim().toLowerCase();
+  const motif = p.get('motif');
+  return {
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? email : '',
+    motif: motif === 'refus' || motif === 'desactive' ? motif : null,
+  };
 }
 
-/** Textes de l'écran d'arrivée. */
-export const TEXTES_LIEN = {
-  expire: {
-    titre: 'Ce lien a expiré',
-    texte: 'Les liens de connexion sont valables 1 heure et ne servent qu’une fois.',
-  },
-  ailleurs: {
-    titre: 'Ce lien a été ouvert dans un autre navigateur',
-    texte: 'Il ne s’ouvre que dans le navigateur où il a été demandé. Demandez-en un nouveau ici : il fonctionnera dans ce navigateur.',
-  },
-};
+/** Lien d'invitation : le site, l'adresse pré-remplie. N'expire jamais (aucun jeton dedans). */
+export function lienInvitation(site, email) {
+  const u = new URL(site);
+  u.search = '';
+  u.hash = '';
+  u.searchParams.set('email', email.trim().toLowerCase());
+  return u.href;
+}
+
+/** Les chiffres d'un code saisi, collé ou rempli par le téléphone : 6 au plus. */
+export const chiffresDuCode = (texte) => String(texte).replace(/[^0-9]/g, '').slice(0, 6);
+
+/** Mail d'invitation, préparé pour la messagerie du superviseur (rien n'est envoyé par l'outil). */
+export function mailInvitation({ prenom, email }, site) {
+  const lien = lienInvitation(site, email);
+  const sujet = 'Votre accès à l’outil de correction New3dge';
+  const corps = [
+    `Bonjour${prenom ? ` ${prenom.trim()}` : ''},`,
+    '',
+    'Votre accès à l’outil de correction New3dge est ouvert :',
+    lien,
+    '',
+    'Ouvrez ce lien, choisissez « Recevoir mon code », puis saisissez les 6 chiffres reçus par mail. La connexion reste ensuite ouverte sur cet appareil.',
+    '',
+    'Ce lien n’expire pas : gardez-le pour revenir.',
+  ].join('\n');
+  return { lien, sujet, corps, href: `mailto:${encodeURIComponent(email.trim())}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}` };
+}

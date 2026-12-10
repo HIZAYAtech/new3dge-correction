@@ -226,7 +226,7 @@ enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "60s"
+max_frequency = "30s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -242,17 +242,20 @@ pass = "env(RESEND_SMTP_KEY)"
 admin_email = "correction@send.hizaya.io"
 sender_name = "Correction New3dge"
 
+# Connexion : le code à 6 chiffres en grand et une phrase, aucun lien (signInWithOtp puis verifyOtp).
 [auth.email.template.magic_link]
-subject = "Votre lien de connexion — Correction New3dge"
+subject = "Votre code de connexion — Correction New3dge"
 content_path = "./supabase/templates/magic_link.html"
 
+# Première connexion d'un prof (son compte de connexion est créé) : le même mail.
 [auth.email.template.confirmation]
-subject = "Votre lien de connexion — Correction New3dge"
+subject = "Votre code de connexion — Correction New3dge"
 content_path = "./supabase/templates/confirmation.html"
 
-# Invitation (envoyée depuis le tableau de bord Supabase) : même pied que le mail de connexion
+# Invitation (si elle part du tableau de bord Supabase) : le lien du site, qui n'expire pas ; même texte que
+# « Préparer l'invitation » de l'écran Profs.
 [auth.email.template.invite]
-subject = "Votre accès — Correction New3dge"
+subject = "Votre accès à l’outil de correction New3dge"
 content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template

@@ -1,6 +1,6 @@
 # Correction New3dge
 
-Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par lien mail).
+Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supabase (base, connexion par code reçu par mail).
 
 État : **étape 6** — 10 exercices, fichiers pris dossier par dossier quel que soit leur nom, annotations d'image en calques, review vidéo et commentaires sur une image précise, comparaison de deux fichiers, notation par échelle, export.
 
@@ -8,7 +8,7 @@ Outil de correction des livraisons VFX1. App web statique (GitHub Pages) + Supab
 
 | Chemin | Rôle |
 |---|---|
-| `index.html` | Connexion : saisie de l'email, envoi du lien |
+| `index.html`, `js/connexion.js` | Connexion : l'email, puis le code à 6 chiffres reçu par mail |
 | `accueil.html`, `js/accueil.js` | Accueil, première page après la connexion : ce qui reste à noter, « Reprendre la correction » ; avancement de tous les exercices pour le superviseur |
 | `js/avancement.js` | Avancement d'un exercice, prochain élève à noter, nouveaux dépôts, phrases de l'accueil (fonctions pures, testées) |
 | `promo.html`, `js/promo.js` | Promo : liste des élèves, filtre par département, livraison, correction, export |
@@ -66,14 +66,22 @@ Seuls les emails présents **et actifs** dans la table `profs`.
 - Côté Supabase, le hook *Before User Created* (`hook_before_user_created`) refuse toute création de compte pour un email hors `profs`, même par appel direct à l'API.
 - Un prof désactivé perd l'accès aussitôt : toutes les règles d'accès (RLS) et la fonction du jeton Drive exigent un prof actif, et ses sessions sont fermées par la base (`profs_fermer_sessions`). S'il revient, le site n'affiche que « Compte désactivé ». Un jeton Drive déjà remis expire dans l'heure.
 - Aucun hook n'intervient à la connexion ni au renouvellement des sessions : rien ne peut bloquer tous les profs d'un coup.
-- Un lien de connexion est valable 1 heure et ne sert qu'une fois ; le mail le dit, sous le bouton, avec l'adresse du site pour en redemander un (modèles dans `supabase/templates/`, poussés par `supabase config push`).
-- Lien expiré ou déjà servi (Supabase renvoie `otp_expired` / `access_denied` dans l'adresse) : la page de connexion affiche « Ce lien a expiré », une phrase, l'adresse si ce navigateur l'a déjà utilisée, et « Recevoir un nouveau lien » ; jamais le code d'erreur (`js/lien-connexion.js`). Le flux est « implicit » : un lien ouvert dans un autre navigateur ou sur un autre appareil connecte normalement ; s'il arrivait un lien à code (`?code=`) sans session, la page le dit au lieu d'un écran vide.
+- Email inconnu : « Cette adresse n'a pas accès à l'outil, contactez Patrice. », rien n'est envoyé.
 
-Règles d'accès : tout prof actif lit élèves, exercices, grilles et profs. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. **Un prof ne voit que ses exercices assignés** (`prof_exercices`) : Accueil, Promo et menu d'exercice de l'écran Élève n'en montrent pas d'autre (un seul exercice : son nom, sans menu) ; un lien direct vers un autre exercice (`?exercice=`) ou un prof sans exercice revient à l'Accueil. « Tout le rendu » reste : les fichiers seulement. La base le garantit : un prof ne lit et n'écrit `evaluations`, `commentaires_video`, `calques` et `annotations` que de ses exercices (règles restrictives, fonction `mes_exercices`, migration `20261214000001`) ; le superviseur, tout. Noter (`prof_id` = dernier correcteur) : fonction `peut_noter`. Chacun ne modifie que ses propres calques, annotations et commentaires vidéo ; dans un même exercice, l'interrupteur « Autres profs » montre ceux des collègues.
+Règles d'accès : tout prof actif lit élèves, exercices, grilles et profs. Le superviseur écrit `profs`, `eleves`, `grilles`, `exercices`. **Un prof ne voit que ses exercices assignés** (`prof_exercices`) : Accueil, Promo et menu d'exercice de l'écran Élève n'en montrent pas d'autre (un seul exercice : son nom, sans menu) ; un lien direct vers un autre exercice (`?exercice=`) ou un prof sans exercice revient à l'Accueil. « Tout le rendu » reste : les fichiers seulement. La base le garantit : un prof ne lit et n'écrit `evaluations`, `commentaires_video`, `calques` et `annotations` que de ses exercices (règles restrictives, fonction `mes_exercices`, migration `20261214000001`) ; le superviseur, tout. Noter (`prof_id` = dernier correcteur) : fonction `peut_noter`. Chacun ne modifie que ses propres calques, annotations et commentaires vidéo ; un prof ne voit que ses commentaires vidéo, le superviseur tous.
+
+### Connexion par code
+
+1. **Email** : pré-rempli par `?email=` (lien d'invitation), sinon par l'adresse de la dernière connexion réussie sur cet appareil (`localStorage`, `connexion:email`). Un seul bouton : « Recevoir mon code ».
+2. **Code** : « Code envoyé à … », 6 cases. Un seul vrai champ (`autocomplete="one-time-code"`, `inputmode="numeric"`, 16 px pour qu'iOS ne zoome pas) posé sur les cases : saisie, collage (même « Code : 123 456 »), remplissage automatique iOS/Android et effacement passent par lui. Au 6e chiffre, la connexion part seule (`verifyOtp`, type `email`). Code faux ou expiré : « Code incorrect ou expiré. » sous les cases, qui se vident. « Renvoyer le code » après 30 s ; « Changer d'adresse » revient à l'email. Si le téléphone recharge la page au retour du mail, l'écran du code revient (`sessionStorage`, une heure au plus).
+3. **Mail** : le code en grand et une phrase, aucun lien (`supabase/templates/magic_link.html` et `confirmation.html` pour une première connexion). Valable 1 heure (`otp_expiry`), un renvoi toutes les 30 s au plus (`max_frequency`).
+4. **Session** : gardée sur l'appareil (`localStorage`, jeton renouvelé seul) jusqu'à « Se déconnecter », qui ne ferme que cet appareil.
+5. **Anciens liens magiques** (expirés, déjà servis, ouverts ailleurs) : la page de connexion habituelle, adresse pré-remplie si l'appareil la connaît ; jamais une erreur. Un ancien lien encore valable connecte toujours (flux « implicit »).
+6. **Invitation** : écran Profs, « Préparer l'invitation » ouvre un brouillon dans la messagerie du superviseur, avec le lien du site et `?email=` ; rien ne part sans lui. Le lien n'expire jamais (aucun jeton). Texte dans `js/lien-connexion.js` (`mailInvitation`), le même que `supabase/templates/invite.html`.
 
 ## Gérer les profs
 
-Écran **Profs** (dans la Nav, superviseur seulement) : ajouter, modifier, assigner des exercices, envoyer le lien de connexion, désactiver ou réactiver. Pas de bouton « Enregistrer » : prénom, nom (en quittant le champ), rôle (avec « Annuler ») et exercices s'enregistrent seuls. Changer l'adresse et désactiver un compte demandent une confirmation ; seul un nouveau prof a son bouton « Ajouter le prof ».
+Écran **Profs** (dans la Nav, superviseur seulement) : ajouter, modifier, assigner des exercices, préparer l'invitation (brouillon de mail, voir « Connexion par code »), désactiver ou réactiver. Pas de bouton « Enregistrer » : prénom, nom (en quittant le champ), rôle (avec « Annuler ») et exercices s'enregistrent seuls. Changer l'adresse et désactiver un compte demandent une confirmation ; seul un nouveau prof a son bouton « Ajouter le prof ».
 
 - Un prof ne se supprime jamais : désactivé, il garde ses notes, commentaires et calques.
 - Désactiver un prof ou changer son email ferme ses sessions en cours.

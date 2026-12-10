@@ -2,22 +2,20 @@ import { supabase } from './supabase.js';
 import { nomProf } from './droits.js';
 import { h, messageChargement } from './dom.js';
 import { toutesLes } from './periodique.js';
-import { erreurLien } from './lien-connexion.js';
 
-export const MSG_REFUS =
-  "Cet email n'est pas autorisé. Demandez au superviseur de vous ajouter.";
+export const MSG_REFUS = "Cette adresse n'a pas accès à l'outil, contactez Patrice.";
 export const MSG_DESACTIVE = 'Compte désactivé';
+const MSG_TROP = 'Trop de demandes. Attendez une minute, puis réessayez.';
 
 const PERIODE_COMPTE = 3 * 60 * 1000;
-const ACCUEIL_URL = () => new URL('accueil.html', window.location.href).href;
 
 /**
- * Demande un lien de connexion.
+ * Demande un code de connexion (6 chiffres, par mail, sans lien).
  * Refuse avant tout envoi si l'email n'est pas un prof actif ; le hook
  * « Before User Created » côté Supabase refuse aussi en dernier recours.
  * @returns {{ ok: boolean, message: string, desactive?: boolean }}
  */
-export async function demanderLien(emailBrut) {
+export async function demanderCode(emailBrut) {
   const email = emailBrut.trim().toLowerCase();
   if (!email) return { ok: false, message: 'Saisissez votre email.' };
 
@@ -29,26 +27,27 @@ export async function demanderLien(emailBrut) {
   }
   if (etat === 'desactive') return { ok: false, message: MSG_DESACTIVE, desactive: true };
   if (!etat) return { ok: false, message: MSG_REFUS };
-  return envoyerLien(email);
+
+  const { error } = await supabase.auth.signInWithOtp({ email });
+  if (error) {
+    if (error.status === 403 || error.status === 422) return { ok: false, message: MSG_REFUS }; // refus du hook
+    if (error.status === 429) return { ok: false, message: MSG_TROP };
+    return { ok: false, message: "L'envoi du code a échoué, réessayez dans un instant." };
+  }
+  return { ok: true, message: '' };
 }
 
-/** Envoie le mail de connexion d'un prof. */
-export async function envoyerLien(email) {
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: ACCUEIL_URL() },
-  });
-  if (error) {
-    if (error.status === 403) return { ok: false, message: MSG_REFUS };
-    if (error.status === 429) {
-      return { ok: false, message: 'Trop de demandes. Attendez une minute avant de redemander un lien.' };
-    }
-    return { ok: false, message: "L'envoi du lien a échoué, réessayez dans un instant." };
-  }
-  return {
-    ok: true,
-    message: `Lien envoyé à ${email}. Ouvrez le mail et cliquez sur « Me connecter ».`,
-  };
+/**
+ * Vérifie le code reçu ; la session ouverte reste sur l'appareil (localStorage) jusqu'à la déconnexion.
+ * @returns {{ ok: boolean, message: string }}
+ */
+export async function verifierCode(emailBrut, code) {
+  const email = emailBrut.trim().toLowerCase();
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+  if (!error) return { ok: true, message: '' };
+  if (error.status === 429) return { ok: false, message: MSG_TROP };
+  if (error.status >= 500 || !error.status) return { ok: false, message: 'Pas de réponse du serveur. Vérifiez votre connexion, puis réessayez.' };
+  return { ok: false, message: 'Code incorrect ou expiré.' };
 }
 
 /**
@@ -58,9 +57,8 @@ export async function envoyerLien(email) {
 export async function exigerProf() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
-    // Lien expiré, déjà servi ou ouvert ailleurs : la page de connexion l'explique (jamais le code d'erreur).
-    const lien = erreurLien(window.__hashInitial ?? window.location.hash, window.__requeteInitiale ?? window.location.search);
-    window.location.replace(lien ? `index.html?motif=${lien}` : 'index.html');
+    // Pas connecté, ou ancien lien magique expiré, déjà servi, ouvert ailleurs : la page de connexion, jamais une erreur.
+    window.location.replace('index.html');
     return null;
   }
 
@@ -95,7 +93,7 @@ function oublierDrive() {
 
 export async function deconnecter() {
   oublierDrive();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: 'local' }); // cet appareil seulement : le téléphone reste connecté
   window.location.replace('index.html');
 }
 
