@@ -202,7 +202,7 @@ Un clic sur un MP4, dans n'importe quel exercice, l'ouvre au centre de l'écran 
 
 - **Numéro d'image** : la première est la 0. La cadence et l'instant de chaque image sont **lus dans le fichier** (les élèves livrent en 24, 25 ou 30 i/s) ; à défaut, la cadence de l'exercice (24).
 - Un commentaire garde le numéro de l'image. Pour l'afficher, la vidéo est amenée au milieu de cette image : même résultat sur tous les postes. Après chaque saut, l'outil vérifie l'image affichée (Safari se trompe parfois) et recommence si besoin.
-- Un commentaire appartient à un élève, un fichier, un **exercice** et un **prof**. Chacun ne voit que les siens ; l'interrupteur « Autres profs », éteint à chaque ouverture, montre les autres en lecture seule. Le superviseur voit tout, avec un menu par prof.
+- Un commentaire appartient à un élève, un fichier, un **exercice** et un **prof**. Un prof ne voit que les siens. Le superviseur voit tout, en lecture seule pour ceux des autres, avec un menu par prof quand ils sont plusieurs.
 - Les commentaires sont sous la notation, à droite. Le champ est toujours là : y entrer (ou **C**) met en pause et retient l'image. Un commentaire commencé n'est jamais perdu sans confirmation ; un commentaire supprimé peut être rétabli (« Annuler »).
 - Un clic sur un commentaire, ou sur son repère de la frise, met en pause et y va. Chacun ne modifie et ne supprime que les siens (RLS).
 - Après un clic n'importe où, les flèches reviennent à la vidéo, sinon elles changeraient la note qu'on vient de poser. Une échelle de note atteinte avec Tab les garde.
